@@ -19,6 +19,24 @@ const anomalyCounter = document.getElementById("anomalyCounter");
 const touchControls = document.getElementById("touchControls");
 const gpuFallback = document.getElementById("gpuFallback");
 
+function showStartupError(error) {
+  console.error("Midnight Records could not initialize:", error);
+  try {
+    if (renderer && typeof renderer.setAnimationLoop === "function") renderer.setAnimationLoop(null);
+  } catch (stopError) {
+    console.warn("Could not stop the render loop cleanly:", stopError);
+  }
+  if (entryGate) entryGate.hidden = true;
+  if (hud) hud.hidden = true;
+  if (gpuFallback) {
+    gpuFallback.hidden = false;
+    const heading = gpuFallback.querySelector("h2");
+    const message = gpuFallback.querySelector("p");
+    if (heading) heading.textContent = "THE SHOP COULD NOT START.";
+    if (message) message.textContent = "The 3D shop could not be initialized. Reload the page. If the problem persists, try an up-to-date browser with WebGL enabled and allow access to the 3D engine CDN.";
+  }
+}
+
 const recordLibrary = [
   { title:"ABBEY ROAD", artist:"THE BEATLES", year:1969, genre:"ROCK / ALT", label:"APPLE RECORDS", sideA:"COME TOGETHER · SOMETHING · MAXWELL'S SILVER HAMMER · OH! DARLING", sideB:"OCTOPUS'S GARDEN · I WANT YOU · HERE COMES THE SUN · BECAUSE", overview:"The Beatles' final recorded studio album is built around a carefully sequenced first side and an extended medley on the second." },
   { title:"BADUIZM", artist:"ERYKAH BADU", year:1997, genre:"SOUL / JAZZ", label:"KEDAR RECORDS", sideA:"RIMSHOT · ON & ON · APPLE TREE · OTHERSIDE OF THE GAME", sideB:"CERTAINLY · 4 LEAF CLOVER · NO LOVE · TYRONE", overview:"A landmark neo-soul debut pairing warm live instrumentation, jazz phrasing and Erykah Badu's unmistakable voice." },
@@ -987,8 +1005,7 @@ function setup() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance", alpha: false });
   } catch (error) {
-    gpuFallback.hidden = false;
-    entryGate.hidden = true;
+    showStartupError(error);
     return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
@@ -1027,7 +1044,7 @@ function setup() {
     for(let tx=0;tx<4;tx++){
       const light=(tx+ty)%2===0;
       floorCtx.fillStyle=light?"#666963":"#444a49";
-      floorCtx.fillRect(tx*floorCellSize,ty*floorCellSize,tileSize,tileSize);
+      floorCtx.fillRect(tx*floorCellSize,ty*floorCellSize,floorCellSize,floorCellSize);
       floorCtx.strokeStyle="rgba(21,27,28,.62)";floorCtx.lineWidth=3;
       floorCtx.strokeRect(tx*floorCellSize+2,ty*floorCellSize+2,floorCellSize-4,floorCellSize-4);
       floorCtx.save();floorCtx.translate(tx*floorCellSize+32,ty*floorCellSize+32);
@@ -1403,17 +1420,25 @@ function updateFocus() {
 
 function animate() {
   if (!renderer || !scene) return;
-  const delta = Math.min(clock.getDelta(), .04);
-  updatePlayer(delta);
-  updateSelectedTapeAnimation();
-  animationFrameCount++;
-  if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo) updateFocus();
-  updateTimers();
-  segmentGroups.forEach(function (group, index) {
-    const light = group.userData.ceilingLight;
-    if (light) light.intensity = group.userData.baseLightIntensity * (0.985 + Math.sin(performance.now() * .002 + index * 1.7) * .015);
-  });
-  renderer.render(scene, camera);
+  try {
+    const delta = Math.min(clock.getDelta(), .04);
+    updatePlayer(delta);
+    updateSelectedTapeAnimation();
+    animationFrameCount++;
+    if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo) updateFocus();
+    updateTimers();
+    segmentGroups.forEach(function (group, index) {
+      const light = group.userData.ceilingLight;
+      if (light) light.intensity = group.userData.baseLightIntensity * (0.985 + Math.sin(performance.now() * .002 + index * 1.7) * .015);
+    });
+    renderer.render(scene, camera);
+  } catch (error) {
+    showStartupError(error);
+  }
 }
 
-setup();
+try {
+  setup();
+} catch (error) {
+  showStartupError(error);
+}

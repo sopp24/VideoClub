@@ -153,11 +153,28 @@
     </div>
     <div id="gpuFallback" class="gpu-fallback" hidden>
       <div class="studio-mark">C U C H I L L O</div>
-      <h2>THE SHOP NEEDS WEBGL.</h2>
-      <p>This experience needs WebGL and a modern browser. Try a current version of Chrome, Safari or Firefox with hardware acceleration enabled.</p>
+      <h2>THE SHOP COULD NOT START.</h2>
+      <p>The 3D shop could not be initialized. Reload the page. If the problem persists, try an up-to-date browser with WebGL enabled and allow access to the 3D engine CDN.</p>
     </div>
   </main>
   <noscript>This experience requires JavaScript and WebGL.</noscript>
+  <script>
+    (() => {
+      const revealStartupError = () => {
+        const panel = document.getElementById("gpuFallback");
+        if (!panel) return;
+        panel.hidden = false;
+        const heading = panel.querySelector("h2");
+        const message = panel.querySelector("p");
+        if (heading) heading.textContent = "THE SHOP COULD NOT LOAD.";
+        if (message) message.textContent = "The 3D scene did not load correctly. Reload the page. If the problem persists, use an up-to-date browser with WebGL enabled and check that the 3D engine CDN is reachable.";
+      };
+      window.addEventListener("error", (event) => {
+        if (event.target !== window || event.message) revealStartupError();
+      }, true);
+      window.addEventListener("unhandledrejection", revealStartupError);
+    })();
+  </script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
