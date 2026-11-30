@@ -1122,3 +1122,33 @@
   .entry-footer{bottom:58px}
   .detail-copy{top:22%}
 }
+
+
+/* Clear-image mode: remove every artificial CRT/VHS overlay and blur layer. */
+.screen-effects,
+.screen-effects::before,
+.screen-effects::after,
+.entry-grain{
+  display:none!important;
+  opacity:0!important;
+  background:none!important;
+  mix-blend-mode:normal!important;
+}
+#experience,
+#world{
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#tapeModal.tape-modal,
+.tape-modal{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+
+/* Preserve the actual colour and fine detail of printed sleeve artwork. */
+.detail-cover-frame img,
+.cover-face--front img{
+  filter:none!important;
+}

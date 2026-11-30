@@ -1,10 +1,4 @@
 import * as THREE from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 
@@ -190,9 +184,7 @@ const vrJumpStates = new WeakMap();
 const keys = Object.create(null);
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 let renderer;
-let composer;
-let depthOfFieldPass = null;
-let vhsPass;
+
 let scene;
 let camera;
 let clock;
@@ -222,48 +214,6 @@ let sessionAccumulatedSeconds = 0;
 let sessionResumeAt = 0;
 let sessionTimerPaused = true;
 let activeInfo = false;
-
-const VHSShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 },
-    uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
-  },
-  vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-  fragmentShader: [
-    "uniform sampler2D tDiffuse;",
-    "uniform float uTime;",
-    "uniform vec2 uResolution;",
-    "varying vec2 vUv;",
-    "float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }",
-    "void main(){",
-    "  vec2 centered=(vUv-0.5)*2.0;",
-    "  float radius=dot(centered,centered);",
-    "  centered*=1.0+0.045*radius;",
-    "  vec2 uv=centered*0.5+0.5;",
-    "  float band=floor(uv.y*18.0);",
-    "  float jitter=sin(uTime*2.7+band*13.0)*0.0007;",
-    "  float tear=step(0.997,hash(vec2(floor(uTime*7.0),band)))*0.012;",
-    "  uv.x+=jitter+tear;",
-    "  vec2 shift=vec2(0.0017+jitter*1.5,0.0);",
-    "  vec4 c=texture2D(tDiffuse,uv);",
-    "  c.r=texture2D(tDiffuse,uv+shift).r;",
-    "  c.b=texture2D(tDiffuse,uv-shift).b;",
-    "  vec3 ghost=texture2D(tDiffuse,uv+vec2(-0.0025,0.0003)).rgb;",
-    "  c.rgb=mix(c.rgb,ghost,0.075);",
-    "  float scan=sin(uv.y*uResolution.y*1.15+uTime*5.5)*0.014;",
-    "  c.rgb-=scan;",
-    "  float grain=(hash(uv*uResolution+uTime*41.0)-0.5)*0.045;",
-    "  c.rgb+=grain;",
-    "  float tracking=step(0.998,fract(uTime*0.113))*step(0.48,uv.y)*step(uv.y,0.51);",
-    "  c.rgb=mix(c.rgb,vec3(0.78,0.80,0.74),tracking*0.32);",
-    "  float vignette=1.0-smoothstep(0.22,0.91,length(centered));",
-    "  c.rgb*=mix(0.56,1.04,vignette);",
-    "  if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0) c.rgb*=0.0;",
-    "  gl_FragColor=c;",
-    "}"
-  ].join("\n")
-};
 
 function seeded(index, salt) {
   const x = Math.sin((index + 1) * 127.1 + (salt || 0) * 311.7) * 43758.5453;
@@ -664,7 +614,7 @@ function buildSegment(index, pegboard) {
   const tube = new THREE.Mesh(new THREE.BoxGeometry(1.08, .036, 1.28), new THREE.MeshBasicMaterial({ color: 0xf2f2df }));
   tube.position.set(0, 4.32, 0);
   group.add(tube);
-  const light = new THREE.PointLight(index % 6 === 0 ? 0xb7d2dc : 0xd5d3c4, 2.9, 11, 2);
+  const light = new THREE.PointLight(index % 6 === 0 ? 0xc5e1ee : 0xe7e2ca, 3.5, 14, 1.6);
   light.position.set(0, 3.95, 0);
   group.add(light);
   group.userData.ceilingLight = light;
@@ -1443,25 +1393,27 @@ function setup() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.24;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.xr.enabled = true;
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x090d0e);
-  scene.fog = new THREE.FogExp2(0x0a0e0f, .033);
+  scene.background = new THREE.Color(0x101514);
+  scene.fog = new THREE.FogExp2(0x101514, .009);
   camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 110);
   camera.position.set(0, 1.62, 3.5);
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
   scene.add(camera);
 
-  scene.add(new THREE.AmbientLight(0x69716c, .42));
-  const farLight = new THREE.PointLight(0x6a8490, 1.15, 24, 2);
+  scene.add(new THREE.AmbientLight(0x9ca79c, .82));
+  const fillLight = new THREE.HemisphereLight(0xd0d8c8, 0x343b35, .55);
+  scene.add(fillLight);
+  const farLight = new THREE.PointLight(0x91a9b5, 1.55, 32, 1.65);
   farLight.position.set(0, 2.9, -18);
   scene.add(farLight);
-  const warmLight = new THREE.PointLight(0xb87556, .48, 13, 2);
+  const warmLight = new THREE.PointLight(0xd29a70, .62, 18, 1.7);
   warmLight.position.set(-2.2, 2.4, 2);
   scene.add(warmLight);
 
@@ -1643,18 +1595,6 @@ function setup() {
   camera.add(flashlight);
 
   clock = new THREE.Clock();
-  composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  depthOfFieldPass = new BokehPass(scene, camera, { focus: 6.2, aperture: .00008, maxblur: .012 });
-  composer.addPass(depthOfFieldPass);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), .45, .55, .82);
-  bloom.threshold = .76;
-  bloom.strength = .36;
-  bloom.radius = .65;
-  composer.addPass(bloom);
-  vhsPass = new ShaderPass(VHSShader);
-  composer.addPass(vhsPass);
-  composer.addPass(new OutputPass());
 
   if (navigator.xr && typeof navigator.xr.isSessionSupported === "function") {
     navigator.xr.isSessionSupported("immersive-vr").then(function (supported) {
@@ -1798,8 +1738,6 @@ function onResize() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
-  if (vhsPass) vhsPass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
 }
 
 function updateStreaming() {
@@ -1823,7 +1761,7 @@ function updateStreaming() {
       if (group.userData.ceilingLight) {
         const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
         group.userData.ceilingLight.color.setHex(palettes[Math.abs(sectionIndex) % palettes.length]);
-        group.userData.baseLightIntensity = sectionIndex % 9 === 0 ? 1.35 : 2.45;
+        group.userData.baseLightIntensity = sectionIndex % 9 === 0 ? 2.2 : 3.5;
         group.userData.ceilingLight.intensity = group.userData.baseLightIntensity;
       }
       updateTapeInstancesForSegment(group);
@@ -1934,22 +1872,14 @@ function animate() {
   const delta = Math.min(clock.getDelta(), .04);
   updatePlayer(delta);
   updateSelectedTapeAnimation();
-  if (depthOfFieldPass) {
-    const inspectingTape = Boolean(selectedTapeDisplay && selectedTapeDisplay.visible);
-    depthOfFieldPass.uniforms.focus.value = inspectingTape ? 1.75 : 6.2;
-    depthOfFieldPass.uniforms.aperture.value = inspectingTape ? .00065 : .00008;
-    depthOfFieldPass.uniforms.maxblur.value = inspectingTape ? .014 : .012;
-  }
   animationFrameCount++;
   if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo) updateFocus();
-  if (vhsPass) vhsPass.uniforms.uTime.value += delta;
   updateTimers();
   segmentGroups.forEach(function (group, index) {
     const light = group.userData.ceilingLight;
     if (light) light.intensity = group.userData.baseLightIntensity * (0.985 + Math.sin(performance.now() * .002 + index * 1.7) * .015);
   });
-  if (renderer.xr.isPresenting) renderer.render(scene, camera);
-  else composer.render();
+  renderer.render(scene, camera);
 }
 
 setup();

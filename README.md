@@ -4,7 +4,7 @@ A first-person browser reconstruction inspired by [Cuchillo Midnight Video](http
 
 ## Run locally
 
-Serve the repository as a static site (for example with the VS Code Live Server extension), or publish it with GitHub Pages. The application loads Three.js 0.170 and its post-processing modules from jsDelivr. The pixel font, 3D logo font and selected public poster artwork are external assets, so an internet connection is required. If a poster host is unavailable, the shelf and case use a generated sleeve instead.
+Serve the repository as a static site (for example with the VS Code Live Server extension), or publish it with GitHub Pages. The application loads Three.js 0.170 from jsDelivr. The pixel font, 3D logo font and selected public poster artwork are external assets, so an internet connection is required. If a poster host is unavailable, the shelf and case use a generated sleeve instead.
 
 ## Controls
 
@@ -28,6 +28,8 @@ The pointer is captured on desktop so mouse movement can look around. Press Esc 
 
 ## Recreated systems
 
+The visual output is intentionally kept clear: the render goes straight from the Three.js scene to the canvas, without a VHS or CRT post-processing layer. The store, shelf labels and tape artwork should remain readable across the full aisle.
+
 - **Entry screen:** transparent STOP / INFORMATION / SP header, live entry timer, control legend and a chrome MIDNIGHT / VIDEO 3D sign centred in the store.
 - **Store:** two-sided pegboard shelving, painted upper wall bands, front-facing rental covers, spine-out tapes, overhead promotional posters, shelf labels, fluorescent ceiling panels, neon signage, patterned carpet and the wet-floor warning prop.
 - **Streaming aisles:** corridor sections are recycled as the player walks, keeping the shop effectively endless without building one enormous world.
@@ -38,7 +40,7 @@ The pointer is captured on desktop so mouse movement can look around. Press Esc 
 - **Survival Mode:** 38 separately discoverable anomalies with a counter.
 - **WebXR:** headset orientation, thumbstick locomotion, controller selection and controller flashlight / jump actions.
 - **Sleeve artwork:** reference-inspired MIDNIGHT VIDEO header, multicolour tape stripe, list sticker, staff-rating stamp and rewind footer are composited over the STEP BROTHERS and BULLY artwork; their reverse covers include stills and a rental slip.
-- **Image treatment:** Three.js bloom, depth of field, fog, barrel distortion, chromatic separation, signal ghosting, scanlines, grain and VHS tracking noise.
+- **Image treatment:** direct, unfiltered Three.js rendering with no VHS shader, scanlines, grain overlay, chromatic distortion, bloom or depth-of-field blur. Mild atmospheric haze and practical fluorescent lighting preserve depth without obscuring shelf detail.
 - **Responsive input:** touch look, movement, run, jump, crouch, flashlight, tape selection, browse sections and pause controls.
 
 ## Catalogue and archive limits
