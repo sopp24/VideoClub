@@ -1,17 +1,10 @@
 # Midnight Video
 
-An interactive, browser-based VHS store reconstruction inspired by [Midnight Video by Cuchillo](https://midnightvideo.cuchillo.rocks/).
+A first-person browser reconstruction inspired by [Cuchillo Midnight Video](https://midnightvideo.cuchillo.rocks/). The experience is a Three.js/WebGL VHS shop: walk the aisles, browse a section, pull a case from the shelf, turn it over, and inspect its information.
 
 ## Run locally
 
-Serve the repository as a static site (for example with the VS Code Live Server extension), or publish it with GitHub Pages. Three.js 0.170 and its post-processing modules are loaded from jsDelivr. The 3D logo font and public VHS sleeve scan are also external assets, so an internet connection is required.
-
-## Visual structure
-
-- A transparent entry layer keeps the real-time store visible behind the STOP / INFORMATION / SP header, live timer, control legend and open-hours line.
-- The 3D aisle is viewed from its centre, toward the distant MIDNIGHT VIDEO sign. Pegboard shelving, four tape rows, overhead display sleeves, aisle signage, fluorescent lighting and dark tiled flooring frame the view.
-- Entering the store changes only the overlay: the 3D sign remains visible while the HUD becomes PLAY / THRILLER at top left and SP at top right.
-- Selecting a cassette keeps the store in view, presents a floating 3D VHS case just left of centre, and shows its TAPE INFO panel on the right. The panel does not replace the 3D scene.
+Serve the repository as a static site (for example with the VS Code Live Server extension), or publish it with GitHub Pages. The application loads Three.js 0.170 and its post-processing modules from jsDelivr. The pixel font, 3D logo font and selected public poster artwork are external assets, so an internet connection is required. If a poster host is unavailable, the shelf and case use a generated sleeve instead.
 
 ## Controls
 
@@ -24,26 +17,33 @@ Serve the repository as a static site (for example with the VS Code Live Server 
 | Jump | Space | JUMP | Controller button |
 | Crouch | C | CROUCH | — |
 | Take a tape | Centre the tape and click (E also works) | TAKE TAPE | Controller select |
+| Change genre | Q or click the genre label | Genre label | — |
+| Change letter range | Z or click the alphabet label | Alphabet label | — |
+| Turn case over | R or TURN OVER | TURN OVER | — |
 | Flashlight | F | FLASH | Controller button |
 | Survival Mode | V or Information panel | Information panel | V / Information panel |
 | Pause | Esc | PAUSE | End the VR session |
 
-On desktop, the pointer is captured so mouse movement can look around. Press Esc to release it and pause; select Back Inside to resume. When a tape is open, Esc or PUT TAPE BACK returns it to the shelf.
+The pointer is captured on desktop so mouse movement can look around. Press Esc to release it and pause; select Back Inside to resume. The SP timer starts when the store is entered and stops while the pause screen is active.
 
-## Interaction and performance
+## Recreated systems
 
-- Tape selection uses centre-screen raycasting against instanced cassettes.
-- The shelf corridor streams as the player walks, keeping the aisle continuous.
-- VHS cases are grouped into instanced meshes by artwork, rather than creating a separate draw call for every cassette.
-- Survival Mode reveals 38 separately textured anomalies and tracks which ones have been found.
-- WebXR uses headset orientation, thumbstick locomotion and controller selection.
-- The image treatment combines bloom, depth of field, fog, barrel distortion, chromatic separation, signal ghosting, scanlines, grain and VHS tracking noise.
-- Touch controls include look, movement, run, jump, crouch, flashlight, tape inspection and pause.
+- **Entry screen:** transparent STOP / INFORMATION / SP header, live entry timer, control legend and a chrome MIDNIGHT / VIDEO 3D sign centred in the store.
+- **Store:** two-sided pegboard shelving, painted upper wall bands, front-facing rental covers, spine-out tapes, overhead promotional posters, shelf labels, fluorescent ceiling panels, neon signage, patterned carpet and the wet-floor warning prop.
+- **Streaming aisles:** corridor sections are recycled as the player walks, keeping the shop effectively endless without building one enormous world.
+- **Browse controls:** working genre and alphabetical-range selectors. The default section is ACTION COMEDY / B–C, matching the supplied reference capture.
+- **Tape interaction:** centre-screen raycast selection, click-to-take interaction, and a camera-facing 3D VHS case that slides out from the selected shelf and enlarges in front of the store.
+- **Tape inspection:** year, runtime, genre, director, cast, last-rented date and available list information in a crisp panel at the right. The 3D case can be turned to show a printed reverse with the synopsis.
+- **Reference records:** the visible BEN-HUR entry uses code 3YS-PPE, last rented 29 SEP 2025, year 2016, runtime 2:05, genre ACTION / DRAMA, director Timur Bekmambetov and cast Jack Huston, Toby Kebbell and Rodrigo Santoro. The TERMINATOR 2 record uses the reference-visible code TZH-BSN, last rented 04 JAN 2021 and the visible Letterboxd list labels.
+- **Survival Mode:** 38 separately discoverable anomalies with a counter.
+- **WebXR:** headset orientation, thumbstick locomotion, controller selection and controller flashlight / jump actions.
+- **Image treatment:** Three.js bloom, depth of field, fog, barrel distortion, chromatic separation, signal ghosting, scanlines, grain and VHS tracking noise.
+- **Responsive input:** touch look, movement, run, jump, crouch, flashlight, tape selection, browse sections and pause controls.
 
 ## Catalogue and archive limits
 
-The original creator describes the source as a personal Letterboxd CSV (viewed films plus watchlist) enriched with TMDB data. Public project material refers to a catalogue of several thousand films. That private CSV is not included with the public site or in this repository, so this reconstruction ships with 69 curated sample films instead of claiming to contain the original personal collection.
+This repository ships with 70 curated sample films. It does not contain the creator's personal Letterboxd CSV, watchlist or TMDB archive, so it cannot reproduce the original thousands of unique titles or their private rental history. Only values visible in the supplied reference captures are represented as reference data; the remaining entries use DEMO identifiers and explicitly unavailable archive fields rather than invented dates or ratings.
 
-The visible Terminator 2 record follows the supplied reference capture: tape code TZH-BSN, last rented 04 JAN 2021, year 1991, runtime 2:17, genre, director, cast, and the two displayed Letterboxd lists. Other sample films use DEMO identifiers; unavailable rental history, personal lists and ratings are labelled as unavailable rather than fabricated. A public VHS sleeve scan is loaded from videotapes.io; artwork remains the property of its respective rights holders.
+Public poster artwork is loaded from external image hosts for a subset of the sample titles; each poster remains the property of its respective rights holders. All other sleeves are generated locally as visual fallbacks. The selected case is built in the Three.js scene; the HTML layer only presents its data.
 
-The cases are empty. This experience is for browsing and film discovery only: it does not stream, rent, download or sell films.
+The cases are empty. This experience is for browsing and discovery only: it does not stream, rent, download or sell films.

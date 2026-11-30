@@ -93,7 +93,8 @@ const filmLibrary = [
   { title: "AMERICAN HISTORY X", year: 1998, director: "Tony Kaye", cast: "Edward Norton · Edward Furlong · Beverly D'Angelo", genre: "DRAMA" },
   { title: "THE GREEN MILE", year: 1999, director: "Frank Darabont", cast: "Tom Hanks · Michael Clarke Duncan · David Morse", genre: "DRAMA / FANTASY" },
   { title: "BEING JOHN MALKOVICH", year: 1999, director: "Spike Jonze", cast: "John Cusack · Cameron Diaz · Catherine Keener", genre: "COMEDY / FANTASY" },
-  { title: "EYES WIDE SHUT", year: 1999, director: "Stanley Kubrick", cast: "Tom Cruise · Nicole Kidman · Sydney Pollack", genre: "DRAMA / MYSTERY" }
+  { title: "EYES WIDE SHUT", year: 1999, director: "Stanley Kubrick", cast: "Tom Cruise · Nicole Kidman · Sydney Pollack", genre: "DRAMA / MYSTERY" },
+  { title: "BEN-HUR", year: 2016, director: "Timur Bekmambetov", cast: "Jack Huston · Toby Kebbell · Rodrigo Santoro", genre: "ACTION / DRAMA", overview: "Judah Ben-Hur, a prince falsely accused of treason by his adopted brother, survives slavery and returns to seek justice in the Roman world." }
 ];
 
 const knownRuntimes = {
@@ -104,14 +105,36 @@ const knownRuntimes = {
   "ROBOCOP": "1:42", "ERASERHEAD": "1:29", "THE LOST BOYS": "1:37",
   "ESCAPE FROM NEW YORK": "1:39", "THE EVIL DEAD": "1:25", "DAWN OF THE DEAD": "2:07",
   "THE WICKER MAN": "1:28", "HOUSE": "1:28", "THE TERMINATOR": "1:47",
-  "TERMINATOR 2: JUDGMENT DAY": "2:17", "GHOSTBUSTERS": "1:45", "ALIEN": "1:57", "SUSPIRIA": "1:39"
+  "TERMINATOR 2: JUDGMENT DAY": "2:17", "GHOSTBUSTERS": "1:45", "ALIEN": "1:57", "SUSPIRIA": "1:39",
+  "BEN-HUR": "2:05"
+};
+const publicMovieArt = {
+  "THE THING": "https://www.musicboxtheatre.com/sites/default/files/promo-poster/the-thing-poster.jpeg",
+  "VIDEODROME": "https://filmartgallery.com/cdn/shop/products/Videodrome-Vintage-Movie-Poster-Original_01f21490_1024x1024.jpg?v=1771953110",
+  "THE SHINING": "https://filmartgallery.com/cdn/shop/files/The-Shining-Vintage-Movie-Poster-Original_acd1b5da_5000x.jpg?v=1771934771&width=900",
+  "AKIRA": "https://www.impawards.com/1988/posters/akira_ver2_xxlg.jpg",
+  "THE WARRIORS": "https://filmartgallery.com/cdn/shop/files/The-Warriors-Vintage-Movie-Poster-Original_22d2a999_5000x.jpg?v=1771935245&width=900",
+  "BLADE RUNNER": "https://www.orsonandwelles.co.uk/cdn/shop/products/Blade-Runner-1982-US-1-Sheet-NSS-Style-Film-Poster-John-Alvin_2000x.jpg?v=1612268188",
+  "ROBOCOP": "https://pixeldemonmg.co.uk/cdn/shop/files/robocop-p290406.jpg?v=1698176766&width=900",
+  "GHOSTBUSTERS": "https://www.originalfilmart.com/cdn/shop/products/ghostbusters_1984_original_film_art_b3084825-35a3-4858-ba2d-97a4d9b6563d_5000x.jpg?v=1598431803&width=900",
+  "ALIEN": "https://www.originalfilmart.com/cdn/shop/files/alien_1979_linen_original_film_art_1600x.webp?v=1687095639",
+  "AFTER HOURS": "https://www.originalfilmart.com/cdn/shop/products/after_hours_1985_styleB_original_film_art_2000x.jpg?v=1584988878",
+  "SUSPIRIA": "https://filmartgallery.com/cdn/shop/products/Suspiria-Vintage-Movie-Poster-Original_90470cc2_600x.jpg?v=1771944299",
+  "JURASSIC PARK": "https://filmartgallery.com/cdn/shop/files/Jurassic-Park-Vintage-Movie-Poster-Original_5000x.jpg?v=1771935187&width=900",
+  "PULP FICTION": "https://filmartgallery.com/cdn/shop/files/Pulp-Fiction-Vintage-Movie-Poster-Original_8d951d93_5000x.jpg?v=1771978705&width=900"
 };
 filmLibrary.forEach(function (movie, index) {
   movie.runtime = knownRuntimes[movie.title] || "—";
-  movie.lastRented = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "04 JAN 2021" : "NOT IN AVAILABLE ARCHIVE";
+  movie.lastRented = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "04 JAN 2021" : movie.title === "BEN-HUR" ? "29 SEP 2025" : "NOT IN AVAILABLE ARCHIVE";
   movie.lists = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "LETTERBOXD TOP 50 FILMS · ONE MILLION WATCHED CLUB" : "NOT IN AVAILABLE ARCHIVE";
-  movie.code = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "TZH-BSN" : "DEMO-" + String(index + 1).padStart(4, "0");
-  movie.coverUrl = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "https://covers.videotapes.io/sleeves/df69b367-d20c-41ae-b2dc-880d822b50c7/e5663a5a/thumb1200.webp" : "";
+  movie.code = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "TZH-BSN" : movie.title === "BEN-HUR" ? "3YS-PPE" : "DEMO-" + String(index + 1).padStart(4, "0");
+  movie.coverUrl = movie.title === "TERMINATOR 2: JUDGMENT DAY"
+    ? "https://covers.videotapes.io/sleeves/df69b367-d20c-41ae-b2dc-880d822b50c7/e5663a5a/thumb1200.webp"
+    : movie.title === "BEN-HUR"
+      ? "https://cdn.cultura.com/cdn-cgi/image/width%3D830/media/pim/TITELIVE/35_5053083103187_vid.jpg"
+      : publicMovieArt[movie.title] || "";
+  movie.coverPosition = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "right center" : "center center";
+  movie.staffPick = movie.title === "TERMINATOR 2: JUDGMENT DAY";
   movie.rating = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "★★★★★" : "";
 });
 
@@ -134,8 +157,26 @@ const tapeMeshes = [];
 const tapeInstancedGroups = new Map();
 const anomalyMeshes = [];
 let tapeBodyMesh = null;
+let selectedTapeDisplay = null;
+let selectedTapeFront = null;
+let selectedTapeBack = null;
+let selectedTapeSpine = null;
+let selectedTapeAnimation = null;
+let selectedTapeRecord = null;
+let selectedTapeIsFlipped = false;
+const backCoverTextures = new Map();
 const anomalyFound = new Set();
 const vrButtonStates = new WeakMap();
+const browseGenreOptions = [
+  { label: "ACTION COMEDY", pattern: /ACTION|COMEDY/ },
+  { label: "DRAMA MYSTERY", pattern: /DRAMA|MYSTERY/ },
+  { label: "SCI-FI", pattern: /SCI-FI|DYSTOPIAN/ },
+  { label: "HORROR", pattern: /HORROR|SURREAL/ },
+  { label: "ALL FILMS", pattern: /.*/ }
+];
+const browseLetterOptions = ["B-C", "D-F", "G-L", "M-R", "S-Z", "ALL"];
+let browseGenreIndex = 0;
+let browseLetterIndex = 0;
 const vrJumpStates = new WeakMap();
 
 
@@ -143,6 +184,7 @@ const keys = Object.create(null);
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 let renderer;
 let composer;
+let depthOfFieldPass = null;
 let vhsPass;
 let scene;
 let camera;
@@ -169,10 +211,10 @@ let ceilingMesh = null;
 let endlessWalls = [];
 let sessionStartedAt = 0;
 let elapsedSeconds = 0;
+let sessionAccumulatedSeconds = 0;
+let sessionResumeAt = 0;
+let sessionTimerPaused = true;
 let activeInfo = false;
-let inspectionCase = null;
-let inspectionCaseFront = null;
-let inspectionCaseMovieIndex = -1;
 
 const VHSShader = {
   uniforms: {
@@ -401,11 +443,11 @@ function addNeonSign(parent, z) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .8), new THREE.MeshBasicMaterial({ map: tex }));
-  sign.position.set(0, 4.02, z);
-  sign.rotation.y = 0;
+  sign.position.set(3.43, 4.02, z);
+  sign.rotation.y = -Math.PI / 2;
   parent.add(sign);
   const glow = new THREE.PointLight(0xc93b2f, 4.8, 8, 2);
-  glow.position.set(0, 3.8, z + .3);
+  glow.position.set(3.12, 3.8, z + .3);
   parent.add(glow);
 }
 
@@ -523,15 +565,17 @@ function buildSegment(index, pegboard) {
   group.position.z = index * SEGMENT_LENGTH;
   group.userData.segmentIndex = index;
   group.userData.tapeRecords = [];
-  const pegMaterial = new THREE.MeshStandardMaterial({ map: pegboard, color: 0x777b76, roughness: .88 });
-  const shelfMaterial = new THREE.MeshStandardMaterial({ color: 0x5d625f, roughness: .72, metalness: .34 });
-  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x181d1e, roughness: .72, metalness: .48 });
-  const trimMaterial = new THREE.MeshStandardMaterial({ color: 0x858074, roughness: .58, metalness: .42 });
+  const pegMaterial = new THREE.MeshStandardMaterial({ map: pegboard, color: 0x737a70, roughness: .92, metalness: .02 });
+  const shelfMaterial = new THREE.MeshStandardMaterial({ color: 0x262d29, roughness: .82, metalness: .24 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x111615, roughness: .72, metalness: .5 });
+  const trimMaterial = new THREE.MeshStandardMaterial({ color: 0x656b62, roughness: .62, metalness: .38 });
+  const leftFascia = new THREE.MeshStandardMaterial({ color: 0x805038, roughness: .94 });
+  const rightFascia = new THREE.MeshStandardMaterial({ color: 0x77732b, roughness: .94 });
   const shelfGroups = [
     { label: "A–Z · DRAMA / MYSTERY", match: /DRAMA|MYSTERY/ },
     { label: "A–Z · SCI-FI", match: /SCI-FI|DYSTOPIAN/ },
-    { label: "A–Z · HORROR", match: /HORROR|SURREAL/ },
-    { label: "A–Z · ACTION / CULT", match: /ACTION|COMEDY|FANTASY|THRILLER/ }
+    { label: "A–Z · ACTION / CULT", match: /ACTION|COMEDY|FANTASY|THRILLER/ },
+    { label: "A–Z · HORROR", match: /HORROR|SURREAL/ }
   ];
   const rowMovies = shelfGroups.map(function (shelf) {
     return filmLibrary.filter(function (movie) { return shelf.match.test(movie.genre); }).sort(function (a, b) { return a.title.localeCompare(b.title); });
@@ -539,25 +583,26 @@ function buildSegment(index, pegboard) {
   const aisleLabels = shelfGroups.map(function (shelf) { return shelf.label; });
   for (const side of [-1, 1]) {
     addBox(group, [.16, 3.92, SEGMENT_LENGTH], [side * 3.57, 2.12, 0], pegMaterial, false);
+    addBox(group, [.09, .54, SEGMENT_LENGTH], [side * 3.47, 4.14, 0], side < 0 ? leftFascia : rightFascia, false);
     addBox(group, [.11, .13, SEGMENT_LENGTH], [side * 3.12, .48, 0], darkMetal, false);
     // Promotional sleeves and movie posters above the upper shelf, like the reference store.
     for (let posterIndex = 0; posterIndex < 3; posterIndex++) {
       const movieIndex = Math.abs(index * 11 + posterIndex * 7 + (side + 1) * 5) % filmLibrary.length;
       const posterZ = -1.45 + posterIndex * 1.35;
       const backing = new THREE.Mesh(
-        new THREE.PlaneGeometry(.49, .69),
+        new THREE.PlaneGeometry(.68, .84),
         new THREE.MeshStandardMaterial({ color: 0x111515, roughness: .82, metalness: .08 })
       );
-      backing.position.set(side * 3.485, 3.72, posterZ);
+      backing.position.set(side * 3.485, 3.68, posterZ);
       backing.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       group.add(backing);
       const poster = new THREE.Mesh(
-        new THREE.PlaneGeometry(.43, .63),
+        new THREE.PlaneGeometry(.62, .78),
         new THREE.MeshBasicMaterial({ map: posterTextures[movieIndex] })
       );
       poster.userData.movieIndex = movieIndex;
       poster.userData.isPromoPoster = true;
-      poster.position.set(side * 3.477, 3.72, posterZ);
+      poster.position.set(side * 3.477, 3.68, posterZ);
       poster.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       group.add(poster);
     }
@@ -569,12 +614,13 @@ function buildSegment(index, pegboard) {
         const candidates = rowMovies[row].length ? rowMovies[row] : filmLibrary;
         const movie = candidates[(col + Math.abs(index) * 2) % candidates.length];
         const movieIndex = filmLibrary.indexOf(movie);
-        if (col % 4 !== 1 && !spineTextures[movieIndex]) makeSpineTexture(movie, movieIndex);
+        const isFrontCover = (row === 1 || row === 2) ? col % 2 === 0 : col % 8 === 3;
+        if (!isFrontCover && !spineTextures[movieIndex]) makeSpineTexture(movie, movieIndex);
         const record = {
           movie: movie,
           canvas: posterCanvases[movieIndex],
           movieIndex: movieIndex,
-          isFrontCover: col % 4 === 1,
+          isFrontCover: isFrontCover,
           side: side,
           localX: side * 2.86,
           localY: y + .02,
@@ -605,10 +651,13 @@ function buildSegment(index, pegboard) {
     header.position.set(side * 3.02, 4.12, 0);
     group.add(header);
   }
-  const tube = new THREE.Mesh(new THREE.BoxGeometry(.09, .055, SEGMENT_LENGTH * .72), new THREE.MeshBasicMaterial({ color: 0xdedbc9 }));
-  tube.position.set(0, 4.18, 0);
+  const fixtureHousing = new THREE.Mesh(new THREE.BoxGeometry(1.28, .075, 1.5), new THREE.MeshStandardMaterial({ color: 0x343a36, roughness: .8, metalness: .16 }));
+  fixtureHousing.position.set(0, 4.36, 0);
+  group.add(fixtureHousing);
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(1.08, .036, 1.28), new THREE.MeshBasicMaterial({ color: 0xf2f2df }));
+  tube.position.set(0, 4.32, 0);
   group.add(tube);
-  const light = new THREE.PointLight(index % 6 === 0 ? 0xb7d2dc : 0xd5d3c4, 2.45, 10, 2);
+  const light = new THREE.PointLight(index % 6 === 0 ? 0xb7d2dc : 0xd5d3c4, 2.9, 11, 2);
   light.position.set(0, 3.95, 0);
   group.add(light);
   group.userData.ceilingLight = light;
@@ -617,9 +666,61 @@ function buildSegment(index, pegboard) {
   if (index % 4 === 1) {
     addWorldSign(group, "NEW RELEASES", [-3.42, 3.72, SEGMENT_LENGTH * .32], Math.PI / 2, .82, .3, "#a23b30");
   } else if (index % 7 === 0) {
-    addWorldSign(group, "MEMBERSHIP REQUIRED", [0, 4.02, -SEGMENT_LENGTH * .36], 0, 2.8, .54, "#6b8a8e");
+    addWorldSign(group, "MEMBERSHIP REQUIRED", [3.42, 4.02, -SEGMENT_LENGTH * .36], -Math.PI / 2, 2.8, .54, "#6b8a8e");
   } else if (index % 6 === 3) {
     addWorldSign(group, "BE KIND · REWIND", [3.42, 3.7, -SEGMENT_LENGTH * .3], -Math.PI / 2, .82, .3, "#aa7650");
+  }
+  if (index === 0) {
+    const cautionCanvas = document.createElement("canvas");
+    cautionCanvas.width = 256;
+    cautionCanvas.height = 384;
+    const cautionContext = cautionCanvas.getContext("2d");
+    cautionContext.fillStyle = "#e7c51c";
+    cautionContext.fillRect(0, 0, 256, 384);
+    cautionContext.strokeStyle = "#121715";
+    cautionContext.lineWidth = 12;
+    cautionContext.strokeRect(7, 7, 242, 370);
+    cautionContext.fillStyle = "#111715";
+    cautionContext.beginPath();
+    cautionContext.moveTo(128, 45); cautionContext.lineTo(211, 190); cautionContext.lineTo(45, 190);
+    cautionContext.closePath(); cautionContext.fill();
+    cautionContext.fillStyle = "#e7c51c";
+    cautionContext.font = "900 104px Arial";
+    cautionContext.textAlign = "center";
+    cautionContext.fillText("!", 128, 160);
+    cautionContext.fillStyle = "#111715";
+    cautionContext.font = "900 25px Arial";
+    cautionContext.fillText("CAUTION", 128, 239);
+    cautionContext.font = "700 20px Arial";
+    cautionContext.fillText("WET FLOOR", 128, 270);
+    cautionContext.font = "600 12px Arial";
+    cautionContext.fillText("PISO MOJADO", 128, 294);
+    const cautionTexture = new THREE.CanvasTexture(cautionCanvas);
+    cautionTexture.colorSpace = THREE.SRGBColorSpace;
+    const cautionSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(.44, .68),
+      new THREE.MeshBasicMaterial({ map: cautionTexture, side: THREE.DoubleSide })
+    );
+    cautionSign.position.set(.56, .53, -.72);
+    cautionSign.rotation.y = -.12;
+    cautionSign.rotation.z = -.04;
+    group.add(cautionSign);
+    const cautionLeg = new THREE.Mesh(new THREE.BoxGeometry(.04, .56, .035), darkMetal);
+    cautionLeg.position.set(.56, .28, -.74);
+    group.add(cautionLeg);
+    const bucket = new THREE.Mesh(
+      new THREE.CylinderGeometry(.18, .22, .34, 20, 1, false),
+      new THREE.MeshStandardMaterial({ color: 0xe7c51c, roughness: .76, metalness: .04 })
+    );
+    bucket.position.set(1.05, .17, -.98);
+    group.add(bucket);
+    const bucketRim = new THREE.Mesh(
+      new THREE.TorusGeometry(.19, .018, 6, 24),
+      new THREE.MeshStandardMaterial({ color: 0x2a2a25, roughness: .7, metalness: .25 })
+    );
+    bucketRim.rotation.x = Math.PI / 2;
+    bucketRim.position.set(1.05, .345, -.98);
+    group.add(bucketRim);
   }
   group.userData.neonTube = tube;
   return group;
@@ -730,101 +831,220 @@ function collectAnomaly(index) {
   if (anomalyFound.size === 38) showToast("ALL 38 ANOMALIES FOUND. THE STORE REMEMBERS YOU.");
 }
 
-function movieForIndex(index) {
-  return filmLibrary[index] || filmLibrary[0];
+function makeBackCoverTexture(movie, index) {
+  if (backCoverTextures.has(index)) return backCoverTextures.get(index);
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 768;
+  const ctx = canvas.getContext("2d");
+  const base = palette[index % palette.length];
+  const gradient = ctx.createLinearGradient(0, 0, 512, 768);
+  gradient.addColorStop(0, base[0]);
+  gradient.addColorStop(.52, "#182021");
+  gradient.addColorStop(1, "#080c0d");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 512, 768);
+  ctx.strokeStyle = "rgba(224,226,210,.62)";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(22, 22, 468, 724);
+  ctx.fillStyle = "#e7e1d1";
+  ctx.font = "600 26px monospace";
+  ctx.fillText("MIDNIGHT VIDEO", 42, 68);
+  ctx.fillStyle = base[2];
+  ctx.fillRect(42, 91, 428, 3);
+  ctx.fillStyle = "#eee9dc";
+  ctx.font = "900 35px Arial";
+  ctx.fillText(movie.title, 42, 154, 428);
+  ctx.fillStyle = "rgba(231,225,209,.85)";
+  ctx.font = "600 17px monospace";
+  ctx.fillText(String(movie.year || "—") + "  /  " + (movie.runtime || "VHS RENTAL"), 42, 194);
+  ctx.fillStyle = "rgba(228,225,215,.9)";
+  ctx.font = "400 20px Arial";
+  const words = String(movie.overview || "A film from the Midnight Video sample collection.").split(/\s+/);
+  let line = "";
+  let y = 257;
+  words.forEach(function (word) {
+    const test = (line + " " + word).trim();
+    if (ctx.measureText(test).width > 420) {
+      ctx.fillText(line, 42, y);
+      line = word;
+      y += 31;
+    } else {
+      line = test;
+    }
+  });
+  if (line && y < 650) ctx.fillText(line, 42, y);
+  ctx.strokeStyle = "rgba(224,226,210,.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(42, 675); ctx.lineTo(470, 675); ctx.stroke();
+  ctx.fillStyle = "#c6c1b2";
+  ctx.font = "600 17px monospace";
+  ctx.fillText("PLEASE REWIND BEFORE RETURNING", 42, 714);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  backCoverTextures.set(index, texture);
+  return texture;
 }
 
-function showInspectionCase(tape) {
-  const movieIndex = tape.movieIndex;
-  if (inspectionCase) {
-    camera.remove(inspectionCase);
-    inspectionCase.traverse(function (object) {
-      if (object.geometry && object.geometry !== tapeBodyGeometry && object.geometry !== tapeFrontGeometry) object.geometry.dispose();
-      if (object.material && object.material !== tapeBodyMaterial) {
-        if (Array.isArray(object.material)) object.material.forEach(function (material) { material.dispose(); });
-        else object.material.dispose();
-      }
-    });
-  }
-
-  inspectionCase = new THREE.Group();
-  inspectionCaseMovieIndex = movieIndex;
-  const shellMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x111719, roughness: .36, metalness: .22,
-    clearcoat: .72, clearcoatRoughness: .22
-  });
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(.52, .78, .105), shellMaterial);
-  inspectionCase.add(shell);
-
-  const coverTexture = posterTextures[movieIndex] || new THREE.CanvasTexture(tape.canvas);
-  coverTexture.colorSpace = THREE.SRGBColorSpace;
-  const coverMaterial = new THREE.MeshBasicMaterial({ map: coverTexture, side: THREE.DoubleSide });
-  const cover = new THREE.Mesh(new THREE.PlaneGeometry(.492, .748), coverMaterial);
-  cover.position.z = .054;
-  inspectionCase.add(cover);
-  inspectionCaseFront = cover;
-
-  if (movieForIndex(movieIndex).title === "TERMINATOR 2: JUDGMENT DAY") {
-    const stickerCanvas = document.createElement("canvas");
-    stickerCanvas.width = 128;
-    stickerCanvas.height = 128;
-    const stickerContext = stickerCanvas.getContext("2d");
-    stickerContext.fillStyle = "#d94b52";
-    stickerContext.beginPath();
-    stickerContext.arc(64, 64, 58, 0, Math.PI * 2);
-    stickerContext.fill();
-    stickerContext.strokeStyle = "rgba(255,244,227,.9)";
-    stickerContext.lineWidth = 5;
-    stickerContext.stroke();
-    stickerContext.fillStyle = "#fff6ed";
-    stickerContext.font = "bold 84px Arial";
-    stickerContext.textAlign = "center";
-    stickerContext.textBaseline = "middle";
-    stickerContext.fillText("♥", 64, 66);
-    const stickerTexture = new THREE.CanvasTexture(stickerCanvas);
-    stickerTexture.colorSpace = THREE.SRGBColorSpace;
-    const sticker = new THREE.Mesh(
-      new THREE.PlaneGeometry(.09, .09),
-      new THREE.MeshBasicMaterial({ map: stickerTexture, transparent: true, depthWrite: false })
-    );
-    sticker.position.set(-.17, .29, .057);
-    inspectionCase.add(sticker);
-  }
-
-  const spine = new THREE.Mesh(
-    new THREE.PlaneGeometry(.065, .74),
-    new THREE.MeshBasicMaterial({ color: 0x242a2c, side: THREE.DoubleSide })
+function buildSelectedTapeDisplay() {
+  selectedTapeDisplay = new THREE.Group();
+  selectedTapeDisplay.visible = false;
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.12, 2.08, .18),
+    new THREE.MeshStandardMaterial({ color: 0x14191a, roughness: .48, metalness: .18 })
   );
-  spine.position.set(-.226, 0, .055);
-  spine.rotation.y = -.05;
-  inspectionCase.add(spine);
-
-  const edge = new THREE.Mesh(
-    new THREE.BoxGeometry(.012, .78, .108),
-    new THREE.MeshStandardMaterial({ color: 0x353c3e, roughness: .5, metalness: .38 })
+  selectedTapeDisplay.add(body);
+  selectedTapeFront = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.105, 2.065),
+    new THREE.MeshBasicMaterial({ map: posterTextures[0], side: THREE.DoubleSide })
   );
-  edge.position.x = .253;
-  inspectionCase.add(edge);
+  selectedTapeFront.position.z = .092;
+  selectedTapeFront.renderOrder = 20;
+  selectedTapeDisplay.add(selectedTapeFront);
+  selectedTapeBack = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.105, 2.065),
+    new THREE.MeshBasicMaterial({ map: makeBackCoverTexture(filmLibrary[0], 0), side: THREE.DoubleSide })
+  );
+  selectedTapeBack.position.z = -.092;
+  selectedTapeBack.rotation.y = Math.PI;
+  selectedTapeBack.renderOrder = 20;
+  selectedTapeDisplay.add(selectedTapeBack);
+  selectedTapeSpine = new THREE.Mesh(
+    new THREE.PlaneGeometry(.16, 2.035),
+    new THREE.MeshBasicMaterial({ map: spineTextures[0], side: THREE.DoubleSide })
+  );
+  selectedTapeSpine.position.set(-.565, 0, 0);
+  selectedTapeSpine.rotation.y = -Math.PI / 2;
+  selectedTapeSpine.renderOrder = 21;
+  selectedTapeDisplay.add(selectedTapeSpine);
+  camera.add(selectedTapeDisplay);
+}
 
-  inspectionCase.position.set(-.2, -.02, -1.85);
-  inspectionCase.rotation.set(-.045, -.12, -.025);
-  camera.add(inspectionCase);
+function presentTapeInWorld(record) {
+  if (!selectedTapeDisplay || !record) return;
+  selectedTapeRecord = record;
+  const movieIndex = record.movieIndex;
+  const movie = record.movie;
+  selectedTapeFront.material.map = posterTextures[movieIndex] || posterTextures[0];
+  selectedTapeFront.material.needsUpdate = true;
+  selectedTapeBack.material.map = makeBackCoverTexture(movie, movieIndex);
+  selectedTapeBack.material.needsUpdate = true;
+  selectedTapeSpine.material.map = spineTextures[movieIndex] || spineTextures[0];
+  selectedTapeSpine.material.needsUpdate = true;
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld(true);
+  record.segment.updateMatrixWorld(true);
+  const worldPosition = record.segment.localToWorld(
+    new THREE.Vector3(record.localX, record.localY, record.localZ)
+  );
+  const startPosition = camera.worldToLocal(worldPosition.clone());
+  const worldTapeRotation = record.segment.quaternion.clone().multiply(
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, record.frontRotationY, 0))
+  );
+  const startQuaternion = camera.quaternion.clone().invert().multiply(worldTapeRotation);
+  const isSmallViewport = window.innerWidth < 760;
+  const targetPosition = isSmallViewport ? new THREE.Vector3(-.34, .025, -1.82) : new THREE.Vector3(-.35, .025, -1.72);
+  const targetQuaternion = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(-.025, -.12, -.035, "YXZ")
+  );
+  selectedTapeDisplay.visible = true;
+  selectedTapeDisplay.position.copy(startPosition);
+  selectedTapeDisplay.quaternion.copy(startQuaternion);
+  selectedTapeDisplay.scale.setScalar(.22);
+  selectedTapeIsFlipped = false;
+  selectedTapeAnimation = {
+    startTime: performance.now(),
+    duration: 720,
+    startPosition: startPosition.clone(),
+    targetPosition: targetPosition,
+    startQuaternion: startQuaternion.clone(),
+    targetQuaternion: targetQuaternion,
+    startScale: .22,
+    targetScale: isSmallViewport ? .56 : 1
+  };
+}
+
+function updateSelectedTapeAnimation() {
+  if (!selectedTapeAnimation || !selectedTapeDisplay) return;
+  const animation = selectedTapeAnimation;
+  const progress = THREE.MathUtils.clamp((performance.now() - animation.startTime) / animation.duration, 0, 1);
+  const eased = 1 - Math.pow(1 - progress, 3);
+  selectedTapeDisplay.position.lerpVectors(animation.startPosition, animation.targetPosition, eased);
+  selectedTapeDisplay.quaternion.slerpQuaternions(animation.startQuaternion, animation.targetQuaternion, eased);
+  const scale = THREE.MathUtils.lerp(animation.startScale, animation.targetScale, eased);
+  selectedTapeDisplay.scale.setScalar(scale);
+  if (progress >= 1) selectedTapeAnimation = null;
+}
+
+function toggleCoverSide() {
+  if (!selectedTapeDisplay || !selectedTapeDisplay.visible) return;
+  const button = document.getElementById("flipCover");
+  selectedTapeIsFlipped = !selectedTapeIsFlipped;
+  const currentPosition = selectedTapeDisplay.position.clone();
+  const currentQuaternion = selectedTapeDisplay.quaternion.clone();
+  const spin = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    selectedTapeIsFlipped ? Math.PI : -Math.PI
+  );
+  const targetQuaternion = currentQuaternion.clone().multiply(spin);
+  selectedTapeAnimation = {
+    startTime: performance.now(),
+    duration: 560,
+    startPosition: currentPosition.clone(),
+    targetPosition: currentPosition.clone(),
+    startQuaternion: currentQuaternion,
+    targetQuaternion: targetQuaternion,
+    startScale: selectedTapeDisplay.scale.x,
+    targetScale: selectedTapeDisplay.scale.x
+  };
+  button.setAttribute("aria-pressed", String(selectedTapeIsFlipped));
+  button.innerHTML = selectedTapeIsFlipped ? "VIEW COVER <b>↻</b>" : "TURN OVER <b>↻</b>";
 }
 
 function openTape(tape) {
   if (!tape || !tape.movie) return;
   const movie = tape.movie;
-  showInspectionCase(tape);
+  const detailCover = document.getElementById("detailCover");
+  detailCover.src = movie.coverUrl || tape.canvas.toDataURL("image/png");
+  detailCover.style.objectPosition = movie.coverPosition || "center center";
+  detailCover.onerror = function () {
+    this.onerror = null;
+    this.src = tape.canvas.toDataURL("image/png");
+    this.style.objectPosition = "center center";
+  };
+
+  const isStaffPick = Boolean(movie.staffPick);
+  document.getElementById("detailCoverFrame").classList.toggle("has-source-art", Boolean(movie.coverUrl));
+  document.getElementById("coverSticker").hidden = !isStaffPick;
+  document.getElementById("coverHeart").hidden = !isStaffPick;
+  document.getElementById("coverPromo").hidden = !isStaffPick;
   document.getElementById("detailTitle").textContent = movie.title;
-  document.getElementById("detailCode").textContent = "TAPE INFO · " + (movie.code || "DEMO-0001");
-  document.getElementById("detailRented").textContent = "LAST RENTED " + (movie.lastRented || "NOT IN AVAILABLE ARCHIVE");
+  document.getElementById("detailCode").textContent = "TAPE INFO · " + (movie.code || "DEMO-0000");
+  document.getElementById("detailRented").textContent = "LAST RENTED " + (movie.lastRented || "—");
   document.getElementById("detailYear").textContent = String(movie.year || "—");
   document.getElementById("detailRuntime").textContent = movie.runtime || "—";
-  document.getElementById("detailGenre").textContent = String(movie.genre || "—").toUpperCase().replaceAll("/", " · ");
+  document.getElementById("detailGenre").textContent = String(movie.genre || "—").toUpperCase().replace(/\s*\/\s*/g, " · ");
   document.getElementById("detailDirector").textContent = String(movie.director || "—").toUpperCase();
   document.getElementById("detailCast").textContent = String(movie.cast || "—").toUpperCase();
-  document.getElementById("detailLists").textContent = movie.lists || "NOT IN AVAILABLE ARCHIVE";
-  document.getElementById("detailRating").textContent = movie.rating || "ARCHIVE DATA NOT AVAILABLE";
+
+  const hasLists = Boolean(movie.lists && movie.lists !== "NOT IN AVAILABLE ARCHIVE");
+  document.getElementById("detailLists").textContent = hasLists ? movie.lists : "";
+  document.getElementById("detailListsRow").hidden = !hasLists;
+  const synopsis = movie.overview || "Synopsis not included in this sample record.";
+  document.getElementById("detailOverview").textContent = synopsis;
+  document.getElementById("reverseTitle").textContent = movie.title;
+  document.getElementById("reverseOverview").textContent = synopsis;
+  document.getElementById("reverseYear").textContent = String(movie.year || "—");
+  document.getElementById("reverseRuntime").textContent = movie.runtime || "—";
+  document.getElementById("detailSynopsisRow").hidden = true;
+  document.getElementById("detailRating").textContent = movie.rating || "";
+  document.getElementById("detailCoverFrame").classList.remove("is-flipped");
+  const flipButton = document.getElementById("flipCover");
+  flipButton.setAttribute("aria-pressed", "false");
+  flipButton.innerHTML = "TURN OVER <b>↻</b>";
+
+  presentTapeInWorld(tape);
   tapeModal.hidden = false;
   tapeModal.classList.remove("is-opening");
   void tapeModal.offsetWidth;
@@ -835,6 +1055,55 @@ function openTape(tape) {
   interactionHint.textContent = "THE TAPE IS IN YOUR HANDS.";
 }
 
+function currentBrowseGenre() {
+  return browseGenreOptions[browseGenreIndex];
+}
+
+function currentBrowseLetter() {
+  return browseLetterOptions[browseLetterIndex];
+}
+
+function updateBrowseSelectors() {
+  const genreButton = document.getElementById("genreFilter");
+  const letterButton = document.getElementById("letterFilter");
+  genreButton.textContent = "‹ " + currentBrowseGenre().label;
+  letterButton.textContent = currentBrowseLetter() + " ›";
+  genreButton.setAttribute("aria-label", "Genre section: " + currentBrowseGenre().label + ". Change section.");
+  letterButton.setAttribute("aria-label", "Alphabetical section: " + currentBrowseLetter() + ". Change section.");
+}
+
+function inBrowseLetterRange(title) {
+  const range = currentBrowseLetter();
+  if (range === "ALL") return true;
+  const initial = String(title || "").replace(/^[^A-Z]*/i, "").charAt(0).toUpperCase();
+  const bounds = range.split("-");
+  return initial >= bounds[0] && initial <= bounds[1];
+}
+
+function matchesBrowseSelection(record) {
+  if (!record || !record.movie) return false;
+  return currentBrowseGenre().pattern.test(record.movie.genre || "") &&
+    inBrowseLetterRange(record.movie.title);
+}
+
+function cycleBrowseGenre() {
+  browseGenreIndex = (browseGenreIndex + 1) % browseGenreOptions.length;
+  tapeFocus = null;
+  focusPrompt.hidden = true;
+  updateBrowseSelectors();
+  showToast("SECTION · " + currentBrowseGenre().label);
+  updateFocus();
+}
+
+function cycleBrowseLetters() {
+  browseLetterIndex = (browseLetterIndex + 1) % browseLetterOptions.length;
+  tapeFocus = null;
+  focusPrompt.hidden = true;
+  updateBrowseSelectors();
+  showToast("SHELF RANGE · " + currentBrowseLetter());
+  updateFocus();
+}
+
 function interact() {
   if (tapeFocus) openTape(tapeFocus);
   else showToast("STEP CLOSER TO A TAPE.");
@@ -842,6 +1111,7 @@ function interact() {
 
 function pauseExperience() {
   if (!gameStarted) return;
+  pauseSessionTimer();
   if (document.pointerLockElement) document.exitPointerLock();
   Object.keys(keys).forEach(function (code) { keys[code] = false; });
   jumpRequested = false;
@@ -853,10 +1123,16 @@ function pauseExperience() {
 function closeTapePanel() {
   tapeModal.hidden = true;
   tapeModal.classList.remove("is-opening");
+  if (selectedTapeDisplay) selectedTapeDisplay.visible = false;
+  selectedTapeAnimation = null;
+  selectedTapeRecord = null;
+  selectedTapeIsFlipped = false;
+  document.getElementById("flipCover").setAttribute("aria-pressed", "false");
+  document.getElementById("flipCover").innerHTML = "TURN OVER <b>↻</b>";
+  document.getElementById("detailCoverFrame").classList.remove("is-flipped");
   focusPrompt.hidden = true;
   tapeFocus = null;
-  if (inspectionCase) inspectionCase.visible = false;
-  if (gameStarted && !isTouchDevice && !renderer.xr.isPresenting) canvas.requestPointerLock();
+  if (gameStarted && !isTouchDevice) canvas.requestPointerLock();
   interactionHint.textContent = "WALK THE AISLES. FIND SOMETHING TO WATCH.";
 }
 
@@ -873,7 +1149,7 @@ function closeInformation() {
   document.getElementById("informationModal").hidden = true;
   focusPrompt.hidden = true;
   tapeFocus = null;
-  if (gameStarted && !isTouchDevice && tapeModal.hidden && !renderer.xr.isPresenting) canvas.requestPointerLock();
+  if (gameStarted && !isTouchDevice && tapeModal.hidden) canvas.requestPointerLock();
 }
 
 function formatTime(seconds) {
@@ -883,9 +1159,26 @@ function formatTime(seconds) {
   return hrs + ":" + mins + ":" + secs;
 }
 
+function pauseSessionTimer() {
+  if (sessionTimerPaused) return;
+  sessionAccumulatedSeconds += Math.max(0, (performance.now() - sessionResumeAt) / 1000);
+  sessionResumeAt = 0;
+  sessionTimerPaused = true;
+  elapsedSeconds = sessionAccumulatedSeconds;
+}
+
+function resumeSessionTimer() {
+  if (!gameStarted || !sessionTimerPaused) return;
+  sessionResumeAt = performance.now();
+  sessionTimerPaused = false;
+}
+
 function updateTimers() {
-  const elapsed = gameStarted && sessionStartedAt ? (performance.now() - sessionStartedAt) / 1000 : elapsedSeconds;
-  const formatted = formatTime(elapsed);
+  elapsedSeconds = sessionAccumulatedSeconds;
+  if (gameStarted && !sessionTimerPaused && sessionResumeAt) {
+    elapsedSeconds += Math.max(0, (performance.now() - sessionResumeAt) / 1000);
+  }
+  const formatted = formatTime(elapsedSeconds);
   const sessionNode = document.getElementById("sessionTimer");
   const entryNode = document.getElementById("entryTimer");
   if (sessionNode) sessionNode.textContent = formatted;
@@ -911,43 +1204,46 @@ function toggleFlashlight() {
 }
 
 function loadReferenceShelfArtwork() {
-  const movieIndex = filmLibrary.findIndex(function (movie) { return movie.title === "TERMINATOR 2: JUDGMENT DAY"; });
-  if (movieIndex < 0 || !filmLibrary[movieIndex].coverUrl) return;
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin("anonymous");
-  loader.load(filmLibrary[movieIndex].coverUrl, function (texture) {
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.ClampToEdgeWrapping;
-    texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.offset.set(.555, 0);
-    texture.repeat.set(.445, 1);
-    texture.anisotropy = 4;
-    posterTextures[movieIndex] = texture;
-    const coverMesh = tapeInstancedGroups.get(movieIndex + ":cover");
-    if (coverMesh) {
-      coverMesh.material.map = texture;
-      coverMesh.material.needsUpdate = true;
-    }
-    if (inspectionCase && inspectionCaseMovieIndex === movieIndex && inspectionCaseFront) {
-      inspectionCaseFront.material.map = texture;
-      inspectionCaseFront.material.needsUpdate = true;
-    }
-    scene.traverse(function (object) {
-      if (object.userData.isPromoPoster && object.userData.movieIndex === movieIndex) {
-        object.material.map = texture;
-        object.material.needsUpdate = true;
+  filmLibrary.forEach(function (movie, movieIndex) {
+    if (!movie.coverUrl) return;
+    loader.load(movie.coverUrl, function (texture) {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      if (movie.title === "TERMINATOR 2: JUDGMENT DAY") {
+        texture.offset.set(.555, 0);
+        texture.repeat.set(.445, 1);
       }
+      texture.anisotropy = 4;
+      posterTextures[movieIndex] = texture;
+      const coverMesh = tapeInstancedGroups.get(movieIndex + ":cover");
+      if (coverMesh) {
+        coverMesh.material.map = texture;
+        coverMesh.material.needsUpdate = true;
+      }
+      if (selectedTapeDisplay && selectedTapeDisplay.visible && selectedTapeRecord && selectedTapeRecord.movieIndex === movieIndex) {
+        selectedTapeFront.material.map = texture;
+        selectedTapeFront.material.needsUpdate = true;
+      }
+      scene.traverse(function (object) {
+        if (object.userData.isPromoPoster && object.userData.movieIndex === movieIndex) {
+          object.material.map = texture;
+          object.material.needsUpdate = true;
+        }
+      });
+    }, undefined, function () {
+      // Keep the locally generated sleeve if the public artwork host is unavailable.
     });
-  }, undefined, function () {
-    // Keep the locally generated sleeve if the preservation image is unavailable.
   });
 }
 
 function buildTitleLogo() {
   titleLogo = new THREE.Group();
-  titleLogo.position.set(0, 3.05, -7.2);
+  titleLogo.position.set(0, 1.98, -4.35);
   titleLogo.rotation.y = 0;
-  titleLogo.scale.setScalar(1.05);
+  titleLogo.scale.set(window.innerWidth < 760 ? .43 : .66, window.innerWidth < 760 ? .55 : .86, window.innerWidth < 760 ? .43 : .66);
   scene.add(titleLogo);
   const glow = new THREE.PointLight(0x5b9eb5, 4.4, 11, 2);
   glow.position.set(0, .3, 1.05);
@@ -957,7 +1253,8 @@ function buildTitleLogo() {
   titleLogo.add(redGlow);
   const loader = new FontLoader();
   loader.load("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json", function (font) {
-    const chrome = new THREE.MeshPhysicalMaterial({ color: 0x9bd8e2, emissive: 0x245d6a, emissiveIntensity: .34, metalness: .96, roughness: .17, clearcoat: 1, clearcoatRoughness: .1, reflectivity: 1 });
+    const chrome = new THREE.MeshPhysicalMaterial({ color: 0xdce7e7, metalness: .97, roughness: .16, clearcoat: 1, clearcoatRoughness: .1, reflectivity: 1 });
+    const blue = new THREE.MeshStandardMaterial({ color: 0x9fe5ff, emissive: 0x318eb8, emissiveIntensity: 2.0, metalness: .42, roughness: .28 });
     const title = new TextGeometry("MIDNIGHT", { font: font, size: 1.12, depth: .34, curveSegments: 12, bevelEnabled: true, bevelThickness: .055, bevelSize: .035, bevelSegments: 4 });
     title.computeBoundingBox();
     title.translate(-(title.boundingBox.max.x - title.boundingBox.min.x) / 2, 0, 0);
@@ -971,7 +1268,7 @@ function buildTitleLogo() {
     const subtitlePlate = new THREE.Mesh(new THREE.BoxGeometry(3.35, .5, .15), new THREE.MeshStandardMaterial({ color: 0x25101a, emissive: 0x7d263f, emissiveIntensity: 1.1, roughness: .35, metalness: .65 }));
     subtitlePlate.position.set(0, -.77, .12);
     titleLogo.add(subtitlePlate);
-    const subtitleMesh = new THREE.Mesh(subtitle, new THREE.MeshPhysicalMaterial({ color: 0xf3b5c3, emissive: 0x9b3b64, emissiveIntensity: .8, metalness: .58, roughness: .26 }));
+    const subtitleMesh = new THREE.Mesh(subtitle, blue);
     subtitleMesh.position.y = -.72;
     subtitleMesh.position.z = .22;
     subtitleMesh.castShadow = true;
@@ -1004,13 +1301,13 @@ function setup() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x090d0e);
   scene.fog = new THREE.FogExp2(0x0a0e0f, .033);
-  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, .06, 110);
+  camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 110);
   camera.position.set(0, 1.62, 3.5);
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
   scene.add(camera);
 
-  scene.add(new THREE.AmbientLight(0x69716c, .34));
+  scene.add(new THREE.AmbientLight(0x69716c, .42));
   const farLight = new THREE.PointLight(0x6a8490, 1.15, 24, 2);
   farLight.position.set(0, 2.9, -18);
   scene.add(farLight);
@@ -1032,6 +1329,20 @@ function setup() {
     floorCtx.fillStyle = "rgba(190,197,185," + alpha + ")";
     floorCtx.fillRect(x, y, 1 + seeded(i, 5) * 2, 1);
   }
+  const carpetColours = ["#324a44", "#4d393b", "#6a5836", "#344452", "#72705b"];
+  for (let i = 0; i < 580; i++) {
+    const x = seeded(i, 151) * 256;
+    const y = seeded(i, 91) * 256;
+    const length = 2 + seeded(i, 21) * 9;
+    floorCtx.strokeStyle = carpetColours[i % carpetColours.length];
+    floorCtx.globalAlpha = .18 + seeded(i, 31) * .23;
+    floorCtx.lineWidth = .55 + seeded(i, 11) * .9;
+    floorCtx.beginPath();
+    floorCtx.moveTo(x, y);
+    floorCtx.lineTo(x + length, y + (seeded(i, 41) - .5) * 4);
+    floorCtx.stroke();
+  }
+  floorCtx.globalAlpha = 1;
   floorCtx.strokeStyle = "rgba(8,12,12,.2)";
   floorCtx.lineWidth = 1;
   for (let i = 0; i <= 256; i += 64) {
@@ -1043,14 +1354,40 @@ function setup() {
   floorTexture.wrapT = THREE.RepeatWrapping;
   floorTexture.repeat.set(2, 150);
   floorTexture.colorSpace = THREE.SRGBColorSpace;
-  const floorMaterial = new THREE.MeshStandardMaterial({ map: floorTexture, color: 0x484d49, roughness: .92, metalness: .04 });
+  const floorMaterial = new THREE.MeshStandardMaterial({ map: floorTexture, color: 0x65685f, roughness: .96, metalness: .015 });
   floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(12, 700), floorMaterial);
   floorMesh.rotation.x = -Math.PI / 2;
   floorMesh.position.set(0, -.09, camera.position.z - 200);
   floorMesh.receiveShadow = true;
   scene.add(floorMesh);
 
-  ceilingMesh = new THREE.Mesh(new THREE.PlaneGeometry(12, 700), new THREE.MeshStandardMaterial({ color: 0x191d1e, roughness: .95 }));
+  const ceilingCanvas = document.createElement("canvas");
+  ceilingCanvas.width = 256;
+  ceilingCanvas.height = 256;
+  const ceilingContext = ceilingCanvas.getContext("2d");
+  ceilingContext.fillStyle = "#747a73";
+  ceilingContext.fillRect(0, 0, 256, 256);
+  ceilingContext.fillStyle = "#888e86";
+  ceilingContext.fillRect(3, 3, 250, 250);
+  ceilingContext.strokeStyle = "rgba(31,38,34,.74)";
+  ceilingContext.lineWidth = 5;
+  ceilingContext.strokeRect(2, 2, 252, 252);
+  ceilingContext.strokeStyle = "rgba(206,211,197,.16)";
+  ceilingContext.lineWidth = 2;
+  ceilingContext.strokeRect(9, 9, 238, 238);
+  const ceilingTexture = new THREE.CanvasTexture(ceilingCanvas);
+  ceilingTexture.wrapS = THREE.RepeatWrapping;
+  ceilingTexture.wrapT = THREE.RepeatWrapping;
+  ceilingTexture.repeat.set(15, 875);
+  ceilingTexture.colorSpace = THREE.SRGBColorSpace;
+  ceilingTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const ceilingMaterial = new THREE.MeshStandardMaterial({
+    map: ceilingTexture,
+    color: 0x9da39a,
+    roughness: .97,
+    metalness: .015
+  });
+  ceilingMesh = new THREE.Mesh(new THREE.PlaneGeometry(12, 700), ceilingMaterial);
   ceilingMesh.rotation.x = Math.PI / 2;
   ceilingMesh.position.set(0, 4.42, camera.position.z - 200);
   scene.add(ceilingMesh);
@@ -1065,8 +1402,51 @@ function setup() {
   scene.add(rightWall);
   endlessWalls = [leftWall, rightWall];
 
+  const distantWall = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 4.5),
+    new THREE.MeshStandardMaterial({ color: 0x080c0d, roughness: 1 })
+  );
+  distantWall.position.set(0, 2.15, -34);
+  scene.add(distantWall);
+
+  const distantFloorCanvas = document.createElement("canvas");
+  distantFloorCanvas.width = 128;
+  distantFloorCanvas.height = 128;
+  const distantFloorContext = distantFloorCanvas.getContext("2d");
+  const tileSize = 32;
+  for (let tileY = 0; tileY < 4; tileY++) {
+    for (let tileX = 0; tileX < 4; tileX++) {
+      distantFloorContext.fillStyle = (tileX + tileY) % 2 === 0 ? "#545a52" : "#242a27";
+      distantFloorContext.fillRect(tileX * tileSize, tileY * tileSize, tileSize, tileSize);
+    }
+  }
+  distantFloorContext.strokeStyle = "rgba(5,9,8,.45)";
+  distantFloorContext.lineWidth = 2;
+  for (let mark = 0; mark <= 128; mark += tileSize) {
+    distantFloorContext.beginPath();
+    distantFloorContext.moveTo(mark, 0);
+    distantFloorContext.lineTo(mark, 128);
+    distantFloorContext.stroke();
+    distantFloorContext.beginPath();
+    distantFloorContext.moveTo(0, mark);
+    distantFloorContext.lineTo(128, mark);
+    distantFloorContext.stroke();
+  }
+  const distantFloorTexture = new THREE.CanvasTexture(distantFloorCanvas);
+  distantFloorTexture.wrapS = THREE.RepeatWrapping;
+  distantFloorTexture.wrapT = THREE.RepeatWrapping;
+  distantFloorTexture.repeat.set(2, 3);
+  const distantFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.2, 9),
+    new THREE.MeshStandardMaterial({ map: distantFloorTexture, color: 0x8c9288, roughness: .92 })
+  );
+  distantFloor.rotation.x = -Math.PI / 2;
+  distantFloor.position.set(0, -.07, -27);
+  scene.add(distantFloor);
+
   filmLibrary.forEach(function (movie, index) { makePoster(movie, index); });
   filmLibrary.forEach(function (movie, index) { makeSpineTexture(movie, index); });
+  buildSelectedTapeDisplay();
   const anomalyTextures = Array.from({ length: 38 }, function (_, index) { return makeAnomalyTexture(index); });
   const pegboard = makePegboard();
   for (let i = -10; i < 12; i++) {
@@ -1115,8 +1495,8 @@ function setup() {
   clock = new THREE.Clock();
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const depthOfField = new BokehPass(scene, camera, { focus: 9.5, aperture: .000035, maxblur: .004 });
-  composer.addPass(depthOfField);
+  depthOfFieldPass = new BokehPass(scene, camera, { focus: 6.2, aperture: .00008, maxblur: .012 });
+  composer.addPass(depthOfFieldPass);
   const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), .45, .55, .82);
   bloom.threshold = .76;
   bloom.strength = .36;
@@ -1133,7 +1513,7 @@ function setup() {
   }
 
   document.getElementById("stopButton").addEventListener("click", beginExperience);
-  resumeBtn.addEventListener("click", function () { if (!isTouchDevice) canvas.requestPointerLock(); pauseLayer.hidden = true; });
+  resumeBtn.addEventListener("click", function () { if (!isTouchDevice) canvas.requestPointerLock(); pauseLayer.hidden = true; resumeSessionTimer(); });
   closeTape.addEventListener("click", closeTapePanel);
   tapeModal.addEventListener("click", function (event) { if (event.target === tapeModal) closeTapePanel(); });
   document.getElementById("closeTapeBottom").addEventListener("click", closeTapePanel);
@@ -1142,6 +1522,10 @@ function setup() {
   survivalToggle.addEventListener("click", function () { setSurvivalMode(!survivalMode); });
   document.getElementById("touchFlashlight").addEventListener("click", toggleFlashlight);
   document.getElementById("touchPause").addEventListener("click", pauseExperience);
+  document.getElementById("flipCover").addEventListener("click", toggleCoverSide);
+  document.getElementById("genreFilter").addEventListener("click", cycleBrowseGenre);
+  document.getElementById("letterFilter").addEventListener("click", cycleBrowseLetters);
+  updateBrowseSelectors();
   document.getElementById("touchInspect").addEventListener("click", interact);
   document.getElementById("vrButton").addEventListener("click", enterVR);
 
@@ -1156,6 +1540,9 @@ function setup() {
     if (event.code === "KeyE" && gameStarted && tapeModal.hidden && !activeInfo) interact();
     if (event.code === "KeyF" && gameStarted && tapeModal.hidden && !activeInfo) toggleFlashlight();
     if (event.code === "KeyV" && gameStarted) setSurvivalMode(!survivalMode);
+    if (event.code === "KeyQ" && gameStarted && tapeModal.hidden) cycleBrowseGenre();
+    if (event.code === "KeyZ" && gameStarted && tapeModal.hidden) cycleBrowseLetters();
+    if (event.code === "KeyR" && !tapeModal.hidden) toggleCoverSide();
   });
   document.addEventListener("keyup", function (event) {
     keys[event.code] = false;
@@ -1165,6 +1552,7 @@ function setup() {
     pointerLocked = document.pointerLockElement === canvas;
     if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo) return;
     pauseLayer.hidden = pointerLocked;
+    if (pointerLocked) resumeSessionTimer(); else pauseSessionTimer();
   });
   document.addEventListener("mousemove", function (event) {
     if (!pointerLocked || !gameStarted) return;
@@ -1209,9 +1597,14 @@ function setup() {
 function beginExperience() {
   if (gameStarted) return;
   gameStarted = true;
-  sessionStartedAt = pageStartTime;
+  sessionStartedAt = performance.now();
+  sessionAccumulatedSeconds = 0;
+  elapsedSeconds = 0;
+  sessionTimerPaused = true;
+  resumeSessionTimer();
   entryGate.hidden = true;
   hud.hidden = false;
+  if (titleLogo) titleLogo.visible = false;
   if (isTouchDevice) touchControls.hidden = false;
   else {
     canvas.requestPointerLock();
@@ -1224,10 +1617,15 @@ async function enterVR() {
   try {
     if (!gameStarted) {
       gameStarted = true;
-      sessionStartedAt = pageStartTime;
+      sessionStartedAt = performance.now();
+      sessionAccumulatedSeconds = 0;
+      elapsedSeconds = 0;
+      sessionTimerPaused = true;
+      resumeSessionTimer();
       entryGate.hidden = true;
       hud.hidden = false;
-        }
+      if (titleLogo) titleLogo.visible = false;
+    }
     activeInfo = false;
     document.getElementById("informationModal").hidden = true;
     const session = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor", "bounded-floor"] });
@@ -1236,7 +1634,7 @@ async function enterVR() {
       if (tapeModal.hidden && !activeInfo && tapeFocus) interact();
     });
     session.addEventListener("end", function () {
-      if (gameStarted) pauseExperience();
+      if (gameStarted && !isTouchDevice) pauseExperience();
     });
     showToast("WELCOME INSIDE.");
   } catch (error) {
@@ -1331,23 +1729,19 @@ function updatePlayer(delta) {
     camera.position.z += move.z;
   }
   camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.05, 2.05);
-  if (!inVR) {
-    const crouched = keys.KeyC || keys.ControlLeft;
-    if (jumpRequested) {
-      if (jumpHeight === 0) verticalVelocity = 5.1;
-      jumpRequested = false;
-    }
-    verticalVelocity -= 15 * delta;
-    jumpHeight = Math.max(0, jumpHeight + verticalVelocity * delta);
-    if (jumpHeight === 0) verticalVelocity = 0;
-    const targetHeight = crouched ? .93 : 1.62;
-    const moving = forward !== 0 || strafe !== 0;
-    const bob = moving ? Math.sin(performance.now() * (running ? .015 : .010)) * .022 : 0;
-    camera.position.y += (targetHeight + jumpHeight + bob - camera.position.y) * Math.min(1, delta * 10);
-    camera.rotation.set(pitch, yaw, 0, "YXZ");
-  } else {
+  const crouched = keys.KeyC || keys.ControlLeft;
+  if (jumpRequested) {
+    if (jumpHeight === 0) verticalVelocity = 5.1;
     jumpRequested = false;
   }
+  verticalVelocity -= 15 * delta;
+  jumpHeight = Math.max(0, jumpHeight + verticalVelocity * delta);
+  if (jumpHeight === 0) verticalVelocity = 0;
+  const targetHeight = crouched ? .93 : 1.62;
+  const moving = forward !== 0 || strafe !== 0;
+  const bob = moving ? Math.sin(performance.now() * (running ? .015 : .010)) * .022 : 0;
+  camera.position.y += (targetHeight + jumpHeight + bob - camera.position.y) * Math.min(1, delta * 10);
+  if (!renderer.xr.isPresenting) camera.rotation.set(pitch, yaw, 0, "YXZ");
   if (flashlightOn && battery > 0) {
     battery = Math.max(0, battery - delta * .75);
     flashlight.intensity = 4.1 * (battery / 100);
@@ -1362,15 +1756,26 @@ function updateFocus() {
   const activeCamera = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
   const rayCamera = activeCamera.isArrayCamera && activeCamera.cameras.length ? activeCamera.cameras[0] : activeCamera;
   raycaster.setFromCamera(new THREE.Vector2(0, 0), rayCamera);
-  raycaster.far = 3.7;
+  raycaster.far = 4.2;
   const hits = raycaster.intersectObjects(tapeMeshes, false);
-  const hit = hits.length ? hits[0] : null;
-  const next = hit ? hit.object.userData.items[hit.instanceId] : null;
+  let next = null;
+  for (const hit of hits) {
+    const record = hit.object.userData.items[hit.instanceId];
+    if (matchesBrowseSelection(record)) {
+      next = record;
+      break;
+    }
+  }
   if (next !== tapeFocus) {
     tapeFocus = next;
     focusPrompt.hidden = !tapeFocus;
-    if (tapeFocus) interactionHint.textContent = tapeFocus.anomaly && survivalMode ? "SOMETHING IS WRONG WITH THIS TAPE." : "A FILM IS WAITING FOR YOU.";
-    else interactionHint.textContent = "WALK THE AISLES. FIND SOMETHING TO WATCH.";
+    if (tapeFocus) {
+      interactionHint.textContent = tapeFocus.anomaly && survivalMode
+        ? "SOMETHING IS WRONG WITH THIS TAPE."
+        : "A FILM IS WAITING FOR YOU.";
+    } else {
+      interactionHint.textContent = "BROWSE " + currentBrowseGenre().label + " · " + currentBrowseLetter() + ".";
+    }
   }
 }
 
@@ -1378,6 +1783,13 @@ function animate() {
   if (!renderer || !scene) return;
   const delta = Math.min(clock.getDelta(), .04);
   updatePlayer(delta);
+  updateSelectedTapeAnimation();
+  if (depthOfFieldPass) {
+    const inspectingTape = Boolean(selectedTapeDisplay && selectedTapeDisplay.visible);
+    depthOfFieldPass.uniforms.focus.value = inspectingTape ? 1.75 : 6.2;
+    depthOfFieldPass.uniforms.aperture.value = inspectingTape ? .00065 : .00008;
+    depthOfFieldPass.uniforms.maxblur.value = inspectingTape ? .014 : .012;
+  }
   animationFrameCount++;
   if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo) updateFocus();
   if (vhsPass) vhsPass.uniforms.uTime.value += delta;
