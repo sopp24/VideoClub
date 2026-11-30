@@ -94,6 +94,8 @@ const filmLibrary = [
   { title: "THE GREEN MILE", year: 1999, director: "Frank Darabont", cast: "Tom Hanks · Michael Clarke Duncan · David Morse", genre: "DRAMA / FANTASY" },
   { title: "BEING JOHN MALKOVICH", year: 1999, director: "Spike Jonze", cast: "John Cusack · Cameron Diaz · Catherine Keener", genre: "COMEDY / FANTASY" },
   { title: "EYES WIDE SHUT", year: 1999, director: "Stanley Kubrick", cast: "Tom Cruise · Nicole Kidman · Sydney Pollack", genre: "DRAMA / MYSTERY" },
+  { title: "STEP BROTHERS", year: 2008, director: "Adam McKay", cast: "Will Ferrell · John C. Reilly · Richard Jenkins", genre: "COMEDY", overview: "Brennan Huff and Dale Doback are grown men whose lives are upended when their single parents marry. Forced to share a home, the two childish rivals turn every ordinary moment into a competition." },
+  { title: "BULLY", year: 2001, director: "Larry Clark", cast: "Brad Renfro · Rachel Miner · Nick Stahl", genre: "THRILLER / DRAMA", overview: "A group of disaffected Florida teenagers become entangled in a violent plan to stop the abuse and intimidation inflicted by one of their friends." },
   { title: "BEN-HUR", year: 2016, director: "Timur Bekmambetov", cast: "Jack Huston · Toby Kebbell · Rodrigo Santoro", genre: "ACTION / DRAMA", overview: "Judah Ben-Hur, a prince falsely accused of treason by his adopted brother, survives slavery and returns to seek justice in the Roman world." }
 ];
 
@@ -106,7 +108,7 @@ const knownRuntimes = {
   "ESCAPE FROM NEW YORK": "1:39", "THE EVIL DEAD": "1:25", "DAWN OF THE DEAD": "2:07",
   "THE WICKER MAN": "1:28", "HOUSE": "1:28", "THE TERMINATOR": "1:47",
   "TERMINATOR 2: JUDGMENT DAY": "2:17", "GHOSTBUSTERS": "1:45", "ALIEN": "1:57", "SUSPIRIA": "1:39",
-  "BEN-HUR": "2:05"
+  "BEN-HUR": "2:05", "STEP BROTHERS": "1:38", "BULLY": "1:53"
 };
 const publicMovieArt = {
   "THE THING": "https://www.musicboxtheatre.com/sites/default/files/promo-poster/the-thing-poster.jpeg",
@@ -121,21 +123,26 @@ const publicMovieArt = {
   "AFTER HOURS": "https://www.originalfilmart.com/cdn/shop/products/after_hours_1985_styleB_original_film_art_2000x.jpg?v=1584988878",
   "SUSPIRIA": "https://filmartgallery.com/cdn/shop/products/Suspiria-Vintage-Movie-Poster-Original_90470cc2_600x.jpg?v=1771944299",
   "JURASSIC PARK": "https://filmartgallery.com/cdn/shop/files/Jurassic-Park-Vintage-Movie-Poster-Original_5000x.jpg?v=1771935187&width=900",
-  "PULP FICTION": "https://filmartgallery.com/cdn/shop/files/Pulp-Fiction-Vintage-Movie-Poster-Original_8d951d93_5000x.jpg?v=1771978705&width=900"
+  "PULP FICTION": "https://filmartgallery.com/cdn/shop/files/Pulp-Fiction-Vintage-Movie-Poster-Original_8d951d93_5000x.jpg?v=1771978705&width=900",
+  "STEP BROTHERS": "https://www.sonypictures.com/sites/default/files/styles/max_560x840/public/title-key-art/450688_StepBrothers_2008_1400x2100_US.jpg?itok=qfBBSVlL",
+  "BULLY": "https://prod3.agileticketing.net/images/user/fsc_2553/bully-poster.jpg"
 };
 filmLibrary.forEach(function (movie, index) {
   movie.runtime = knownRuntimes[movie.title] || "—";
-  movie.lastRented = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "04 JAN 2021" : movie.title === "BEN-HUR" ? "29 SEP 2025" : "NOT IN AVAILABLE ARCHIVE";
-  movie.lists = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "LETTERBOXD TOP 50 FILMS · ONE MILLION WATCHED CLUB" : "NOT IN AVAILABLE ARCHIVE";
-  movie.code = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "TZH-BSN" : movie.title === "BEN-HUR" ? "3YS-PPE" : "DEMO-" + String(index + 1).padStart(4, "0");
+  movie.lastRented = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "04 JAN 2021" : movie.title === "BEN-HUR" ? "29 SEP 2025" : movie.title === "STEP BROTHERS" ? "09 JUL 2025" : "NOT IN AVAILABLE ARCHIVE";
+  movie.rentalStatus = movie.title === "BULLY" ? "ON HOLD SINCE 20 APR 2026" : "";
+  movie.lists = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "LETTERBOXD TOP 50 FILMS · ONE MILLION WATCHED CLUB" : movie.title === "STEP BROTHERS" ? "ONE MILLION WATCHED CLUB" : movie.title === "BULLY" ? "NO HOPE" : "NOT IN AVAILABLE ARCHIVE";
+  movie.code = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "TZH-BSN" : movie.title === "BEN-HUR" ? "3YS-PPE" : movie.title === "STEP BROTHERS" ? "2DR-AMC" : movie.title === "BULLY" ? "REO-B3B" : "DEMO-" + String(index + 1).padStart(4, "0");
+  movie.brandedSleeve = movie.title === "STEP BROTHERS" || movie.title === "BULLY";
+  movie.sleeveSticker = movie.title === "STEP BROTHERS" ? "ONE MILLION WATCHED CLUB" : movie.title === "BULLY" ? "NO HOPE" : "";
   movie.coverUrl = movie.title === "TERMINATOR 2: JUDGMENT DAY"
     ? "https://covers.videotapes.io/sleeves/df69b367-d20c-41ae-b2dc-880d822b50c7/e5663a5a/thumb1200.webp"
     : movie.title === "BEN-HUR"
       ? "https://cdn.cultura.com/cdn-cgi/image/width%3D830/media/pim/TITELIVE/35_5053083103187_vid.jpg"
       : publicMovieArt[movie.title] || "";
   movie.coverPosition = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "right center" : "center center";
-  movie.staffPick = movie.title === "TERMINATOR 2: JUDGMENT DAY";
-  movie.rating = movie.title === "TERMINATOR 2: JUDGMENT DAY" ? "★★★★★" : "";
+  movie.staffPick = movie.title === "TERMINATOR 2: JUDGMENT DAY" || movie.title === "STEP BROTHERS";
+  movie.rating = movie.title === "TERMINATOR 2: JUDGMENT DAY" || movie.title === "STEP BROTHERS" ? "★★★★★" : "";
 });
 
 const palette = [
@@ -669,6 +676,8 @@ function buildSegment(index, pegboard) {
     addWorldSign(group, "MEMBERSHIP REQUIRED", [3.42, 4.02, -SEGMENT_LENGTH * .36], -Math.PI / 2, 2.8, .54, "#6b8a8e");
   } else if (index % 6 === 3) {
     addWorldSign(group, "BE KIND · REWIND", [3.42, 3.7, -SEGMENT_LENGTH * .3], -Math.PI / 2, .82, .3, "#aa7650");
+  } else if (Math.abs(index % 9) === 2) {
+    addWorldSign(group, "NO HOPE", [-3.42, 3.86, -SEGMENT_LENGTH * .28], Math.PI / 2, .92, .34, "#b7a24a");
   }
   if (index === 0) {
     const cautionCanvas = document.createElement("canvas");
@@ -857,29 +866,73 @@ function makeBackCoverTexture(movie, index) {
   ctx.fillText(movie.title, 42, 154, 428);
   ctx.fillStyle = "rgba(231,225,209,.85)";
   ctx.font = "600 17px monospace";
-  ctx.fillText(String(movie.year || "—") + "  /  " + (movie.runtime || "VHS RENTAL"), 42, 194);
+  ctx.fillText("A FILM BY " + String(movie.director || "MIDNIGHT VIDEO").toUpperCase(), 42, 194, 428);
+
+  // The reference reverse uses a strip of stills above its synopsis.
+  const sourceImage = posterTextures[index] && posterTextures[index].image;
+  for (let still = 0; still < 3; still++) {
+    const x = 42 + still * 144;
+    ctx.fillStyle = "#080d0e";
+    ctx.fillRect(x - 2, 218, 136, 94);
+    if (sourceImage && (sourceImage.naturalWidth || sourceImage.width)) {
+      const iw = sourceImage.naturalWidth || sourceImage.width;
+      const ih = sourceImage.naturalHeight || sourceImage.height;
+      const sw = iw / 3;
+      ctx.drawImage(sourceImage, still * sw, 0, sw, ih, x, 220, 132, 90);
+    } else {
+      ctx.fillStyle = base[still % base.length];
+      ctx.fillRect(x, 220, 132, 90);
+      ctx.fillStyle = "rgba(240,232,210,.72)";
+      ctx.font = "600 13px monospace";
+      ctx.fillText("SIDE " + (still + 1), x + 12, 270);
+    }
+    ctx.strokeStyle = "rgba(224,226,210,.5)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, 220, 132, 90);
+  }
+
   ctx.fillStyle = "rgba(228,225,215,.9)";
-  ctx.font = "400 20px Arial";
-  const words = String(movie.overview || "A film from the Midnight Video sample collection.").split(/\s+/);
+  ctx.font = "400 18px Arial";
+  const words = String(movie.overview || "A film from the Midnight Video sample collection.").split(/\\s+/);
   let line = "";
-  let y = 257;
+  let y = 358;
   words.forEach(function (word) {
     const test = (line + " " + word).trim();
     if (ctx.measureText(test).width > 420) {
-      ctx.fillText(line, 42, y);
+      if (y < 490) ctx.fillText(line, 42, y);
       line = word;
-      y += 31;
+      y += 25;
     } else {
       line = test;
     }
   });
-  if (line && y < 650) ctx.fillText(line, 42, y);
+  if (line && y < 490) ctx.fillText(line, 42, y);
+
+  ctx.fillStyle = "#c6c1b2";
+  ctx.font = "600 14px monospace";
+  ctx.fillText("STARRING  " + String(movie.cast || "CAST NOT LISTED").toUpperCase(), 42, 520, 428);
+  ctx.fillStyle = "#e4ddc8";
+  ctx.fillRect(42, 552, 428, 126);
+  ctx.strokeStyle = "rgba(30,38,34,.55)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(42, 552, 428, 126);
+  ctx.fillStyle = "#334b4b";
+  ctx.font = "700 18px Arial";
+  ctx.fillText("MIDNIGHT VIDEO", 58, 580);
+  ctx.font = "700 12px Arial";
+  ctx.fillText("RENTAL RECORD", 58, 598);
+  ctx.fillStyle = "#3c403b";
+  ctx.font = "600 14px monospace";
+  ctx.fillText("TITLE  " + movie.title, 58, 625, 390);
+  ctx.fillText("CODE   " + (movie.code || "—"), 58, 647);
+  ctx.fillText(movie.rentalStatus || ("LAST RENTED  " + (movie.lastRented || "—")), 58, 667, 390);
+
   ctx.strokeStyle = "rgba(224,226,210,.45)";
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(42, 675); ctx.lineTo(470, 675); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(42, 704); ctx.lineTo(470, 704); ctx.stroke();
   ctx.fillStyle = "#c6c1b2";
   ctx.font = "600 17px monospace";
-  ctx.fillText("PLEASE REWIND BEFORE RETURNING", 42, 714);
+  ctx.fillText("BE KIND · PLEASE REWIND", 42, 738);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -1021,7 +1074,7 @@ function openTape(tape) {
   document.getElementById("coverPromo").hidden = !isStaffPick;
   document.getElementById("detailTitle").textContent = movie.title;
   document.getElementById("detailCode").textContent = "TAPE INFO · " + (movie.code || "DEMO-0000");
-  document.getElementById("detailRented").textContent = "LAST RENTED " + (movie.lastRented || "—");
+  document.getElementById("detailRented").textContent = movie.rentalStatus || ("LAST RENTED " + (movie.lastRented || "—"));
   document.getElementById("detailYear").textContent = String(movie.year || "—");
   document.getElementById("detailRuntime").textContent = movie.runtime || "—";
   document.getElementById("detailGenre").textContent = String(movie.genre || "—").toUpperCase().replace(/\s*\/\s*/g, " · ");
@@ -1203,6 +1256,89 @@ function toggleFlashlight() {
   showToast(flashlightOn ? "FLASHLIGHT ON." : "FLASHLIGHT OFF.");
 }
 
+function makeBrandedSleeveTexture(sourceImage, movie) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 768;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#282633";
+  ctx.fillRect(0, 0, 512, 768);
+  const imageWidth = sourceImage.naturalWidth || sourceImage.width;
+  const imageHeight = sourceImage.naturalHeight || sourceImage.height;
+  const area = { x: 0, y: 102, w: 512, h: 590 };
+  const scale = Math.max(area.w / imageWidth, area.h / imageHeight);
+  const sw = area.w / scale;
+  const sh = area.h / scale;
+  const sx = (imageWidth - sw) / 2;
+  const sy = (imageHeight - sh) / 2;
+  ctx.drawImage(sourceImage, sx, sy, sw, sh, area.x, area.y, area.w, area.h);
+  ctx.fillStyle = "#282633";
+  ctx.fillRect(0, 0, 512, 102);
+  ctx.fillStyle = "#d9d4c2";
+  ctx.beginPath(); ctx.arc(48, 47, 21, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#282633";
+  ctx.font = "700 34px Georgia";
+  ctx.fillText("◐", 31, 59);
+  ctx.fillStyle = "#b8d5c7";
+  ctx.font = "700 31px Arial";
+  ctx.fillText("MIDNIGHT", 82, 45);
+  ctx.fillStyle = "#eee9dc";
+  ctx.font = "700 20px Arial";
+  ctx.fillText("V I D E O", 86, 72);
+  const stripe = ["#ef6b6d", "#e7b66a", "#b7cf8e", "#6db9bc", "#8d9bcf"];
+  stripe.forEach(function (color, i) {
+    ctx.fillStyle = color;
+    ctx.fillRect(i * 103, 96, 104, 7);
+  });
+  const sticker = movie.sleeveSticker || "";
+  if (sticker) {
+    ctx.fillStyle = movie.title === "BULLY" ? "#f0d26a" : "#c8e66c";
+    ctx.beginPath();
+    ctx.roundRect(335, 118, 160, 58, 8);
+    ctx.fill();
+    ctx.fillStyle = "#292b24";
+    ctx.font = "700 12px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("LIST", 415, 139);
+    ctx.font = "900 17px Arial";
+    ctx.fillText(sticker, 415, 160, 145);
+    ctx.textAlign = "left";
+  }
+  if (movie.title === "STEP BROTHERS") {
+    ctx.beginPath();
+    ctx.arc(424, 625, 48, 0, Math.PI * 2);
+    ctx.fillStyle = "#f3eddf";
+    ctx.fill();
+    ctx.strokeStyle = "#343744";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#353a52";
+    ctx.textAlign = "center";
+    ctx.font = "700 12px Arial";
+    ctx.fillText("STAFF", 424, 608);
+    ctx.fillText("RATING", 424, 622);
+    ctx.font = "900 19px Arial";
+    ctx.fillText("★★★★★", 424, 644);
+    ctx.textAlign = "left";
+  }
+  ctx.fillStyle = "#282633";
+  ctx.fillRect(0, 700, 512, 68);
+  stripe.forEach(function (color, i) {
+    ctx.fillStyle = color;
+    ctx.fillRect(i * 103, 696, 104, 6);
+  });
+  ctx.fillStyle = "#e7d4a3";
+  ctx.font = "700 18px Arial";
+  ctx.fillText("BE KIND · PLEASE REWIND", 30, 744);
+  ctx.strokeStyle = "rgba(228,225,211,.55)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(12, 12, 488, 744);
+  const branded = new THREE.CanvasTexture(canvas);
+  branded.colorSpace = THREE.SRGBColorSpace;
+  branded.anisotropy = 4;
+  return branded;
+}
+
 function loadReferenceShelfArtwork() {
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin("anonymous");
@@ -1210,14 +1346,28 @@ function loadReferenceShelfArtwork() {
     if (!movie.coverUrl) return;
     loader.load(movie.coverUrl, function (texture) {
       texture.colorSpace = THREE.SRGBColorSpace;
-      texture.wrapS = THREE.ClampToEdgeWrapping;
-      texture.wrapT = THREE.ClampToEdgeWrapping;
-      if (movie.title === "TERMINATOR 2: JUDGMENT DAY") {
-        texture.offset.set(.555, 0);
-        texture.repeat.set(.445, 1);
+      let displayTexture = texture;
+      if (movie.brandedSleeve) {
+        displayTexture = makeBrandedSleeveTexture(texture.image, movie);
+        texture.dispose();
       }
-      texture.anisotropy = 4;
-      posterTextures[movieIndex] = texture;
+      displayTexture.wrapS = THREE.ClampToEdgeWrapping;
+      displayTexture.wrapT = THREE.ClampToEdgeWrapping;
+      if (movie.title === "TERMINATOR 2: JUDGMENT DAY") {
+        displayTexture.offset.set(.555, 0);
+        displayTexture.repeat.set(.445, 1);
+      }
+      displayTexture.anisotropy = 4;
+      posterTextures[movieIndex] = displayTexture;
+      const cachedBack = backCoverTextures.get(movieIndex);
+      if (cachedBack) {
+        cachedBack.dispose();
+        backCoverTextures.delete(movieIndex);
+        if (selectedTapeRecord && selectedTapeRecord.movieIndex === movieIndex && selectedTapeBack) {
+          selectedTapeBack.material.map = makeBackCoverTexture(movie, movieIndex);
+          selectedTapeBack.material.needsUpdate = true;
+        }
+      }
       const coverMesh = tapeInstancedGroups.get(movieIndex + ":cover");
       if (coverMesh) {
         coverMesh.material.map = texture;

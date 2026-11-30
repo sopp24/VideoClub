@@ -33,16 +33,17 @@ The pointer is captured on desktop so mouse movement can look around. Press Esc 
 - **Streaming aisles:** corridor sections are recycled as the player walks, keeping the shop effectively endless without building one enormous world.
 - **Browse controls:** working genre and alphabetical-range selectors. The default section is ACTION COMEDY / B–C, matching the supplied reference capture.
 - **Tape interaction:** centre-screen raycast selection, click-to-take interaction, and a camera-facing 3D VHS case that slides out from the selected shelf and enlarges in front of the store.
-- **Tape inspection:** year, runtime, genre, director, cast, last-rented date and available list information in a crisp panel at the right. The 3D case can be turned to show a printed reverse with the synopsis.
-- **Reference records:** the visible BEN-HUR entry uses code 3YS-PPE, last rented 29 SEP 2025, year 2016, runtime 2:05, genre ACTION / DRAMA, director Timur Bekmambetov and cast Jack Huston, Toby Kebbell and Rodrigo Santoro. The TERMINATOR 2 record uses the reference-visible code TZH-BSN, last rented 04 JAN 2021 and the visible Letterboxd list labels.
+- **Tape inspection:** year, runtime, genre, director, cast, last-rented date or hold status, and Letterboxd list information in a crisp panel at the right. The 3D case can be turned to show a printed reverse with a strip of stills, synopsis, cast credits and a rental-record panel.
+- **Reference records:** BEN-HUR uses code 3YS-PPE and last rented 29 SEP 2025. TERMINATOR 2 uses code TZH-BSN and last rented 04 JAN 2021. The supplied screen recording also shows STEP BROTHERS (code 2DR-AMC, last rented 09 JUL 2025, list ONE MILLION WATCHED CLUB) and BULLY (code REO-B3B, ON HOLD SINCE 20 APR 2026, list NO HOPE). Their year, runtime, genre, director and cast values are taken from the visible tape-info panels.
 - **Survival Mode:** 38 separately discoverable anomalies with a counter.
 - **WebXR:** headset orientation, thumbstick locomotion, controller selection and controller flashlight / jump actions.
+- **Sleeve artwork:** reference-inspired MIDNIGHT VIDEO header, multicolour tape stripe, list sticker, staff-rating stamp and rewind footer are composited over the STEP BROTHERS and BULLY artwork; their reverse covers include stills and a rental slip.
 - **Image treatment:** Three.js bloom, depth of field, fog, barrel distortion, chromatic separation, signal ghosting, scanlines, grain and VHS tracking noise.
 - **Responsive input:** touch look, movement, run, jump, crouch, flashlight, tape selection, browse sections and pause controls.
 
 ## Catalogue and archive limits
 
-This repository ships with 70 curated sample films. It does not contain the creator's personal Letterboxd CSV, watchlist or TMDB archive, so it cannot reproduce the original thousands of unique titles or their private rental history. Only values visible in the supplied reference captures are represented as reference data; the remaining entries use DEMO identifiers and explicitly unavailable archive fields rather than invented dates or ratings.
+This repository ships with 72 curated sample films. It does not contain the creator's personal Letterboxd CSV, watchlist or TMDB archive, so it cannot reproduce the original thousands of unique titles or their private rental history. Only values visible in the supplied reference captures are represented as reference data; the remaining entries use DEMO identifiers and explicitly unavailable archive fields rather than invented dates or ratings.
 
 Public poster artwork is loaded from external image hosts for a subset of the sample titles; each poster remains the property of its respective rights holders. All other sleeves are generated locally as visual fallbacks. The selected case is built in the Three.js scene; the HTML layer only presents its data.
 
