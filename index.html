@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07090a">
-  <meta name="description" content="Midnight Video — an endless VHS store at midnight. A liminal film discovery experience.">
-  <title>Midnight Video — Open 24 Hours. Always.</title>
+  <meta name="theme-color" content="#415d70">
+  <meta name="description" content="Midnight Records — an immersive midnight record shop. Browse vinyl crates, discover albums and flip record sleeves.">
+  <title>Midnight Records — Buy · Sell · Trade</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,95 +22,96 @@
 </head>
 <body>
   <main id="experience">
-    <canvas id="world" aria-label="Interactive 3D video rental store"></canvas>
+    <canvas id="world" aria-label="Interactive 3D vinyl record store"></canvas>
     
     <section id="entryGate" class="entry-gate">
       <div class="entry-grain" aria-hidden="true"></div>
       <div class="entry-top">
-        <button id="stopButton" class="entry-stop" type="button" aria-label="Enter the store"><span>STOP</span><b>■</b></button>
+        <button id="stopButton" class="entry-stop" type="button" aria-label="Enter the store"><span>OPEN</span><b>▶</b></button>
         <button id="infoButton" class="entry-info" type="button">INFORMATION <b>ⓘ</b></button>
-        <div class="entry-time">SP <strong id="entryTimer">0:00:00</strong></div>
+        <div class="entry-time">LP <strong id="entryTimer">0:00:00</strong></div>
       </div>
       <div class="entry-center">
-        <p>OPEN 24 HOURS. ALWAYS.</p>
+        <p>DIG THROUGH THE CRATES.</p>
       </div>
       <div class="entry-controls" aria-label="Controls">
-        <span><kbd>MOUSE</kbd> LOOK</span><span><kbd>W A S D</kbd> WALK</span><span><kbd>SHIFT</kbd> RUN</span>
-        <span><kbd>SPACE</kbd> JUMP</span><span><kbd>C</kbd> CROUCH</span><span><kbd>F</kbd> FLASHLIGHT</span>
-        <span><kbd>CLICK</kbd> TAKE TAPE</span><span><kbd>ESC</kbd> PAUSE</span>
+        <span><kbd>MOUSE</kbd> LOOK</span><span><kbd>W A S D</kbd> WALK</span><span><kbd>SHIFT</kbd> MOVE FAST</span>
+        <span><kbd>CLICK</kbd> BROWSE RECORD</span><span><kbd>Q</kbd> CHANGE GENRE</span><span><kbd>Z</kbd> LETTER RANGE</span>
+        <span><kbd>E</kbd> SELECT</span><span><kbd>ESC</kbd> PAUSE</span>
       </div>
-      <div class="entry-footer">A LIMINAL EXPERIMENT BY <strong>CUCHILLO</strong></div>
+      <div class="entry-footer">AN INDEPENDENT RECORD SHOP EXPERIENCE</div>
     </section>
     <div id="hud" class="hud" hidden>
       <div class="hud-top">
         <div class="play-mark">
-          <div class="play-state"><span>PLAY</span><b>▶</b></div>
+          <div class="play-state"><span>BROWSE</span><b>▶</b></div>
           <div class="play-selectors">
-            <button id="genreFilter" type="button" aria-label="Change genre section">‹ ACTION COMEDY</button>
-            <button id="letterFilter" type="button" aria-label="Change alphabetical section">B–C ›</button>
+            <button id="genreFilter" type="button" aria-label="Change genre section">‹ ALL RECORDS</button>
+            <button id="letterFilter" type="button" aria-label="Change alphabetical section">ALL ›</button>
           </div>
         </div>
         <div class="hud-right">
-          <span class="sp-counter">SP <strong id="sessionTimer">0:00:00</strong></span>
+          <span class="sp-counter">LP <strong id="sessionTimer">0:00:00</strong></span>
         </div>
       </div>
       <span id="interactionHint" hidden aria-live="polite"></span>
       <div id="crosshair" class="crosshair" aria-hidden="true"><i></i><b></b></div>
-      <div id="focusPrompt" class="focus-prompt" hidden><span>＋</span> CLICK TO TAKE TAPE</div>
-      <div id="anomalyCounter" class="anomaly-counter" hidden>ANOMALIES <strong>0 / 38</strong></div>
+      <div id="focusPrompt" class="focus-prompt" hidden><span>＋</span> CLICK TO BROWSE RECORD</div>
+      <div id="anomalyCounter" class="anomaly-counter" hidden>RARE FINDS <strong>0 / 38</strong></div>
     </div>
     <section id="pauseLayer" class="pause-layer" hidden>
       <div class="pause-card">
-        <span class="pause-kicker">THE NIGHT IS NOT OVER</span>
-        <h2>TAKE A BREATH.</h2>
-        <p>The store is still open.</p>
+        <span class="pause-kicker">THE SHOP IS STILL OPEN</span>
+        <h2>TAKE YOUR TIME.</h2>
+        <p>There is always another record to find.</p>
         <button id="resumeBtn" class="enter-button" type="button">BACK INSIDE <span>↗</span></button>
         <small>PRESS ESC TO RELEASE THE CAMERA</small>
       </div>
     </section>
     <section id="tapeModal" class="tape-modal" hidden aria-modal="true" role="dialog" aria-labelledby="detailTitle">
-      <button id="closeTape" class="modal-close" type="button" aria-label="Close film details">×</button>
+      <button id="closeTape" class="modal-close" type="button" aria-label="Close record details">×</button>
       <div class="tape-detail">
         <div class="detail-cover-frame" id="detailCoverFrame">
           <div class="detail-cover-inner" id="detailCoverInner">
             <div class="cover-face cover-face--front">
               <div class="detail-cover-shadow"></div>
-              <img id="detailCover" alt="VHS rental cover">
-              <span class="cover-spine">MIDNIGHT VIDEO · RENTAL COPY</span>
-              <span class="cover-bottom-mark">VHS</span>
+              <img id="detailCover" alt="Vinyl album sleeve">
+              <span class="cover-spine">MIDNIGHT RECORDS · 12-INCH LP</span>
+              <span class="cover-bottom-mark">33⅓ RPM</span>
               <span id="coverHeart" class="cover-heart" hidden>♥<small>STAFF PICK</small></span>
               <span id="coverPromo" class="cover-promo" hidden>STAFF<br>FAVOURITE</span>
               <span id="coverSticker" class="cover-sticker" hidden>STAFF PICK<br>★★★★★</span>
             </div>
             <div class="cover-face cover-face--back">
-              <div class="reverse-header">MIDNIGHT VIDEO <span>RENTAL COPY</span></div>
-              <h3 id="reverseTitle">THE FILM TITLE</h3>
-              <p id="reverseOverview">Synopsis unavailable.</p>
+              <div class="reverse-header">MIDNIGHT RECORDS <span>12-INCH LP · 33⅓ RPM</span></div>
+              <h3 id="reverseTitle">THE ALBUM TITLE</h3>
+              <p id="reverseOverview">Liner notes unavailable.</p>
               <div class="reverse-rule"></div>
-              <div class="reverse-footer"><span id="reverseYear">1991</span><span id="reverseRuntime">2:17</span><span>VHS / SP</span></div>
-              <small>PLEASE REWIND BEFORE RETURNING</small>
+              <div class="reverse-footer"><span id="reverseYear">1973</span><span id="reverseRuntime">33⅓ RPM</span><span>STEREO</span></div>
+              <small>HANDLE WITH CARE · KEEP AWAY FROM HEAT</small>
             </div>
           </div>
 
         </div>
         <div class="detail-copy">
-          <div class="detail-kicker"><span id="detailCode">TAPE INFO · MV-001</span><i>VHS · RENTAL COPY</i></div>
-          <h2 id="detailTitle">THE FILM TITLE</h2>
-          <p id="detailRented" class="detail-rented">LAST RENTED 04 JAN 2021</p>
+          <div class="detail-kicker"><span id="detailCode">RECORD INFO · MR-001</span><i>12-INCH LP · 33⅓ RPM</i></div>
+          <h2 id="detailTitle">THE ALBUM TITLE</h2>
+          <p id="detailRented" class="detail-rented">BROWSE COPY · SAMPLE CATALOGUE</p>
           <div class="detail-divider"></div>
           <div class="detail-specs">
-            <div class="detail-spec"><span>YEAR</span><strong id="detailYear">1991</strong><i id="detailRuntime">2:17</i></div>
+            <div class="detail-spec"><span>YEAR</span><strong id="detailYear">1973</strong><i id="detailRuntime">33⅓ RPM</i></div>
             <div class="detail-spec"><span>GENRE</span><strong id="detailGenre">SCI-FI · ACTION · THRILLER</strong></div>
-            <div class="detail-spec"><span>DIR.</span><strong id="detailDirector">JAMES CAMERON</strong></div>
-            <div class="detail-spec"><span>CAST</span><strong id="detailCast">ARNOLD SCHWARZENEGGER, LINDA HAMILTON</strong></div>
-            <div class="detail-spec detail-spec--lists" id="detailListsRow"><span>LISTS</span><strong id="detailLists">LETTERBOXD TOP 50 FILMS · ONE MILLION WATCHED CLUB</strong></div>
-            <div class="detail-spec detail-spec--synopsis" id="detailSynopsisRow"><span>SYNOPSIS</span><strong id="detailOverview">A film synopsis will appear here.</strong></div>
+            <div class="detail-spec"><span>ARTIST</span><strong id="detailDirector">PINK FLOYD</strong></div>
+            <div class="detail-spec"><span>LABEL</span><strong id="detailCast">HARVEST RECORDS</strong></div>
+            <div class="detail-spec detail-spec--lists" id="detailListsRow"><span>SIDE A</span><strong id="detailLists">SPEAK TO ME · BREATHE · TIME</strong></div>
+            <div class="detail-spec detail-spec--lists" id="detailSideBRow"><span>SIDE B</span><strong id="detailSideB">MONEY · US AND THEM · ECLIPSE</strong></div>
+            <div class="detail-spec detail-spec--synopsis" id="detailSynopsisRow"><span>NOTES</span><strong id="detailOverview">Liner notes will appear here.</strong></div>
           </div>
           <div class="detail-footer">
-            <span id="detailRating">★★★★★</span>
+            <span id="detailRating">33⅓ RPM · STEREO</span>
             <div class="detail-footer-actions">
-              <button id="flipCover" type="button" aria-pressed="false">TURN OVER <b>↻</b></button>
-              <button id="closeTapeBottom" type="button">PUT TAPE BACK <b>↩</b></button>
+              <button id="flipCover" type="button" aria-pressed="false">FLIP RECORD <b>↻</b></button>
+              <button id="closeTapeBottom" type="button">RETURN TO BIN <b>↩</b></button>
             </div>
           </div>
         </div>
@@ -119,22 +120,22 @@
     <section id="informationModal" class="info-modal" hidden aria-modal="true" role="dialog" aria-labelledby="infoTitle">
       <button id="closeInfo" class="modal-close" type="button" aria-label="Close information">×</button>
       <div class="info-card">
-        <div class="detail-kicker"><span>INFORMATION · MIDNIGHT VIDEO</span><i>CUCHILLO / 2026</i></div>
-        <h2 id="infoTitle">A NIGHT THAT<br><em>NEVER ENDS.</em></h2>
-        <p class="info-intro">An endless video store on a night that never ends. Walk the aisles, pull a tape, and discover a film without a recommendation algorithm.</p>
-        <p>This interactive art piece explores cinema, nostalgia, memory, curiosity, and the pleasure of discovering films without relying on recommendation algorithms. Its visual language comes from the video-rental era: printed sleeves, pegboard shelving, painted aisle fascias, fluorescent panels and the small ritual of choosing a tape.</p>
-        <p>The cases are empty. This is a place to browse and discover, not to stream, rent, download, or buy films. This reconstruction uses a sample catalogue; the creator’s personal Letterboxd export is not publicly available.</p>
+        <div class="detail-kicker"><span>INFORMATION · MIDNIGHT RECORDS</span><i>VINYL SHOP / 2026</i></div>
+        <h2 id="infoTitle">DIG DEEP.<br><em>FIND A RECORD.</em></h2>
+        <p class="info-intro">A little record shop after hours. Walk between the crates, pull a sleeve, turn it over and rediscover the pleasure of browsing without an algorithm.</p>
+        <p>The store is inspired by the lived-in atmosphere of independent record shops: pale blue plaster walls, album sleeves displayed above the bins, hand-written dividers, blue steel racks, glass storefronts, gold record plaques and fluorescent ceiling lights.</p>
+        <p>The catalogue is a curated sample of 48 albums. The sleeves are visual interpretations, and the experience does not represent live stock, pricing, audio playback or a real sales system.</p>
         <div class="info-controls">
           <div><kbd>MOUSE</kbd><span>LOOK AROUND</span></div><div><kbd>W A S D</kbd><span>WALK</span></div>
-          <div><kbd>SHIFT</kbd><span>RUN</span></div><div><kbd>SPACE</kbd><span>JUMP</span></div>
-          <div><kbd>C</kbd><span>CROUCH</span></div><div><kbd>F</kbd><span>FLASHLIGHT</span></div>
-          <div><kbd>CLICK</kbd><span>TAKE A TAPE</span></div><div><kbd>ESC</kbd><span>PAUSE</span></div>
+          <div><kbd>SHIFT</kbd><span>MOVE FAST</span></div><div><kbd>Q</kbd><span>CHANGE GENRE</span></div>
+          <div><kbd>Z</kbd><span>LETTER RANGE</span></div><div><kbd>E</kbd><span>SELECT RECORD</span></div>
+          <div><kbd>CLICK</kbd><span>BROWSE RECORD</span></div><div><kbd>ESC</kbd><span>PAUSE</span></div>
         </div>
         <div class="info-tools">
-          <button id="survivalToggle" class="survival-button" type="button" aria-pressed="false"><span class="survival-light"></span> SURVIVAL MODE <b>OFF</b></button>
+          <button id="survivalToggle" class="survival-button" type="button" aria-pressed="false"><span class="survival-light"></span> RARE PRESSING HUNT <b>OFF</b></button>
           <button id="vrButton" class="vr-info-button" type="button" hidden>ENTER VR</button>
         </div>
-        <div class="info-credit">A LIMINAL EXPERIMENT BY <strong>CUCHILLO</strong></div>
+        <div class="info-credit">MIDNIGHT RECORDS · BUY / SELL / TRADE</div>
       </div>
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -144,17 +145,15 @@
         <div><button type="button" data-key="KeyA" aria-label="Move left">◀</button><button type="button" data-key="KeyS" aria-label="Move backward">▼</button><button type="button" data-key="KeyD" aria-label="Move right">▶</button></div>
       </div>
       <div class="touch-actions">
-        <button type="button" data-key="ShiftLeft">RUN</button>
-        <button type="button" data-key="Space">JUMP</button>
-        <button type="button" data-key="KeyC">CROUCH</button>
-        <button id="touchFlashlight" type="button">FLASH</button>
+        <button type="button" data-key="ShiftLeft">FAST WALK</button>
+        <button id="touchRare" type="button">RARE FINDS</button>
         <button id="touchPause" type="button">PAUSE</button>
       </div>
-      <button id="touchInspect" class="touch-inspect" type="button">TAKE TAPE</button>
+      <button id="touchInspect" class="touch-inspect" type="button">BROWSE</button>
     </div>
     <div id="gpuFallback" class="gpu-fallback" hidden>
       <div class="studio-mark">C U C H I L L O</div>
-      <h2>YOUR SCREEN IS TOO QUIET.</h2>
+      <h2>THE SHOP NEEDS WEBGL.</h2>
       <p>This experience needs WebGL and a modern browser. Try a current version of Chrome, Safari or Firefox with hardware acceleration enabled.</p>
     </div>
   </main>
