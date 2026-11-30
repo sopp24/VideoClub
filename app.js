@@ -155,6 +155,11 @@ let yaw = 0;
 let pitch = 0;
 let verticalVelocity = 0;
 let jumpHeight = 0;
+const playerVelocity = new THREE.Vector3();
+const PLAYER_RADIUS = .24;
+let renderQualityScale = 1;
+let qualitySampleFrames = 0;
+let qualitySampleTime = 0;
 let jumpRequested = false;
 let pointerLocked = false;
 let touchLook = null;
@@ -386,6 +391,7 @@ function buildSegment(index, plasterTexture) {
   group.position.z=index*SEGMENT_LENGTH;
   group.userData.segmentIndex=index;
   group.userData.tapeRecords=[];
+  group.userData.collisionBoxes=[];
   const plaster=new THREE.MeshStandardMaterial({map:plasterTexture,color:0xe0e4dc,roughness:.98,metalness:0});
   const bluePaint=new THREE.MeshStandardMaterial({color:0x47677d,roughness:.94});
   const blueMetal=new THREE.MeshStandardMaterial({color:0x183f5d,roughness:.56,metalness:.68});
@@ -471,6 +477,7 @@ function buildSegment(index, plasterTexture) {
 
   // Occasional central islands reproduce the dense browsing tables in the reference shop.
   if(index<0&&Math.abs(index)%3===1){
+    group.userData.collisionBoxes.push({minX:-.74,maxX:.74,minZ:-2.11,maxZ:2.11});
     const islandWood=new THREE.MeshStandardMaterial({color:0xd9d3c4,roughness:.9});
     const islandBase=new THREE.MeshStandardMaterial({color:0x1b4562,roughness:.55,metalness:.6});
     addBox(group,[1.48,.10,4.22],[0,.42,0],binInterior,false);
@@ -1003,12 +1010,13 @@ function buildTitleLogo() {
 
 function setup() {
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance", alpha: false });
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !isTouchDevice, powerPreference: "high-performance", alpha: false });
   } catch (error) {
     showStartupError(error);
     return;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+  renderQualityScale = isTouchDevice ? 1.12 : 1.5;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1019,8 +1027,8 @@ function setup() {
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x90a7b3);
-  scene.fog = new THREE.FogExp2(0x9aadb2, .006);
-  camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 110);
+  scene.fog = new THREE.FogExp2(0x9aadb2, .0042);
+  camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, .06, 125);
   camera.position.set(0, 1.62, 3.5);
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
@@ -1302,7 +1310,7 @@ function onResize() {
   if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
@@ -1336,6 +1344,23 @@ function updateStreaming() {
   if (floorMesh) floorMesh.position.z = z - 200;
   if (ceilingMesh) ceilingMesh.position.z = z - 200;
   endlessWalls.forEach(function (wall) { wall.position.z = z - 200; });
+}
+
+function playerCollides(x, z) {
+  const radius = PLAYER_RADIUS;
+  for (const segment of segmentGroups) {
+    const boxes = segment.userData.collisionBoxes || [];
+    if (!boxes.length) continue;
+    const localZ = z - segment.position.z;
+    for (const box of boxes) {
+      const nearestX = THREE.MathUtils.clamp(x, box.minX, box.maxX);
+      const nearestZ = THREE.MathUtils.clamp(localZ, box.minZ, box.maxZ);
+      const dx = x - nearestX;
+      const dz = localZ - nearestZ;
+      if (dx * dx + dz * dz < radius * radius) return true;
+    }
+  }
+  return false;
 }
 
 function updatePlayer(delta) {
@@ -1373,13 +1398,21 @@ function updatePlayer(delta) {
     direction.set(-Math.sin(yaw), 0, -Math.cos(yaw));
   }
   const right = direction.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
-  const move = direction.multiplyScalar(forward).add(right.multiplyScalar(strafe));
-  if (move.lengthSq() > 0) {
-    move.normalize().multiplyScalar(speed * delta);
-    camera.position.x += move.x;
-    camera.position.z += move.z;
-  }
-  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -1.12, 1.12);
+  const moveInput = direction.multiplyScalar(forward).add(right.multiplyScalar(strafe));
+  if (moveInput.lengthSq() > 1) moveInput.normalize();
+  const targetVelocity = moveInput.multiplyScalar(speed);
+  const acceleration = moveInput.lengthSq() > 0 ? 11.5 : 8.5;
+  playerVelocity.lerp(targetVelocity, 1 - Math.exp(-acceleration * delta));
+
+  // Resolve each horizontal axis separately so the player naturally slides along crate corners.
+  const proposedX = THREE.MathUtils.clamp(camera.position.x + playerVelocity.x * delta, -1.17, 1.17);
+  if (!playerCollides(proposedX, camera.position.z)) camera.position.x = proposedX;
+  else playerVelocity.x = 0;
+
+  const proposedZ = camera.position.z + playerVelocity.z * delta;
+  if (!playerCollides(camera.position.x, proposedZ)) camera.position.z = proposedZ;
+  else playerVelocity.z = 0;
+
   const crouched = keys.KeyC || keys.ControlLeft;
   if (jumpRequested) {
     if (jumpHeight === 0) verticalVelocity = 5.1;
@@ -1388,10 +1421,13 @@ function updatePlayer(delta) {
   verticalVelocity -= 15 * delta;
   jumpHeight = Math.max(0, jumpHeight + verticalVelocity * delta);
   if (jumpHeight === 0) verticalVelocity = 0;
-  const targetHeight = crouched ? .93 : 1.62;
-  const moving = forward !== 0 || strafe !== 0;
-  const bob = moving ? Math.sin(performance.now() * (running ? .015 : .010)) * .022 : 0;
-  camera.position.y += (targetHeight + jumpHeight + bob - camera.position.y) * Math.min(1, delta * 10);
+  const targetHeight = crouched ? 1.02 : 1.62;
+  const moving = playerVelocity.lengthSq() > .08;
+  const gait = running ? 12.5 : 9.0;
+  const bobAmount = running ? .035 : .019;
+  const bob = moving ? Math.abs(Math.sin(performance.now() * .001 * gait)) * bobAmount : 0;
+  const targetCameraY = targetHeight + jumpHeight + bob;
+  camera.position.y += (targetCameraY - camera.position.y) * (1 - Math.exp(12 * delta));
   if (!renderer.xr.isPresenting) camera.rotation.set(pitch, yaw, 0, "YXZ");
   updateStreaming();
 }
@@ -1421,7 +1457,25 @@ function updateFocus() {
 function animate() {
   if (!renderer || !scene) return;
   try {
-    const delta = Math.min(clock.getDelta(), .04);
+    const rawDelta = clock.getDelta();
+    const delta = Math.min(rawDelta, .04);
+    qualitySampleTime += rawDelta;
+    qualitySampleFrames++;
+    if (qualitySampleFrames >= 120) {
+      const averageFrameMs = qualitySampleTime * 1000 / qualitySampleFrames;
+      const deviceCap = isTouchDevice ? 1.12 : 1.5;
+      if (averageFrameMs > 25 && renderQualityScale > 1) {
+        renderQualityScale = Math.max(1, renderQualityScale - .12);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      } else if (averageFrameMs < 16.5 && renderQualityScale < deviceCap) {
+        renderQualityScale = Math.min(deviceCap, renderQualityScale + .04);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+      qualitySampleFrames = 0;
+      qualitySampleTime = 0;
+    }
     updatePlayer(delta);
     updateSelectedTapeAnimation();
     animationFrameCount++;
