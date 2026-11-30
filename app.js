@@ -61,7 +61,23 @@ const SEGMENT_LENGTH = 4.4;
 const allTapes = [];
 const tapeMeshes = [];
 const anomalyFound = new Set();
-const watchedFilms = new Set();
+function loadWatchlist() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem("midnight-video-watchlist") || "[]");
+    return new Set(Array.isArray(saved) ? saved.filter(function (item) { return typeof item === "string"; }) : []);
+  } catch (error) {
+    return new Set();
+  }
+}
+const watchedFilms = loadWatchlist();
+
+function saveWatchlist() {
+  try {
+    window.localStorage.setItem("midnight-video-watchlist", JSON.stringify(Array.from(watchedFilms)));
+  } catch (error) {
+    showToast("WATCHLIST COULD NOT BE SAVED IN THIS BROWSER.");
+  }
+}
 const keys = Object.create(null);
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 let renderer;
@@ -559,6 +575,7 @@ function setup() {
   document.getElementById("keepTape").addEventListener("click", function (event) {
     const title = event.currentTarget.dataset.title;
     watchedFilms.add(title);
+    saveWatchlist();
     document.getElementById("watchlistStatus").textContent = "SAVED TO YOUR WATCHLIST";
     showToast("ADDED TO WATCHLIST · " + title);
   });
