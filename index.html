@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07090a">
+  <meta name="description" content="Midnight Video — an endless VHS store at midnight. A liminal film discovery experience.">
+  <title>Midnight Video — Open 24 Hours. Always.</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="experience">
+    <canvas id="world" aria-label="Interactive 3D video rental store"></canvas>
+    <div class="screen-effects" aria-hidden="true"></div>
+    <section id="entryGate" class="entry-gate">
+      <div class="entry-grain" aria-hidden="true"></div>
+      <div class="entry-corner entry-corner--left">EST. 1987<br>VIDEO RENTAL</div>
+      <div class="entry-corner entry-corner--right">NO RETURN<br>AFTER MIDNIGHT</div>
+      <div class="entry-content">
+        <div class="studio-mark">C U C H I L L O</div>
+        <div class="entry-rule"><span></span><i>✳</i><span></span></div>
+        <p class="entry-kicker">A LIMINAL FILM DISCOVERY EXPERIENCE</p>
+        <h1>MIDNIGHT<br><em>VIDEO</em></h1>
+        <p class="entry-description">An endless VHS store at midnight, lost somewhere between nostalgia and the uncanny.</p>
+        <div class="open-sign"><span class="open-dot"></span> OPEN 24 HOURS. ALWAYS.</div>
+        <button id="enterBtn" class="enter-button" type="button">ENTER THE STORE <span>↗</span></button>
+        <p class="entry-footnote">BEST EXPERIENCED WITH HEADPHONES · DESKTOP RECOMMENDED</p>
+      </div>
+      <div class="entry-bottom">
+        <span>REWINDING TAPES</span><span>STOCKING SHELVES</span><span>ADJUSTING TRACKING</span><span>TURNING ON THE NEON</span>
+      </div>
+    </section>
+    <div id="hud" class="hud" hidden>
+      <div class="hud-top">
+        <div class="play-mark"><span>PLAY</span><b>▶</b><small>THRILLER</small></div>
+        <div class="hud-center"><span class="hud-store-dot"></span> MIDNIGHT VIDEO <i>·</i> STORE 001</div>
+        <div class="hud-right">
+          <span id="batteryLabel">SP&nbsp; 00:38</span>
+          <span class="battery"><i id="batteryLevel"></i></span>
+          <button id="flashlightBtn" class="hud-icon-button" type="button" aria-label="Toggle flashlight" title="Flashlight (F)">◉</button>
+          <button id="vrButton" class="hud-icon-button" type="button" aria-label="Enter VR" title="Enter VR" hidden>VR</button>
+        </div>
+      </div>
+      <div class="hud-bottom">
+        <div class="hud-location"><span>LOCATION</span><strong>THE ENDLESS AISLE</strong></div>
+        <div class="hud-interaction"><span id="interactionHint">WALK THE AISLES. FIND SOMETHING TO WATCH.</span></div>
+        <div class="hud-actions"><button id="survivalToggle" class="survival-button" type="button" aria-pressed="false"><span class="survival-light"></span> SURVIVAL MODE <b>OFF</b></button></div>
+      </div>
+      <div id="crosshair" class="crosshair" aria-hidden="true"><i></i><b></b></div>
+      <div id="focusPrompt" class="focus-prompt" hidden><span>＋</span> PRESS <b>E</b> TO INSPECT</div>
+      <div id="anomalyCounter" class="anomaly-counter" hidden>ANOMALIES <strong>0 / 38</strong></div>
+    </div>
+    <section id="pauseLayer" class="pause-layer" hidden>
+      <div class="pause-card">
+        <span class="pause-kicker">THE NIGHT IS NOT OVER</span>
+        <h2>TAKE A BREATH.</h2>
+        <p>The store is still open.</p>
+        <button id="resumeBtn" class="enter-button" type="button">BACK INSIDE <span>↗</span></button>
+        <small>PRESS ESC TO RELEASE THE CAMERA</small>
+      </div>
+    </section>
+    <section id="tapeModal" class="tape-modal" hidden aria-modal="true" role="dialog" aria-labelledby="detailTitle">
+      <button id="closeTape" class="modal-close" type="button" aria-label="Close film details">×</button>
+      <div class="tape-detail">
+        <div class="detail-cover-frame"><img id="detailCover" alt="VHS cover artwork"><span class="cover-spine">MIDNIGHT VIDEO · RENTAL COPY</span></div>
+        <div class="detail-copy">
+          <div class="detail-kicker"><span>NOW PLAYING</span><i>VHS / 04</i></div>
+          <h2 id="detailTitle">THE FILM TITLE</h2>
+          <div id="detailMeta" class="detail-meta"></div>
+          <div class="detail-divider"></div>
+          <p class="detail-label">DIRECTOR</p><p id="detailDirector" class="detail-director"></p>
+          <p class="detail-label">STARRING</p><p id="detailCast" class="detail-cast"></p>
+          <p class="detail-label">SYNOPSIS</p><p id="detailOverview" class="detail-overview"></p>
+          <div class="detail-footer"><span id="detailGenre">THRILLER</span><button id="keepTape" type="button">ADD TO WATCHLIST <b>＋</b></button></div>
+          <span id="watchlistStatus" class="watchlist-status" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="touchControls" class="touch-controls" hidden aria-label="Movement controls">
+      <div class="touch-dpad">
+        <button type="button" data-key="KeyW" aria-label="Move forward">▲</button>
+        <div><button type="button" data-key="KeyA" aria-label="Move left">◀</button><button type="button" data-key="KeyS" aria-label="Move backward">▼</button><button type="button" data-key="KeyD" aria-label="Move right">▶</button></div>
+      </div>
+      <button id="touchInspect" class="touch-inspect" type="button">INSPECT</button>
+    </div>
+    <div id="gpuFallback" class="gpu-fallback" hidden>
+      <div class="studio-mark">C U C H I L L O</div>
+      <h2>YOUR SCREEN IS TOO QUIET.</h2>
+      <p>This experience needs WebGL and a modern browser. Try a current version of Chrome, Safari or Firefox with hardware acceleration enabled.</p>
+    </div>
+  </main>
+  <noscript>This experience requires JavaScript and WebGL.</noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
