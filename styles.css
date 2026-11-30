@@ -1353,3 +1353,69 @@ html,body,#experience{background:#263e50}
   .detail-spec>span{font-size:8px}.detail-spec strong,.detail-spec i{font-size:9px}
   .detail-footer-actions button{font-size:9px}
 }
+
+
+/* Player reticle — fixed at screen centre while browsing the shop. */
+.crosshair{
+  display:block!important;
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:27px;
+  height:27px;
+  z-index:40;
+  opacity:.88;
+  pointer-events:none;
+  transform:translate(-50%,-50%);
+  mix-blend-mode:screen;
+  filter:drop-shadow(0 1px 3px rgba(0,0,0,.9));
+  transition:width .14s ease,height .14s ease,opacity .14s ease,filter .14s ease;
+}
+.crosshair i,.crosshair b{
+  position:absolute;
+  top:50%;
+  left:50%;
+  display:block;
+  background:#f3eddf;
+  border-radius:1px;
+  transform:translate(-50%,-50%);
+  transition:background .14s ease,width .14s ease,height .14s ease;
+}
+.crosshair i{width:1px;height:25px}
+.crosshair b{width:25px;height:1px}
+.crosshair::before{
+  content:"";
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:7px;
+  height:7px;
+  border:1px solid rgba(243,237,223,.98);
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+  box-shadow:0 0 4px rgba(0,0,0,.7);
+}
+.crosshair::after{
+  content:"";
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:2px;
+  height:2px;
+  border-radius:50%;
+  background:#f7f0dc;
+  transform:translate(-50%,-50%);
+}
+.crosshair.is-targeting{
+  width:32px;
+  height:32px;
+  opacity:1;
+  filter:drop-shadow(0 0 5px rgba(224,197,135,.95));
+}
+.crosshair.is-targeting i,.crosshair.is-targeting b{background:#e8d4a0}
+.crosshair.is-targeting::before{
+  width:12px;
+  height:12px;
+  border-color:#e8d4a0;
+}
+.crosshair.is-targeting::after{background:#fff1c8}

@@ -11,6 +11,7 @@ const resumeBtn = document.getElementById("resumeBtn");
 const tapeModal = document.getElementById("tapeModal");
 const closeTape = document.getElementById("closeTape");
 const focusPrompt = document.getElementById("focusPrompt");
+const crosshair = document.getElementById("crosshair");
 const interactionHint = document.getElementById("interactionHint");
 const toast = document.getElementById("toast");
 const survivalToggle = document.getElementById("survivalToggle");
@@ -781,6 +782,7 @@ function openTape(tape) {
   document.getElementById("detailCoverFrame").classList.remove("is-flipped");
 
   presentTapeInWorld(tape);
+  crosshair.classList.remove("is-targeting");
   tapeModal.hidden=false;
   tapeModal.classList.remove("is-opening");
   void tapeModal.offsetWidth;
@@ -860,6 +862,7 @@ function closeTapePanel() {
   tapeModal.hidden = true;
   tapeModal.classList.remove("is-opening");
   if (selectedTapeDisplay) selectedTapeDisplay.visible = false;
+  crosshair.classList.remove("is-targeting");
   selectedTapeAnimation = null;
   selectedTapeRecord = null;
   selectedTapeIsFlipped = false;
@@ -1392,6 +1395,7 @@ function updateFocus() {
   if(next!==tapeFocus){
     tapeFocus=next;
     focusPrompt.hidden=!tapeFocus;
+    crosshair.classList.toggle("is-targeting",Boolean(tapeFocus));
     if(tapeFocus)interactionHint.textContent=tapeFocus.anomaly&&survivalMode?"A RARE PRESSING IS HIDING HERE.":"A RECORD IS WAITING FOR YOU.";
     else interactionHint.textContent="DIG THROUGH "+currentBrowseGenre().label+" · "+currentBrowseLetter()+".";
   }
