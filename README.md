@@ -1,33 +1,43 @@
 # Midnight Video
 
-An immersive, browser-based VHS store experiment inspired by the Midnight Video reference.
+An immersive, first-person VHS store experience rebuilt in Three.js, inspired by [Midnight Video by Cuchillo](https://midnightvideo.cuchillo.rocks/).
 
-## Run
+## Run locally
 
-This is a static site. Open index.html through a local static server or publish the repository with GitHub Pages. Three.js and its post-processing modules are loaded from jsDelivr; a network connection is required the first time the page loads.
+Serve the repository as a static site (for example with the VS Code Live Server extension) or publish it with GitHub Pages. The app loads Three.js, its post-processing modules and the display font from jsDelivr, so an internet connection is required.
 
 ## Controls
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
-| Move | W / A / S / D or arrow keys | Direction pad |
+| Enter / resume | Click the scene or STOP control | Tap the scene or STOP control |
 | Look | Mouse | Drag on the scene |
+| Walk | W / A / S / D or arrow keys | Direction pad |
 | Run | Shift | — |
 | Jump | Space | — |
 | Crouch | C / Ctrl | — |
-| Inspect a tape | E | Inspect button |
-| Flashlight | F | HUD button |
+| Inspect / take a tape | Click a focused cassette or E | Inspect button |
+| Flashlight | F / HUD button | HUD button |
 | Survival mode | V / HUD button | HUD button |
-| Release / resume camera | Esc / click | — |
+| Pause / release camera | Esc / STOP control | STOP control |
 
-The VR button appears when the browser reports support for WebXR immersive VR.
+A VR entry button appears when the browser supports WebXR immersive VR.
 
-## Included
+## Implemented
 
-- Procedural 3D store aisle with VHS-style shelf covers and fluorescent lighting.
-- First-person navigation, tape inspection cards and a local watchlist.
-- VHS post-processing, grain, scanlines, chromatic separation, fog and bloom.
-- Survival mode with 38 collectible anomalies.
-- Responsive touch controls and a WebXR entry point.
+- Original-style entry HUD with STOP, INFORMATION, session timer and control legend.
+- 3D metallic MIDNIGHT / VIDEO title in the aisle, fluorescent lighting, neon signage and a streamed corridor.
+- Dense VHS shelves, illustrated front covers, spine labels and genre / A–Z shelf groupings.
+- Tape inspection overlay with the reference layout: tape code, last-rented date, year, runtime, genre, director, cast and lists.
+- The reference-visible Terminator 2 record, including its TZH-BSN tape code and the 04 JAN 2021 rental date.
+- 38 individually textured anomaly tapes in Survival Mode.
+- Three.js post-processing: bloom, depth of field, fog, barrel distortion, chromatic separation, ghosting, scanlines, grain and VHS tracking noise.
+- Desktop pointer-lock controls, touch controls and a WebXR entry point.
 
-The movie shelf is a small illustrative catalogue, not a copy of the reference creator's private Letterboxd archive. Film information is included to demonstrate tape inspection. This is a recreation of the experience's visual direction and interaction model, not the original site's source code or backend.
+## Catalogue and source-data limitation
+
+The original experience draws from a personal Letterboxd export and TMDB metadata. That personal export is not included in the public reference site, so this repository uses a small illustrative catalogue instead of pretending to reproduce the original thousands of records. Fields not verifiable from the reference are marked as unavailable rather than filled with invented rental history or list memberships.
+
+The Terminator 2 cover is loaded from a public VHS sleeve scan hosted by videotapes.io. Artwork remains the property of its respective rights holders.
+
+The films are represented as empty rental cases: this experience does not stream, rent, download or sell films.

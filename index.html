@@ -26,32 +26,32 @@
     <div class="screen-effects" aria-hidden="true"></div>
     <section id="entryGate" class="entry-gate">
       <div class="entry-grain" aria-hidden="true"></div>
-      <div class="entry-corner entry-corner--left">EST. 1987<br>VIDEO RENTAL</div>
-      <div class="entry-corner entry-corner--right">NO RETURN<br>AFTER MIDNIGHT</div>
-      <div class="entry-content">
-        <div class="studio-mark">C U C H I L L O</div>
-        <div class="entry-rule"><span></span><i>✳</i><span></span></div>
-        <p class="entry-kicker">A LIMINAL FILM DISCOVERY EXPERIENCE</p>
-        <h1>MIDNIGHT<br><em>VIDEO</em></h1>
-        <p class="entry-description">An endless VHS store at midnight, lost somewhere between nostalgia and the uncanny.</p>
-        <div class="open-sign"><span class="open-dot"></span> OPEN 24 HOURS. ALWAYS.</div>
-        <button id="enterBtn" class="enter-button" type="button">ENTER THE STORE <span>↗</span></button>
-        <p class="entry-footnote">BEST EXPERIENCED WITH HEADPHONES · DESKTOP RECOMMENDED</p>
+      <div class="entry-top">
+        <button id="stopButton" class="entry-stop" type="button" aria-label="Enter the store"><span>STOP</span><b>■</b></button>
+        <button id="infoButton" class="entry-info" type="button">INFORMATION <b>ⓘ</b></button>
+        <div class="entry-time">SP <strong id="entryTimer">0:00:00</strong></div>
       </div>
-      <div class="entry-bottom">
-        <span>REWINDING TAPES</span><span>STOCKING SHELVES</span><span>ADJUSTING TRACKING</span><span>TURNING ON THE NEON</span>
+      <div class="entry-center">
+        <p>OPEN 24 HOURS. ALWAYS.</p>
       </div>
+      <div class="entry-controls" aria-label="Controls">
+        <span><kbd>MOUSE</kbd> LOOK</span><span><kbd>W A S D</kbd> WALK</span><span><kbd>SHIFT</kbd> RUN</span>
+        <span><kbd>SPACE</kbd> JUMP</span><span><kbd>C</kbd> CROUCH</span><span><kbd>F</kbd> FLASHLIGHT</span>
+        <span><kbd>CLICK</kbd> TAKE TAPE</span><span><kbd>ESC</kbd> PAUSE</span>
+      </div>
+      <div class="entry-footer">A LIMINAL EXPERIMENT BY <strong>CUCHILLO</strong></div>
     </section>
     <div id="hud" class="hud" hidden>
       <div class="hud-top">
-        <div class="play-mark"><span>PLAY</span><b>▶</b><small>THRILLER</small></div>
-        <div class="hud-center"><span class="hud-store-dot"></span> MIDNIGHT VIDEO <i>·</i> STORE 001</div>
+        <button id="hudStopBtn" class="hud-stop" type="button" aria-label="Pause experience">STOP <b>■</b></button>
+        <button id="hudInfoBtn" class="hud-info" type="button">INFORMATION <b>ⓘ</b></button>
         <div class="hud-right">
-          <span id="batteryLabel">SP&nbsp; 00:38</span>
+          <span class="sp-counter">SP <strong id="sessionTimer">0:00:00</strong></span>
           <span class="battery"><i id="batteryLevel"></i></span>
           <button id="flashlightBtn" class="hud-icon-button" type="button" aria-label="Toggle flashlight" title="Flashlight (F)">◉</button>
           <button id="vrButton" class="hud-icon-button" type="button" aria-label="Enter VR" title="Enter VR" hidden>VR</button>
         </div>
+      </div>
       </div>
       <div class="hud-bottom">
         <div class="hud-location"><span>LOCATION</span><strong>THE ENDLESS AISLE</strong></div>
@@ -74,18 +74,43 @@
     <section id="tapeModal" class="tape-modal" hidden aria-modal="true" role="dialog" aria-labelledby="detailTitle">
       <button id="closeTape" class="modal-close" type="button" aria-label="Close film details">×</button>
       <div class="tape-detail">
-        <div class="detail-cover-frame"><img id="detailCover" alt="VHS cover artwork"><span class="cover-spine">MIDNIGHT VIDEO · RENTAL COPY</span></div>
-        <div class="detail-copy">
-          <div class="detail-kicker"><span>NOW PLAYING</span><i>VHS / 04</i></div>
-          <h2 id="detailTitle">THE FILM TITLE</h2>
-          <div id="detailMeta" class="detail-meta"></div>
-          <div class="detail-divider"></div>
-          <p class="detail-label">DIRECTOR</p><p id="detailDirector" class="detail-director"></p>
-          <p class="detail-label">STARRING</p><p id="detailCast" class="detail-cast"></p>
-          <p class="detail-label">SYNOPSIS</p><p id="detailOverview" class="detail-overview"></p>
-          <div class="detail-footer"><span id="detailGenre">THRILLER</span><button id="keepTape" type="button">ADD TO WATCHLIST <b>＋</b></button></div>
-          <span id="watchlistStatus" class="watchlist-status" aria-live="polite"></span>
+        <div class="detail-cover-frame">
+          <div class="detail-cover-shadow"></div>
+          <img id="detailCover" alt="VHS rental cover">
+          <span class="cover-spine">MIDNIGHT VIDEO · RENTAL COPY</span>
+          <span class="cover-bottom-mark">VHS</span>
+          <span id="coverSticker" class="cover-sticker" hidden>STAFF PICK<br>★★★★★</span>
         </div>
+        <div class="detail-copy">
+          <div class="detail-kicker"><span id="detailCode">TAPE INFO · MV-001</span><i>VHS · RENTAL COPY</i></div>
+          <h2 id="detailTitle">THE FILM TITLE</h2>
+          <p id="detailRented" class="detail-rented">LAST RENTED 04 JAN 2021</p>
+          <div class="detail-divider"></div>
+          <div class="detail-specs">
+            <div class="detail-spec"><span>YEAR</span><strong id="detailYear">1991</strong><i id="detailRuntime">2:17</i></div>
+            <div class="detail-spec"><span>GENRE</span><strong id="detailGenre">SCI-FI · ACTION · THRILLER</strong></div>
+            <div class="detail-spec"><span>DIR.</span><strong id="detailDirector">JAMES CAMERON</strong></div>
+            <div class="detail-spec"><span>CAST</span><strong id="detailCast">ARNOLD SCHWARZENEGGER, LINDA HAMILTON</strong></div>
+            <div class="detail-spec detail-spec--lists"><span>LISTS</span><strong id="detailLists">LETTERBOXD TOP 50 FILMS · ONE MILLION WATCHED CLUB</strong></div>
+          </div>
+          <div class="detail-footer"><span id="detailRating">★★★★★</span><button id="closeTapeBottom" type="button">PUT TAPE BACK <b>↩</b></button></div>
+        </div>
+      </div>
+    </section>
+    <section id="informationModal" class="info-modal" hidden aria-modal="true" role="dialog" aria-labelledby="infoTitle">
+      <button id="closeInfo" class="modal-close" type="button" aria-label="Close information">×</button>
+      <div class="info-card">
+        <div class="detail-kicker"><span>INFORMATION · MIDNIGHT VIDEO</span><i>CUCHILLO / 2026</i></div>
+        <h2 id="infoTitle">A NIGHT THAT<br><em>NEVER ENDS.</em></h2>
+        <p class="info-intro">An endless video store on a night that never ends. Walk the aisles, pull a tape, and discover a film without a recommendation algorithm.</p>
+        <p>This is a liminal film discovery experience built around the language of the video-rental store: VHS packaging, shelves, signage, memory and curiosity. There is no recommendation algorithm. Just the pleasure of wandering until something catches your eye. The tapes are empty boxes: this is a place to browse, not to stream, rent, download or buy films.</p>
+        <div class="info-controls">
+          <div><kbd>MOUSE</kbd><span>LOOK AROUND</span></div><div><kbd>W A S D</kbd><span>WALK</span></div>
+          <div><kbd>SHIFT</kbd><span>RUN</span></div><div><kbd>SPACE</kbd><span>JUMP</span></div>
+          <div><kbd>C</kbd><span>CROUCH</span></div><div><kbd>F</kbd><span>FLASHLIGHT</span></div>
+          <div><kbd>CLICK</kbd><span>TAKE A TAPE</span></div><div><kbd>ESC</kbd><span>PAUSE</span></div>
+        </div>
+        <div class="info-credit">A LIMINAL EXPERIMENT BY <strong>CUCHILLO</strong></div>
       </div>
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
