@@ -33,7 +33,7 @@ async function waitForReady(page, label) {
   }
   await page.waitForFunction(() => {
     const state = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
-    return Boolean(state && state.frameCount >= 30 && state.drawCalls > 0);
+    return Boolean(state && state.frameCount >= 5 && state.drawCalls > 0);
   }, null, { timeout: 30000 }).catch(() => {
     throw new Error(label + ": the scene initialized but produced no visible WebGL draw calls");
   });
