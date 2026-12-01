@@ -4,6 +4,7 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import * as BufferGeometryUtils from "three/addons/utils/BufferGeometryUtils.js";
 
 const pageStartTime = performance.now();
 const runtimeDiagnostics = { ready: false, frameCount: 0, drawCalls: 0, lastError: null };
@@ -25,6 +26,16 @@ function getRuntimeSnapshot() {
     tapeCount: allTapes.length,
     collisionBoxCount: segmentGroups.reduce(function (total, segment) {
       return total + (segment.userData.collisionBoxes || []).length;
+    }, 0),
+    staticMeshBatches: segmentGroups.reduce(function (total, segment) {
+      return total + segment.children.filter(function (child) {
+        return child.isMesh && child.userData.mergedStaticMeshes;
+      }).length;
+    }, 0),
+    mergedSourceMeshes: segmentGroups.reduce(function (total, segment) {
+      return total + segment.children.reduce(function (count, child) {
+        return count + (child.userData.mergedStaticMeshes || 0);
+      }, 0);
     }, 0),
     selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
     selectedTapeIsFlipped: selectedTapeIsFlipped
@@ -257,6 +268,98 @@ function getCylinderGeometry(radiusTop, radiusBottom, height, radialSegments, he
     cylinderGeometryCache.set(key, geometry);
   }
   return geometry;
+}
+
+// Merge only static, opaque, single-material meshes. Transparent panes, lights,
+// animated records, and any mesh requiring individual sorting remain independent.
+function consolidateSegmentMeshes(group, shadowMaterials) {
+  const batches = new Map();
+  const retained = [];
+
+  group.children.slice().forEach(function (child) {
+    const material = child.material;
+    const canBatch = child.isMesh &&
+      !child.isInstancedMesh &&
+      child.geometry &&
+      material &&
+      !Array.isArray(material) &&
+      !material.transparent &&
+      !material.transmission &&
+      material.depthWrite !== false &&
+      !child.userData.skipBatch;
+
+    if (!canBatch) {
+      retained.push(child);
+      return;
+    }
+
+    const signature = [
+      material.uuid,
+      child.castShadow ? 1 : 0,
+      child.receiveShadow ? 1 : 0,
+      child.renderOrder || 0,
+      child.frustumCulled ? 1 : 0,
+      child.layers.mask
+    ].join(":");
+    if (!batches.has(signature)) {
+      batches.set(signature, {
+        material: material,
+        castShadow: child.castShadow,
+        receiveShadow: child.receiveShadow,
+        renderOrder: child.renderOrder || 0,
+        frustumCulled: child.frustumCulled,
+        layersMask: child.layers.mask,
+        meshes: []
+      });
+    }
+    batches.get(signature).meshes.push(child);
+  });
+
+  group.clear();
+  retained.forEach(function (child) { group.add(child); });
+  group.userData.shadowCandidates = [];
+
+  batches.forEach(function (batch) {
+    const keepAsCandidate = shadowMaterials.has(batch.material);
+    if (batch.meshes.length < 2) {
+      batch.meshes.forEach(function (mesh) {
+        group.add(mesh);
+        if (keepAsCandidate) group.userData.shadowCandidates.push(mesh);
+      });
+      return;
+    }
+
+    const transformed = batch.meshes.map(function (mesh) {
+      mesh.updateMatrix();
+      return mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    });
+    let merged = null;
+    try {
+      merged = BufferGeometryUtils.mergeGeometries(transformed, false);
+    } catch (error) {
+      console.warn("Midnight Records: mesh batch was kept separate.", error);
+    }
+
+    if (!merged) {
+      transformed.forEach(function (geometry) { geometry.dispose(); });
+      batch.meshes.forEach(function (mesh) {
+        group.add(mesh);
+        if (keepAsCandidate) group.userData.shadowCandidates.push(mesh);
+      });
+      return;
+    }
+
+    transformed.forEach(function (geometry) { geometry.dispose(); });
+    const combined = new THREE.Mesh(merged, batch.material);
+    combined.castShadow = batch.castShadow;
+    combined.receiveShadow = batch.receiveShadow;
+    combined.renderOrder = batch.renderOrder;
+    combined.frustumCulled = batch.frustumCulled;
+    combined.layers.mask = batch.layersMask;
+    combined.userData.mergedStaticMeshes = batch.meshes.length;
+    group.add(combined);
+    if (keepAsCandidate) group.userData.shadowCandidates.push(combined);
+  });
 }
 
 let scene;
@@ -969,16 +1072,18 @@ function buildSegment(index, plasterTexture) {
   if(Math.abs(index)%7===3)addNeonSign(group,-SEGMENT_LENGTH*.34);
 
   // Only nearby structure casts dynamic shadows; distant streamed sections remain cheap.
-  group.userData.shadowCandidates = [];
   const shadowMaterials = new Set([binWood, warmWood, blueMetal, frameMetal]);
   group.traverse(function (object) {
     if (object.isMesh && shadowMaterials.has(object.material)) {
       object.userData.storeShadowCandidate = true;
       object.castShadow = !isTouchDevice && sectionDistance <= 2;
       object.receiveShadow = true;
-      group.userData.shadowCandidates.push(object);
     }
   });
+
+  // Hundreds of fixed rack pieces share a small material palette; consolidate them
+  // once at load time instead of submitting every plank, bracket and frame per frame.
+  consolidateSegmentMeshes(group, shadowMaterials);
   return group;
 }
 
