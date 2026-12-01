@@ -32,6 +32,11 @@ function showStartupError(error) {
   }
   if (entryGate) entryGate.hidden = true;
   if (hud) hud.hidden = true;
+  if (visualFallback) {
+    try { drawVisualFallback(); } catch (fallbackError) { console.warn("Visual backup could not be painted:", fallbackError); }
+    visualFallback.hidden = false;
+    visualFallbackActive = true;
+  }
   if (gpuFallback) {
     gpuFallback.hidden = false;
     const heading = gpuFallback.querySelector("h2");
@@ -1245,6 +1250,13 @@ function setup() {
   renderQualityScale = isTouchDevice ? 1.12 : 1.5;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  canvas.addEventListener("webglcontextlost", function (event) {
+    event.preventDefault();
+    try { drawVisualFallback(); } catch (fallbackError) { console.warn("Visual backup could not be painted:", fallbackError); }
+    visualFallback.hidden = false;
+    visualFallbackActive = true;
+    showToast("GRAPHICS CONTEXT LOST · VISUAL BACKUP ACTIVE");
+  });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.24;
