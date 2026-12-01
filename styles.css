@@ -1419,3 +1419,12 @@ html,body,#experience{background:#263e50}
   border-color:#e8d4a0;
 }
 .crosshair.is-targeting::after{background:#fff1c8}
+
+
+/* Rendering safety net: shown only when WebGL reports no drawable shop geometry. */
+#world{z-index:0}
+#visualFallback{
+  position:absolute;inset:0;z-index:1;display:block;
+  width:100%;height:100%;pointer-events:none;
+}
+#visualFallback[hidden]{display:none!important}

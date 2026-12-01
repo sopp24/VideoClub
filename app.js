@@ -18,6 +18,10 @@ const survivalToggle = document.getElementById("survivalToggle");
 const anomalyCounter = document.getElementById("anomalyCounter");
 const touchControls = document.getElementById("touchControls");
 const gpuFallback = document.getElementById("gpuFallback");
+const visualFallback = document.getElementById("visualFallback");
+let visualFallbackActive = false;
+let noDrawCallFrames = 0;
+let stableDrawFrames = 0;
 
 function showStartupError(error) {
   console.error("Midnight Records could not initialize:", error);
@@ -151,9 +155,9 @@ let clock;
 let survivalMode = false;
 let gameStarted = false;
 let tapeFocus = null;
-// Start looking diagonally across the first record bins rather than down an empty aisle.
-let yaw = 0.78;
-let pitch = -0.075;
+// Start with a clear view down the aisle; the feature display anchors the first view.
+let yaw = 0.02;
+let pitch = 0.025;
 let blankRenderFrames = 0;
 let cameraRecoveryAttempted = false;
 let verticalVelocity = 0;
@@ -1011,6 +1015,226 @@ function buildTitleLogo() {
   });
 }
 
+function buildEntranceFeatureWall() {
+  const group = new THREE.Group();
+  group.position.set(0, 2.25, -12.5);
+
+  const wallMaterial = new THREE.MeshBasicMaterial({
+    color: 0x7895a1,
+    side: THREE.DoubleSide
+  });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 4.7), wallMaterial);
+  group.add(wall);
+
+  const edgeMaterial = new THREE.MeshBasicMaterial({ color: 0x173b50 });
+  const brassMaterial = new THREE.MeshBasicMaterial({ color: 0xd5bd85 });
+  const header = new THREE.Mesh(new THREE.BoxGeometry(7.85, .62, .16), edgeMaterial);
+  header.position.set(0, 1.78, .08);
+  group.add(header);
+
+  const signCanvas = document.createElement("canvas");
+  signCanvas.width = 1200;
+  signCanvas.height = 180;
+  const signContext = signCanvas.getContext("2d");
+  signContext.fillStyle = "#173b50";
+  signContext.fillRect(0, 0, signCanvas.width, signCanvas.height);
+  signContext.fillStyle = "#eee9dc";
+  signContext.font = "600 76px monospace";
+  signContext.textAlign = "center";
+  signContext.fillText("MIDNIGHT RECORDS", 600, 91);
+  signContext.fillStyle = "#d5bd85";
+  signContext.font = "500 28px monospace";
+  signContext.fillText("NEW ARRIVALS  ·  BUY  ·  SELL  ·  TRADE", 600, 145);
+  const signTexture = new THREE.CanvasTexture(signCanvas);
+  signTexture.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.25, .48),
+    new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide })
+  );
+  sign.position.set(0, 1.78, .17);
+  group.add(sign);
+
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(7.55, .13, .32), brassMaterial);
+  ledge.position.set(0, -.77, .12);
+  group.add(ledge);
+
+  const positions = [-3.05, -1.83, -.61, .61, 1.83, 3.05];
+  positions.forEach(function (x, index) {
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 1.05, .08),
+      new THREE.MeshBasicMaterial({ color: 0x29495a })
+    );
+    frame.position.set(x, .18, .065);
+    group.add(frame);
+
+    const cover = new THREE.Mesh(
+      new THREE.PlaneGeometry(.96, .96),
+      new THREE.MeshBasicMaterial({
+        map: posterTextures[index % posterTextures.length],
+        side: THREE.DoubleSide
+      })
+    );
+    cover.position.set(x, .18, .115);
+    group.add(cover);
+
+    const labelCanvas = document.createElement("canvas");
+    labelCanvas.width = 320;
+    labelCanvas.height = 64;
+    const labelContext = labelCanvas.getContext("2d");
+    labelContext.fillStyle = "#173b50";
+    labelContext.fillRect(0, 0, 320, 64);
+    labelContext.fillStyle = "#f0eadb";
+    labelContext.font = "600 27px monospace";
+    labelContext.textAlign = "center";
+    labelContext.fillText(recordLibrary[index % recordLibrary.length].title, 160, 42, 300);
+    const labelTexture = new THREE.CanvasTexture(labelCanvas);
+    labelTexture.colorSpace = THREE.SRGBColorSpace;
+    const labelMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.0, .20),
+      new THREE.MeshBasicMaterial({ map: labelTexture, side: THREE.DoubleSide })
+    );
+    labelMesh.position.set(x, -.43, .14);
+    group.add(labelMesh);
+  });
+
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(7.8, .48, .55),
+    new THREE.MeshBasicMaterial({ color: 0x1d4055 })
+  );
+  base.position.set(0, -1.38, .12);
+  group.add(base);
+
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(7.95, .055, .20), brassMaterial);
+  trim.position.set(0, -1.64, .17);
+  group.add(trim);
+  scene.add(group);
+  return group;
+}
+
+function drawVisualFallback() {
+  if (!visualFallback) return;
+  const width = Math.max(1, window.innerWidth);
+  const height = Math.max(1, window.innerHeight);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  visualFallback.width = Math.round(width * dpr);
+  visualFallback.height = Math.round(height * dpr);
+  const ctx = visualFallback.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  const horizon = height * .47;
+  const wall = ctx.createLinearGradient(0, 0, 0, horizon);
+  wall.addColorStop(0, "#7b98a4");
+  wall.addColorStop(1, "#b8c5bd");
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, width, horizon);
+
+  ctx.fillStyle = "#405c6a";
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(width, 0);
+  ctx.lineTo(width * .72, height * .18); ctx.lineTo(width * .28, height * .18);
+  ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle = "rgba(224,231,222,.32)";
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 8; i++) {
+    const x = width * (.28 + i * .055);
+    ctx.beginPath(); ctx.moveTo(width / 2, height * .18); ctx.lineTo(x, 0); ctx.stroke();
+  }
+  for (let i = 1; i < 5; i++) {
+    const y = height * (.18 - i * .028);
+    ctx.beginPath(); ctx.moveTo(width * .28, y); ctx.lineTo(width * .72, y); ctx.stroke();
+  }
+
+  ctx.fillStyle = "#91a9a8";
+  ctx.beginPath();
+  ctx.moveTo(0, height * .16); ctx.lineTo(width * .28, horizon);
+  ctx.lineTo(width * .28, height * .74); ctx.lineTo(0, height * .64);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#a9b9b1";
+  ctx.beginPath();
+  ctx.moveTo(width, height * .16); ctx.lineTo(width * .72, horizon);
+  ctx.lineTo(width * .72, height * .74); ctx.lineTo(width, height * .64);
+  ctx.closePath(); ctx.fill();
+
+  const floor = ctx.createLinearGradient(0, horizon, 0, height);
+  floor.addColorStop(0, "#5e7071");
+  floor.addColorStop(1, "#253e4a");
+  ctx.fillStyle = floor;
+  ctx.beginPath();
+  ctx.moveTo(width * .28, horizon); ctx.lineTo(width * .72, horizon);
+  ctx.lineTo(width, height); ctx.lineTo(0, height); ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle = "rgba(220,220,202,.28)";
+  ctx.lineWidth = 2;
+  for (let i = -7; i <= 7; i++) {
+    const bottomX = width / 2 + i * width * .09;
+    ctx.beginPath(); ctx.moveTo(width / 2 + i * width * .012, horizon);
+    ctx.lineTo(bottomX, height); ctx.stroke();
+  }
+  for (let t = 0; t < 9; t++) {
+    const p = t / 9;
+    const y = horizon + Math.pow(p, 1.65) * (height - horizon);
+    ctx.beginPath(); ctx.moveTo(width * p * .5, y); ctx.lineTo(width - width * p * .5, y); ctx.stroke();
+  }
+
+  function drawWallRack(side) {
+    const x0 = side < 0 ? width * .035 : width * .70;
+    const rackW = width * .265;
+    const y0 = height * .25;
+    const rackH = height * .32;
+    ctx.fillStyle = "#24485f";
+    ctx.fillRect(x0, y0, rackW, rackH);
+    ctx.fillStyle = "#c9c4b1";
+    ctx.fillRect(x0 + 5, y0 + 5, rackW - 10, rackH - 10);
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 4; col++) {
+        const x = x0 + 13 + col * (rackW - 26) / 4;
+        const y = y0 + 13 + row * (rackH - 26) / 2;
+        const size = Math.min((rackW - 36) / 4, (rackH - 34) / 2);
+        const coverIndex = (row * 4 + col + (side < 0 ? 0 : 13)) % posterCanvases.length;
+        if (posterCanvases[coverIndex]) ctx.drawImage(posterCanvases[coverIndex], x, y, size, size);
+      }
+    }
+    ctx.fillStyle = "#6e5038";
+    ctx.fillRect(x0 - 4, y0 + rackH, rackW + 8, 12);
+  }
+  drawWallRack(-1);
+  drawWallRack(1);
+
+  function drawCrate(x, y, w, h, count, offset) {
+    ctx.fillStyle = "#21475e";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#ded8c8";
+    ctx.fillRect(x + 7, y + 7, w - 14, h - 14);
+    const gap = (w - 24) / count;
+    for (let i = 0; i < count; i++) {
+      const px = x + 12 + i * gap;
+      ctx.fillStyle = ["#d9cfbb", "#a9b9b2", "#495e6d", "#d0a878"][i % 4];
+      ctx.fillRect(px, y + 10, gap - 3, h - 22);
+      ctx.fillStyle = "#243c4d";
+      ctx.fillRect(px + 2, y + 15, Math.max(2, gap - 7), h - 32);
+      ctx.fillStyle = "#e8e1cf";
+      ctx.font = "10px monospace";
+      ctx.fillText(["A–B", "C–F", "G–L", "M–R", "S–Z"][(i + offset) % 5], px + 2, y + h - 5);
+    }
+    ctx.fillStyle = "#704c33";
+    ctx.fillRect(x - 5, y - 10, w + 10, 12);
+  }
+  drawCrate(width * .035, height * .67, width * .34, height * .25, 8, 0);
+  drawCrate(width * .625, height * .67, width * .34, height * .25, 8, 2);
+
+  ctx.fillStyle = "rgba(16,35,48,.85)";
+  ctx.fillRect(width * .38, height * .07, width * .24, 42);
+  ctx.strokeStyle = "rgba(213,189,133,.8)";
+  ctx.strokeRect(width * .38, height * .07, width * .24, 42);
+  ctx.fillStyle = "#f0eadb";
+  ctx.textAlign = "center";
+  ctx.font = "600 16px monospace";
+  ctx.fillText("MIDNIGHT RECORDS", width / 2, height * .07 + 27);
+}
+
 function setup() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !isTouchDevice, powerPreference: "high-performance", alpha: false });
@@ -1029,17 +1253,31 @@ function setup() {
   renderer.xr.enabled = true;
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x90a7b3);
-  scene.fog = new THREE.FogExp2(0x9aadb2, .0042);
-  camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, .06, 125);
+  scene.background = new THREE.Color(0x263e50);
+  scene.fog = new THREE.FogExp2(0x93aeb3, .0034);
+  camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 145);
   camera.position.set(0, 1.62, 3.5);
   camera.rotation.order = "YXZ";
   camera.rotation.set(pitch, yaw, 0, "YXZ");
   scene.add(camera);
 
   scene.add(new THREE.AmbientLight(0xc8d4d0, .76));
-  const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .72);
+  const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .82);
   scene.add(fillLight);
+  const keyLight = new THREE.DirectionalLight(0xffead0, 1.25);
+  keyLight.position.set(-4.5, 7.5, 4.0);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = .5;
+  keyLight.shadow.camera.far = 35;
+  keyLight.shadow.camera.left = -9;
+  keyLight.shadow.camera.right = 9;
+  keyLight.shadow.camera.top = 8;
+  keyLight.shadow.camera.bottom = -8;
+  keyLight.shadow.bias = -0.00018;
+  keyLight.shadow.normalBias = .025;
+  scene.add(keyLight);
+  scene.add(keyLight.target);
   const farLight = new THREE.PointLight(0xb9d7e8, 1.8, 36, 1.5);
   farLight.position.set(0, 2.9, -18);
   scene.add(farLight);
@@ -1138,6 +1376,7 @@ function setup() {
 
   recordLibrary.forEach(function (movie, index) { makePoster(movie, index); });
   recordLibrary.forEach(function (movie, index) { makeSpineTexture(movie, index); });
+  buildEntranceFeatureWall();
   buildSelectedTapeDisplay();
   const anomalyTextures = Array.from({ length: 38 }, function (_, index) { return makeAnomalyTexture(index); });
   for (let i = -10; i < 12; i++) {
@@ -1326,6 +1565,7 @@ function onResize() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (visualFallbackActive) drawVisualFallback();
 }
 
 function updateStreaming() {
@@ -1505,21 +1745,36 @@ function animate() {
     // Recover the initial view once, then surface a useful diagnostic rather than leaving a
     // featureless screen in front of the player.
     if (gameStarted && !renderer.xr.isPresenting) {
-      if (renderer.info.render.calls === 0) {
-        blankRenderFrames++;
-        if (blankRenderFrames === 12 && !cameraRecoveryAttempted) {
+      const visibleDrawCalls = renderer.info.render.calls;
+      if (visibleDrawCalls < 4) {
+        noDrawCallFrames++;
+        stableDrawFrames = 0;
+        if (noDrawCallFrames >= 12 && !visualFallbackActive) {
+          visualFallbackActive = true;
+          drawVisualFallback();
+          visualFallback.hidden = false;
+          showToast("3D SCENE NOT DRAWING · SHOWING VISUAL BACKUP");
+          console.warn("Midnight Records: WebGL produced fewer than four scene draw calls.", {
+            drawCalls: visibleDrawCalls,
+            sceneChildren: scene.children.length,
+            canvas: [canvas.width, canvas.height]
+          });
+        }
+        if (noDrawCallFrames >= 90 && !cameraRecoveryAttempted) {
           cameraRecoveryAttempted = true;
-          yaw = 0.78;
-          pitch = -0.075;
+          yaw = 0;
+          pitch = 0.025;
           camera.position.set(0, 1.62, 3.5);
           camera.rotation.set(pitch, yaw, 0, "YXZ");
-          console.warn("Midnight Records: no scene draw calls detected; reframing the starting view.");
-        } else if (blankRenderFrames >= 90) {
-          showStartupError(new Error("The renderer produced no visible scene draw calls after camera recovery."));
-          return;
+          console.warn("Midnight Records: camera reset to the central feature display.");
         }
       } else {
-        blankRenderFrames = 0;
+        noDrawCallFrames = 0;
+        stableDrawFrames++;
+        if (visualFallbackActive && stableDrawFrames >= 60) {
+          visualFallbackActive = false;
+          visualFallback.hidden = true;
+        }
       }
     }
   } catch (error) {
