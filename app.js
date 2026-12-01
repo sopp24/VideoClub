@@ -151,8 +151,11 @@ let clock;
 let survivalMode = false;
 let gameStarted = false;
 let tapeFocus = null;
-let yaw = 0;
-let pitch = 0;
+// Start looking diagonally across the first record bins rather than down an empty aisle.
+let yaw = 0.78;
+let pitch = -0.075;
+let blankRenderFrames = 0;
+let cameraRecoveryAttempted = false;
 let verticalVelocity = 0;
 let jumpHeight = 0;
 const playerVelocity = new THREE.Vector3();
@@ -1031,7 +1034,7 @@ function setup() {
   camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, .06, 125);
   camera.position.set(0, 1.62, 3.5);
   camera.rotation.order = "YXZ";
-  camera.rotation.y = yaw;
+  camera.rotation.set(pitch, yaw, 0, "YXZ");
   scene.add(camera);
 
   scene.add(new THREE.AmbientLight(0xc8d4d0, .76));
@@ -1212,8 +1215,19 @@ function setup() {
     keys[event.code] = false;
     if (event.code === "Space") jumpRequested = false;
   });
+  const clearHeldControls = function () {
+    Object.keys(keys).forEach(function (code) { keys[code] = false; });
+    playerVelocity.set(0, 0, 0);
+    jumpRequested = false;
+  };
+  window.addEventListener("blur", clearHeldControls);
   document.addEventListener("pointerlockchange", function () {
     pointerLocked = document.pointerLockElement === canvas;
+    if (!pointerLocked) {
+      Object.keys(keys).forEach(function (code) { keys[code] = false; });
+      playerVelocity.set(0, 0, 0);
+      jumpRequested = false;
+    }
     if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo) return;
     pauseLayer.hidden = pointerLocked;
     if (pointerLocked) resumeSessionTimer(); else pauseSessionTimer();
@@ -1486,6 +1500,28 @@ function animate() {
       if (light) light.intensity = group.userData.baseLightIntensity * (0.985 + Math.sin(performance.now() * .002 + index * 1.7) * .015);
     });
     renderer.render(scene, camera);
+
+    // A blank, background-only frame is almost always a camera/scene visibility problem.
+    // Recover the initial view once, then surface a useful diagnostic rather than leaving a
+    // featureless screen in front of the player.
+    if (gameStarted && !renderer.xr.isPresenting) {
+      if (renderer.info.render.calls === 0) {
+        blankRenderFrames++;
+        if (blankRenderFrames === 12 && !cameraRecoveryAttempted) {
+          cameraRecoveryAttempted = true;
+          yaw = 0.78;
+          pitch = -0.075;
+          camera.position.set(0, 1.62, 3.5);
+          camera.rotation.set(pitch, yaw, 0, "YXZ");
+          console.warn("Midnight Records: no scene draw calls detected; reframing the starting view.");
+        } else if (blankRenderFrames >= 90) {
+          showStartupError(new Error("The renderer produced no visible scene draw calls after camera recovery."));
+          return;
+        }
+      } else {
+        blankRenderFrames = 0;
+      }
+    }
   } catch (error) {
     showStartupError(error);
   }
