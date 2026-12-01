@@ -31,6 +31,7 @@ On desktop, the pointer is captured so the mouse can look around. Press Esc to r
 - **Wall displays:** album sleeves on timber picture ledges, framed gold-record awards, printed notices and a right-hand glass storefront divided by dark blue mullions.
 - **Record bins:** cream-coloured deep crates, blue steel rack legs and cross rails, timber top rails, hand-lettered alphabetical dividers and album jackets presented upright for browsing.
 - **Central browsing tables:** occasional low record islands with the same cream/blue-steel construction to make the shop feel dense rather than like a corridor.
+- **Entrance browse crates:** two front-facing, collision-aware record displays with six clearly visible album sleeves, placed in the player's first field of view.
 - **Album catalogue:** 48 sample LPs spanning rock, soul, jazz, hip-hop, electronic music and pop. Each record includes artist, release year, style, label, track listings for Side A and Side B, and short liner notes.
 - **Jackets and vinyl:** generated square sleeve art with individual compositions; selected jackets slide out of the bin, grow into the foreground and reveal a black grooved vinyl disc. The sleeve can be flipped to show track listings and the reverse.
 - **Browse controls:** working genre and alphabetical-range selectors. The default section is ROCK / ALT · A–B.

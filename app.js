@@ -168,8 +168,10 @@ let survivalMode = false;
 let gameStarted = false;
 let tapeFocus = null;
 // Start with a clear view down the aisle; the feature display anchors the first view.
-let yaw = 0.02;
-let pitch = 0.025;
+let yaw = -0.06;
+let pitch = -0.085;
+let contrastCheckCount = 0;
+let contrastGoodChecks = 0;
 let blankRenderFrames = 0;
 let cameraRecoveryAttempted = false;
 let verticalVelocity = 0;
@@ -627,6 +629,82 @@ function addWorldSign(parent, text, position, rotationY, width, height, accent) 
   return sign;
 }
 
+function buildEntranceRecordCrates(group, index) {
+  if (index !== 1) return;
+
+  const cream = new THREE.MeshStandardMaterial({ color: 0xd7d1bf, roughness: .88, metalness: .01 });
+  const inner = new THREE.MeshStandardMaterial({ color: 0xb9b7a9, roughness: .94 });
+  const blueSteel = new THREE.MeshStandardMaterial({ color: 0x24465d, roughness: .42, metalness: .72 });
+  const timber = new THREE.MeshStandardMaterial({ color: 0x684a35, roughness: .78 });
+  const sleeveFrames = new THREE.MeshStandardMaterial({ color: 0x263e50, roughness: .68, metalness: .18 });
+
+  for (const side of [-1, 1]) {
+    const x = side * 1.68;
+    addRoundedBox(group, [1.62, .68, 1.42], [x, .48, .58], cream, true, .045);
+    addRoundedBox(group, [1.66, .075, 1.46], [x, .85, .58], timber, false, .025);
+    addRoundedBox(group, [1.48, .12, 1.28], [x, .91, .58], inner, false, .025);
+    addRoundedBox(group, [1.66, .07, 1.46], [x, .16, .58], blueSteel, false, .022);
+    addRoundedBox(group, [.065, .72, 1.44], [x - side * .79, .49, .58], blueSteel, false, .018);
+    addRoundedBox(group, [.065, .72, 1.44], [x + side * .79, .49, .58], blueSteel, false, .018);
+
+    // Three upright, front-facing sleeves give the player an unmistakable first view of the records.
+    for (let i = 0; i < 3; i++) {
+      const coverX = side * (1.16 + i * .50);
+      const recordIndex = (i * 11 + (side > 0 ? 17 : 3)) % posterTextures.length;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(.48, .78, .055), sleeveFrames);
+      frame.position.set(coverX, 1.39, 1.33);
+      group.add(frame);
+      const cover = new THREE.Mesh(
+        new THREE.PlaneGeometry(.445, .745),
+        new THREE.MeshBasicMaterial({ map: posterTextures[recordIndex], side: THREE.DoubleSide })
+      );
+      cover.position.set(coverX, 1.39, 1.365);
+      group.add(cover);
+      const sleeveLip = new THREE.Mesh(new THREE.BoxGeometry(.46, .035, .025), timber);
+      sleeveLip.position.set(coverX, .995, 1.375);
+      group.add(sleeveLip);
+    }
+
+    group.userData.collisionBoxes.push({
+      minX: x - .81,
+      maxX: x + .81,
+      minZ: -.15,
+      maxZ: 1.31
+    });
+  }
+}
+
+function hasVisibleSceneContrast() {
+  if (!renderer || !canvas || !canvas.width || !canvas.height) return true;
+  const gl = renderer.getContext();
+  if (!gl) return true;
+  const samples = [];
+  const xs = [.12, .30, .50, .70, .88];
+  const ys = [.22, .42, .62, .80];
+  const pixel = new Uint8Array(4);
+  const oldFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+  try {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const y of ys) {
+      for (const x of xs) {
+        gl.readPixels(
+          Math.max(0, Math.min(canvas.width - 1, Math.floor(canvas.width * x))),
+          Math.max(0, Math.min(canvas.height - 1, Math.floor(canvas.height * y))),
+          1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel
+        );
+        samples.push((pixel[0] * .2126) + (pixel[1] * .7152) + (pixel[2] * .0722));
+      }
+    }
+  } catch (error) {
+    console.warn("Scene contrast check unavailable; keeping the live renderer.", error);
+    return true;
+  } finally {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, oldFramebuffer);
+  }
+  const spread = Math.max.apply(null, samples) - Math.min.apply(null, samples);
+  return spread > 18;
+}
+
 function buildSegment(index, plasterTexture) {
   const group=new THREE.Group();
   group.position.z=index*SEGMENT_LENGTH;
@@ -751,6 +829,8 @@ function buildSegment(index, plasterTexture) {
       addBox(group,[.22,.10,4.22],[4.02,1.86,0],warmWood,false);
     }
   }
+
+  buildEntranceRecordCrates(group, index);
 
   // Occasional central islands reproduce the dense browsing tables in the reference shop.
   if(index<0&&Math.abs(index)%3===1){
@@ -1576,7 +1656,7 @@ function setup() {
   scene.background = new THREE.Color(0x263e50);
   scene.fog = new THREE.FogExp2(0x93aeb3, .0034);
   camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 145);
-  camera.position.set(0, 1.62, 3.5);
+  camera.position.set(0, 1.62, 8.8);
   camera.rotation.order = "YXZ";
   camera.rotation.set(pitch, yaw, 0, "YXZ");
   scene.add(camera);
@@ -2097,34 +2177,37 @@ function animate() {
     // featureless screen in front of the player.
     if (gameStarted && !renderer.xr.isPresenting) {
       const visibleDrawCalls = renderer.info.render.calls;
-      if (visibleDrawCalls < 4) {
-        noDrawCallFrames++;
-        stableDrawFrames = 0;
-        if (noDrawCallFrames >= 12 && !visualFallbackActive) {
-          visualFallbackActive = true;
-          drawVisualFallback();
-          visualFallback.hidden = false;
-          showToast("3D SCENE NOT DRAWING · SHOWING VISUAL BACKUP");
-          console.warn("Midnight Records: WebGL produced too few scene draw calls.", {
-            drawCalls: visibleDrawCalls,
-            sceneChildren: scene.children.length,
-            canvas: [canvas.width, canvas.height]
-          });
-        }
-        if (noDrawCallFrames >= 90 && !cameraRecoveryAttempted) {
-          cameraRecoveryAttempted = true;
-          yaw = 0;
-          pitch = 0.025;
-          camera.position.set(0, 1.62, 3.5);
-          camera.rotation.set(pitch, yaw, 0, "YXZ");
-          console.warn("Midnight Records: camera reset to the central feature display.");
-        }
-      } else {
-        noDrawCallFrames = 0;
-        stableDrawFrames++;
-        if (visualFallbackActive && stableDrawFrames >= 60) {
-          visualFallbackActive = false;
-          visualFallback.hidden = true;
+      if (animationFrameCount % 45 === 0) {
+        const sceneHasContrast = hasVisibleSceneContrast();
+        if (!sceneHasContrast) {
+          contrastCheckCount++;
+          contrastGoodChecks = 0;
+          if (contrastCheckCount === 1 && !cameraRecoveryAttempted) {
+            cameraRecoveryAttempted = true;
+            yaw = -0.06;
+            pitch = -0.085;
+            camera.position.set(0, 1.62, 8.8);
+            camera.rotation.set(pitch, yaw, 0, "YXZ");
+            console.warn("Midnight Records: empty render detected; camera reset to entrance crates.");
+          }
+          if (contrastCheckCount >= 3 && !visualFallbackActive) {
+            visualFallbackActive = true;
+            drawVisualFallback();
+            visualFallback.hidden = false;
+            showToast("3D SCENE NOT VISIBLE · SHOWING STORE PREVIEW");
+            console.error("Midnight Records: repeated uniform-frame detection.", {
+              drawCalls: visibleDrawCalls,
+              sceneChildren: scene.children.length,
+              canvas: [canvas.width, canvas.height]
+            });
+          }
+        } else {
+          contrastCheckCount = 0;
+          contrastGoodChecks++;
+          if (visualFallbackActive && contrastGoodChecks >= 2) {
+            visualFallbackActive = false;
+            visualFallback.hidden = true;
+          }
         }
       }
     }
