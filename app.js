@@ -24,7 +24,6 @@ const gpuFallback = document.getElementById("gpuFallback");
 const visualFallback = document.getElementById("visualFallback");
 let visualFallbackActive = false;
 let noDrawCallFrames = 0;
-let stableDrawFrames = 0;
 
 function showStartupError(error) {
   console.error("Midnight Records could not initialize:", error);
@@ -170,8 +169,6 @@ let tapeFocus = null;
 // Start with a clear view down the aisle; the feature display anchors the first view.
 let yaw = -0.06;
 let pitch = -0.085;
-let contrastCheckCount = 0;
-let contrastGoodChecks = 0;
 let blankRenderFrames = 0;
 let cameraRecoveryAttempted = false;
 let verticalVelocity = 0;
@@ -672,37 +669,6 @@ function buildEntranceRecordCrates(group, index) {
       maxZ: 1.31
     });
   }
-}
-
-function hasVisibleSceneContrast() {
-  if (!renderer || !canvas || !canvas.width || !canvas.height) return true;
-  const gl = renderer.getContext();
-  if (!gl) return true;
-  const samples = [];
-  const xs = [.12, .30, .50, .70, .88];
-  const ys = [.22, .42, .62, .80];
-  const pixel = new Uint8Array(4);
-  const oldFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-  try {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    for (const y of ys) {
-      for (const x of xs) {
-        gl.readPixels(
-          Math.max(0, Math.min(canvas.width - 1, Math.floor(canvas.width * x))),
-          Math.max(0, Math.min(canvas.height - 1, Math.floor(canvas.height * y))),
-          1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel
-        );
-        samples.push((pixel[0] * .2126) + (pixel[1] * .7152) + (pixel[2] * .0722));
-      }
-    }
-  } catch (error) {
-    console.warn("Scene contrast check unavailable; keeping the live renderer.", error);
-    return true;
-  } finally {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, oldFramebuffer);
-  }
-  const spread = Math.max.apply(null, samples) - Math.min.apply(null, samples);
-  return spread > 18;
 }
 
 function buildSegment(index, plasterTexture) {
@@ -1636,6 +1602,16 @@ function setup() {
     visualFallbackActive = true;
     showToast("GRAPHICS CONTEXT LOST · VISUAL BACKUP ACTIVE");
   });
+  canvas.addEventListener("webglcontextrestored", function () {
+    visualFallbackActive = false;
+    visualFallback.hidden = true;
+    cameraRecoveryAttempted = false;
+    noDrawCallFrames = 0;
+    showToast("3D GRAPHICS RESTORED");
+    if (renderer && typeof renderer.setAnimationLoop === "function") {
+      renderer.setAnimationLoop(animate);
+    }
+  });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.88;
@@ -2177,38 +2153,31 @@ function animate() {
     // featureless screen in front of the player.
     if (gameStarted && !renderer.xr.isPresenting) {
       const visibleDrawCalls = renderer.info.render.calls;
-      if (animationFrameCount % 45 === 0) {
-        const sceneHasContrast = hasVisibleSceneContrast();
-        if (!sceneHasContrast) {
-          contrastCheckCount++;
-          contrastGoodChecks = 0;
-          if (contrastCheckCount === 1 && !cameraRecoveryAttempted) {
-            cameraRecoveryAttempted = true;
-            yaw = -0.06;
-            pitch = -0.085;
-            camera.position.set(0, 1.62, 8.8);
-            camera.rotation.set(pitch, yaw, 0, "YXZ");
-            console.warn("Midnight Records: empty render detected; camera reset to entrance crates.");
-          }
-          if (contrastCheckCount >= 3 && !visualFallbackActive) {
-            visualFallbackActive = true;
-            drawVisualFallback();
-            visualFallback.hidden = false;
-            showToast("3D SCENE NOT VISIBLE · SHOWING STORE PREVIEW");
-            console.error("Midnight Records: repeated uniform-frame detection.", {
-              drawCalls: visibleDrawCalls,
-              sceneChildren: scene.children.length,
-              canvas: [canvas.width, canvas.height]
-            });
-          }
-        } else {
-          contrastCheckCount = 0;
-          contrastGoodChecks++;
-          if (visualFallbackActive && contrastGoodChecks >= 2) {
-            visualFallbackActive = false;
-            visualFallback.hidden = true;
-          }
+      if (visibleDrawCalls < 4) {
+        noDrawCallFrames++;
+        if (noDrawCallFrames >= 90 && !cameraRecoveryAttempted) {
+          cameraRecoveryAttempted = true;
+          yaw = -0.06;
+          pitch = -0.085;
+          camera.position.set(0, 1.62, 8.8);
+          camera.rotation.set(pitch, yaw, 0, "YXZ");
+          console.warn("Midnight Records: no visible geometry draw calls; camera reset to entrance crates.");
         }
+        // Only show the 2D preview when WebGL reports that it drew no geometry at all.
+        // Never infer a blank frame from readPixels on a non-preserved default framebuffer.
+        if (noDrawCallFrames >= 180 && !visualFallbackActive) {
+          visualFallbackActive = true;
+          drawVisualFallback();
+          visualFallback.hidden = false;
+          showToast("3D ENGINE NOT DRAWING · STORE PREVIEW ACTIVE");
+          console.error("Midnight Records: renderer reported zero visible geometry.", {
+            drawCalls: visibleDrawCalls,
+            sceneChildren: scene.children.length,
+            canvas: [canvas.width, canvas.height]
+          });
+        }
+      } else {
+        noDrawCallFrames = 0;
       }
     }
   } catch (error) {
