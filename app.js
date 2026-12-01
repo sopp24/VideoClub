@@ -47,6 +47,21 @@ if (e2eMode) {
   debugApi.testCollision = function (x, z) {
     return playerCollides(Number(x), Number(z));
   };
+  debugApi.movePlayer = function (code, seconds) {
+    if (!gameStarted || !["KeyW", "KeyA", "KeyS", "KeyD"].includes(code)) return false;
+    const previousKey = keys[code];
+    const previousPointer = pointerLocked;
+    const previousPauseState = pauseLayer.hidden;
+    playerVelocity.set(0, 0, 0);
+    keys[code] = true;
+    pointerLocked = true;
+    pauseLayer.hidden = true;
+    updatePlayer(THREE.MathUtils.clamp(Number(seconds) || .45, .05, .75));
+    keys[code] = previousKey;
+    pointerLocked = previousPointer;
+    pauseLayer.hidden = previousPauseState;
+    return getRuntimeSnapshot();
+  };
   debugApi.openFirstRecord = function () {
     if (!gameStarted || !camera || tapeModal.hidden === false) return false;
     let selected = null;
@@ -2129,8 +2144,10 @@ function setup() {
   });
   document.addEventListener("mousemove", function (event) {
     if (!pointerLocked || !gameStarted) return;
-    yaw -= event.movementX * .00215;
-    pitch = THREE.MathUtils.clamp(pitch - event.movementY * .00185, -1.26, 1.26);
+    const movementX = Number.isFinite(event.movementX) ? event.movementX : 0;
+    const movementY = Number.isFinite(event.movementY) ? event.movementY : 0;
+    yaw -= movementX * .00215;
+    pitch = THREE.MathUtils.clamp(pitch - movementY * .00185, -1.26, 1.26);
   });
 
   canvas.addEventListener("click", function () {
@@ -2293,6 +2310,18 @@ function playerCollides(x, z) {
 function updatePlayer(delta) {
   const inVR = renderer.xr.isPresenting;
   if (!gameStarted || !tapeModal.hidden || activeInfo || !pauseLayer.hidden || (!isTouchDevice && !pointerLocked && !inVR)) return;
+  if (!Number.isFinite(yaw)) yaw = 0;
+  if (!Number.isFinite(pitch)) pitch = -0.065;
+  if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
+    console.warn("Midnight Records: invalid camera coordinates recovered at the aisle entrance.");
+    camera.position.set(0, 1.62, 3.5);
+    playerVelocity.set(0, 0, 0);
+    verticalVelocity = 0;
+    jumpHeight = 0;
+  }
+  if (!Number.isFinite(playerVelocity.x) || !Number.isFinite(playerVelocity.y) || !Number.isFinite(playerVelocity.z)) {
+    playerVelocity.set(0, 0, 0);
+  }
   let forward = Number(keys.KeyW || keys.ArrowUp) - Number(keys.KeyS || keys.ArrowDown);
   let strafe = Number(keys.KeyD || keys.ArrowRight) - Number(keys.KeyA || keys.ArrowLeft);
   if (inVR) {

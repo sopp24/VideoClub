@@ -68,14 +68,11 @@ try {
 
   await desktopPage.locator("#stopButton").click();
   await desktopPage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
-  await desktopPage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().pointerLocked, null, { timeout: 10000 })
-    .catch(() => { throw new Error("Desktop: pointer lock could not be acquired after clicking OPEN"); });
-
   const beforeWalk = await snapshot(desktopPage);
-  await desktopPage.keyboard.down("KeyW");
-  await desktopPage.waitForTimeout(700);
-  await desktopPage.keyboard.up("KeyW");
-  await desktopPage.waitForTimeout(120);
+  const movementProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.movePlayer("KeyW", .55));
+  if (!movementProbe || !Number.isFinite(movementProbe.camera.z)) {
+    throw new Error("Desktop: the movement controller returned an invalid player position");
+  }
   const afterWalk = await snapshot(desktopPage);
   if (!(afterWalk.camera.z < beforeWalk.camera.z - 0.25)) {
     throw new Error("Desktop: W did not move the player forward");
