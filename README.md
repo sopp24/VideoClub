@@ -37,9 +37,9 @@ On desktop, the pointer is captured so the mouse can look around. Press Esc to r
 - **Rare pressing hunt:** 38 hidden, separately textured rare-pressing markers with a discovery counter.
 - **WebXR:** headset orientation, thumbstick locomotion and controller selection.
 - **PBR materials:** shared procedural normal/roughness maps plus asynchronous 1K/2K photo-scanned diffuse, normal and roughness maps from Poly Haven for weathered plaster, fine-grained wood, painted blue metal and blue floor tiles. The CC0 Poly Haven indoor HDRI supplies image-based reflections, with a local RoomEnvironment fallback. If an asset request fails, the procedural maps remain active.
-- **High-end desktop rendering:** GTAO contact shading, SMAA edge smoothing, ACES tone mapping, directional shadows up to 3K and a higher-resolution adaptive render scale. The pipeline falls back to direct PBR rendering when the GPU cannot allocate its post-processing targets.
+- **Stable high-quality rendering:** direct Three.js PBR rendering with ACES tone mapping, native WebGL antialiasing, a Poly Haven HDR environment, balanced real-time lighting and directional soft shadows up to 2K. Direct rendering avoids the additional render-target chain that caused washed-out and blank output on some browsers.
 - **Close-up detail pass:** bevelled crate edges, metallic fasteners, rubber feet, layered steel brackets, printed paper sleeves with matte physical response, upgraded fluorescent housings and diffuser tubes.
-- **Clear rendering:** no VHS/CRT shader, scanlines, chromatic distortion, bloom or depth-of-field blur. Ambient-occlusion and anti-aliasing add contact and edge detail without obscuring the shop.
+- **Clear rendering:** no VHS/CRT shader, scanlines, chromatic distortion, bloom or depth-of-field blur. Native antialiasing and direct tone-mapped output keep colors and contrast stable.
 
 ## Design references and limitations
 

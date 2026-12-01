@@ -4,11 +4,6 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
-import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 const pageStartTime = performance.now();
 const canvas = document.getElementById("world");
@@ -161,9 +156,6 @@ const vrJumpStates = new WeakMap();
 const keys = Object.create(null);
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 let renderer;
-let composer = null;
-let gtaoPass = null;
-let smaaPass = null;
 let pbrSurfaces = null;
 let environmentRenderTarget = null;
 const roundedBoxGeometryCache = new Map();
@@ -374,7 +366,7 @@ function setupReflectionEnvironment() {
     const room = new RoomEnvironment();
     environmentRenderTarget = generator.fromScene(room, .04);
     scene.environment = environmentRenderTarget.texture;
-    scene.environmentIntensity = .72;
+    scene.environmentIntensity = .56;
     room.dispose();
     generator.dispose();
   } catch (error) {
@@ -395,7 +387,7 @@ function setupReflectionEnvironment() {
         const previousTarget = environmentRenderTarget;
         environmentRenderTarget = nextTarget;
         scene.environment = nextTarget.texture;
-        scene.environmentIntensity = .82;
+        scene.environmentIntensity = .64;
         hdrTexture.dispose();
         generator.dispose();
         if (previousTarget) previousTarget.dispose();
@@ -792,8 +784,8 @@ function buildSegment(index, plasterTexture) {
   const luminaireHousing = new THREE.MeshStandardMaterial({color:0x263e50,metalness:.72,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness});
   scannedMaterialTargets.steel.push(luminaireHousing);
   addRoundedBox(group,[.54,.12,2.42],[0,4.34,0],luminaireHousing,false,.045);
-  const diffuserMaterial = new THREE.MeshPhysicalMaterial({color:0xfff6df,emissive:0xffe6bd,emissiveIntensity:2.1,roughness:.26,metalness:0,clearcoat:.65,clearcoatRoughness:.2});
-  const tubeMaterial=new THREE.MeshStandardMaterial({color:0xfff9e9,emissive:0xffedcf,emissiveIntensity:3.3,roughness:.24,metalness:0});
+  const diffuserMaterial = new THREE.MeshPhysicalMaterial({color:0xfff6df,emissive:0xffe6bd,emissiveIntensity:1.0,roughness:.32,metalness:0,clearcoat:.55,clearcoatRoughness:.2});
+  const tubeMaterial=new THREE.MeshStandardMaterial({color:0xfff9e9,emissive:0xffedcf,emissiveIntensity:1.55,roughness:.30,metalness:0});
   const diffuser = new THREE.Mesh(new THREE.BoxGeometry(.34,.018,2.20),diffuserMaterial);
   diffuser.position.set(0,4.275,0);group.add(diffuser);
   for(const x of [-.105,.105]){
@@ -804,8 +796,8 @@ function buildSegment(index, plasterTexture) {
       clip.rotation.x = Math.PI/2; clip.position.set(x,4.29,z); group.add(clip);
     }
   }
-  const ceilingLight=new THREE.PointLight(index%3===0?0xd4e8f4:0xfff3da,4.4,17,1.35);
-  ceilingLight.position.set(0,3.98,0);group.add(ceilingLight);group.userData.ceilingLight=ceilingLight;group.userData.baseLightIntensity=ceilingLight.intensity;
+  const ceilingLight=new THREE.PointLight(index%3===0?0xd4e8f4:0xfff3da,1.35,15,1.55);
+  ceilingLight.position.set(0,3.98,0);group.add(ceilingLight);group.userData.ceilingLight=ceilingLight;group.userData.baseLightIntensity=Math.abs(index)<=2?ceilingLight.intensity:.48;ceilingLight.intensity=group.userData.baseLightIntensity;
   if(Math.abs(index)%4===0)addWorldSign(group,"BUY · SELL · TRADE",[3.43,3.93,-SEGMENT_LENGTH*.30],-Math.PI/2,1.55,.30,"#e1bd73");
   if(Math.abs(index)%5===2)addWorldSign(group,"VINYL · LP · STEREO",[-3.43,3.92,SEGMENT_LENGTH*.30],Math.PI/2,1.65,.32,"#9db9ca");
   if(Math.abs(index)%7===3)addNeonSign(group,-SEGMENT_LENGTH*.34);
@@ -875,7 +867,7 @@ function buildInstancedTapes() {
   tapeBodyMesh = new THREE.InstancedMesh(tapeBodyGeometry, tapeBodyMaterial, allTapes.length);
   tapeBodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   tapeBodyMesh.frustumCulled = false;
-  tapeBodyMesh.castShadow = !isTouchDevice;
+  tapeBodyMesh.castShadow = false;
   tapeBodyMesh.receiveShadow = true;
   tapeBodyMaterial.normalMap = pbrSurfaces.wood.normalMap;
   tapeBodyMaterial.roughnessMap = pbrSurfaces.wood.roughnessMap;
@@ -900,7 +892,7 @@ function buildInstancedTapes() {
     const mesh = new THREE.InstancedMesh(tapeFrontGeometry, material, group.records.length);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
-    mesh.castShadow = !isTouchDevice;
+    mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.userData.movieIndex = group.movieIndex;
     mesh.userData.variant = group.variant;
@@ -1564,10 +1556,10 @@ function setup() {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.88;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.info.autoReset = false;
   renderer.xr.enabled = true;
 
@@ -1587,13 +1579,13 @@ function setup() {
   camera.rotation.set(pitch, yaw, 0, "YXZ");
   scene.add(camera);
 
-  scene.add(new THREE.AmbientLight(0xc8d4d0, .76));
-  const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .82);
+  scene.add(new THREE.AmbientLight(0xc8d4d0, .22));
+  const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .58);
   scene.add(fillLight);
-  const keyLight = new THREE.DirectionalLight(0xffead0, 1.55);
+  const keyLight = new THREE.DirectionalLight(0xffead0, .72);
   keyLight.position.set(-4.5, 7.5, 4.0);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(isTouchDevice ? 1024 : 3072, isTouchDevice ? 1024 : 3072);
+  keyLight.shadow.mapSize.set(isTouchDevice ? 1024 : 2048, isTouchDevice ? 1024 : 2048);
   keyLight.shadow.camera.near = .5;
   keyLight.shadow.camera.far = 28;
   keyLight.shadow.camera.left = -7;
@@ -1605,13 +1597,13 @@ function setup() {
   keyLight.shadow.radius = isTouchDevice ? 2 : 3;
   scene.add(keyLight);
   scene.add(keyLight.target);
-  const farLight = new THREE.PointLight(0xb9d7e8, 1.8, 36, 1.5);
+  const farLight = new THREE.PointLight(0xb9d7e8, .58, 36, 1.5);
   farLight.position.set(0, 2.9, -18);
   scene.add(farLight);
-  const warmLight = new THREE.PointLight(0xe4c89e, .58, 18, 1.8);
+  const warmLight = new THREE.PointLight(0xe4c89e, .28, 18, 1.8);
   warmLight.position.set(-2.2, 2.4, 2);
   scene.add(warmLight);
-  const coolFill = new THREE.PointLight(0xa8d8ef, .5, 16, 1.8);
+  const coolFill = new THREE.PointLight(0xa8d8ef, .24, 16, 1.8);
   coolFill.position.set(2.4, 3.1, -5.2);
   scene.add(coolFill);
 
@@ -1857,7 +1849,6 @@ function setup() {
   window.addEventListener("resize", onResize);
   updateAnomalyCounter();
   loadPhotogrammetryTextures();
-  configureHighEndPipeline();
   renderer.setAnimationLoop(animate);
 }
 
@@ -1909,53 +1900,10 @@ async function enterVR() {
   }
 }
 
-function configureHighEndPipeline() {
-  // Desktop gets GTAO + SMAA. Mobile and WebXR keep the lean, direct renderer.
-  // If a GPU cannot allocate the post-process buffers, the core scene still renders.
-  if (isTouchDevice) return;
-  try {
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    gtaoPass = new GTAOPass(scene, camera,
-      Math.max(1, Math.floor(window.innerWidth * .72)),
-      Math.max(1, Math.floor(window.innerHeight * .72))
-    );
-    gtaoPass.output = GTAOPass.OUTPUT.Denoise;
-    gtaoPass.blendIntensity = .82;
-    gtaoPass.pdSamples = 16;
-    gtaoPass.pdRings = 3;
-    composer.addPass(gtaoPass);
-    smaaPass = new SMAAPass();
-    composer.addPass(smaaPass);
-    composer.addPass(new OutputPass());
-    const ratio = Math.min(window.devicePixelRatio || 1, renderQualityScale);
-    composer.setPixelRatio(ratio);
-    composer.setSize(window.innerWidth, window.innerHeight);
-    gtaoPass.setSize(
-      Math.max(1, Math.floor(window.innerWidth * ratio * .72)),
-      Math.max(1, Math.floor(window.innerHeight * ratio * .72))
-    );
-    console.info("Midnight Records: high-end render pipeline active (GTAO + SMAA).");
-  } catch (error) {
-    console.warn("High-end post-processing unavailable; falling back to direct PBR rendering.", error);
-    if (composer) composer.dispose();
-    composer = null; gtaoPass = null; smaaPass = null;
-  }
-}
-
 function resizeRenderPipeline() {
   const ratio = Math.min(window.devicePixelRatio || 1, renderQualityScale);
-  if (composer) {
-    composer.setPixelRatio(ratio);
-    composer.setSize(window.innerWidth, window.innerHeight);
-    if (gtaoPass) gtaoPass.setSize(
-      Math.max(1, Math.floor(window.innerWidth * ratio * .72)),
-      Math.max(1, Math.floor(window.innerHeight * ratio * .72))
-    );
-  } else {
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  }
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
 function onResize() {
@@ -1991,7 +1939,7 @@ function updateStreaming() {
       if (group.userData.ceilingLight) {
         const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
         group.userData.ceilingLight.color.setHex(palettes[Math.abs(sectionIndex) % palettes.length]);
-        group.userData.baseLightIntensity = sectionIndex % 9 === 0 ? 2.2 : 3.5;
+        group.userData.baseLightIntensity = Math.abs(sectionIndex) <= 2 ? 1.35 : .48;
         group.userData.ceilingLight.intensity = group.userData.baseLightIntensity;
       }
       updateTapeInstancesForSegment(group);
@@ -2140,19 +2088,14 @@ function animate() {
       if (light) light.intensity = group.userData.baseLightIntensity * (0.985 + Math.sin(performance.now() * .002 + index * 1.7) * .015);
     });
     renderer.info.reset();
-    if (renderer.xr.isPresenting || !composer) {
-      renderer.render(scene, camera);
-    } else {
-      composer.render(delta);
-    }
+    renderer.render(scene, camera);
 
     // A blank, background-only frame is almost always a camera/scene visibility problem.
     // Recover the initial view once, then surface a useful diagnostic rather than leaving a
     // featureless screen in front of the player.
     if (gameStarted && !renderer.xr.isPresenting) {
       const visibleDrawCalls = renderer.info.render.calls;
-      const minimumSceneDrawCalls = composer && !renderer.xr.isPresenting ? 12 : 4;
-      if (visibleDrawCalls < minimumSceneDrawCalls) {
+      if (visibleDrawCalls < 4) {
         noDrawCallFrames++;
         stableDrawFrames = 0;
         if (noDrawCallFrames >= 12 && !visualFallbackActive) {
