@@ -55,8 +55,8 @@ try {
     throw new Error("Desktop: static store meshes were not consolidated: " +
       initial.staticMeshBatches + " batches from " + initial.mergedSourceMeshes + " source meshes");
   }
-  if (initial.wallPosterBatches < 20 || initial.wallPosterInstances < 100) {
-    throw new Error("Desktop: wall sleeves were not instanced: " +
+  if (initial.wallPosterBatches < 20 || initial.wallPosterInstances < 200) {
+    throw new Error("Desktop: full wall sleeves were not instanced: " +
       initial.wallPosterBatches + " batches / " + initial.wallPosterInstances + " sleeves");
   }
   if (initial.drawCalls >= 1500) {

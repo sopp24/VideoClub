@@ -426,6 +426,7 @@ let jumpHeight = 0;
 const playerVelocity = new THREE.Vector3();
 const PLAYER_RADIUS = .24;
 let renderQualityScale = 1;
+let lastLightingSection = null;
 let qualitySampleFrames = 0;
 let qualitySampleTime = 0;
 let jumpRequested = false;
@@ -963,9 +964,10 @@ function buildSegment(index, plasterTexture) {
   ];
   const spawnSection = Math.round(camera.position.z / SEGMENT_LENGTH);
   const sectionDistance = Math.abs(index - spawnSection);
-  const nearDetail = sectionDistance <= 3;
-  const farDisplayRows = nearDetail ? 2 : 1;
-  const farDisplayCovers = nearDetail ? 4 : 3;
+  // Artwork is instanced by album, so maintain full wall detail throughout the streamed shop.
+  const nearDetail = true;
+  const farDisplayRows = 2;
+  const farDisplayCovers = 4;
   const fastenerMaterial = getSharedStoreMaterial("fastener",function(){return new THREE.MeshStandardMaterial({color:0x9caeb2,metalness:.88,roughness:.27,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.08,.08)});});
   const fastenerGeometry = getCylinderGeometry(.026,.026,.014,20,1,false);
   const washerGeometry = getCylinderGeometry(.043,.043,.009,20,1,false);
@@ -2365,6 +2367,8 @@ function updateStreaming() {
   const playerSection = Math.round(z / SEGMENT_LENGTH);
   let minZ = Math.min.apply(null, segmentGroups.map(function (g) { return g.position.z; }));
   let maxZ = Math.max.apply(null, segmentGroups.map(function (g) { return g.position.z; }));
+  let segmentMoved = false;
+
   for (const group of segmentGroups) {
     let moved = false;
     if (group.position.z > z + SEGMENT_LENGTH * 7) {
@@ -2378,24 +2382,35 @@ function updateStreaming() {
     }
     if (moved) {
       const sectionIndex = Math.round(group.position.z / SEGMENT_LENGTH);
-      const sectionDistance = Math.abs(sectionIndex - playerSection);
       group.userData.segmentIndex = sectionIndex;
+      updateWallPosterInstancesForSegment(group);
+      updateTapeInstancesForSegment(group);
+      segmentMoved = true;
+    }
+  }
+
+  // Re-evaluate the whole nearby lighting ring as the player crosses a section.
+  // This keeps the next rows illuminated instead of leaving shadows/lights tied to spawn.
+  if (playerSection !== lastLightingSection || segmentMoved) {
+    const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
+    segmentGroups.forEach(function (group) {
+      const sectionIndex = group.userData.segmentIndex;
+      const sectionDistance = Math.abs(sectionIndex - playerSection);
       const castNearbyShadows = !isTouchDevice && sectionDistance <= 2;
       (group.userData.shadowCandidates || []).forEach(function (mesh) {
         mesh.castShadow = castNearbyShadows;
       });
       if (group.userData.ceilingLight) {
-        const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
         group.userData.ceilingLight.color.setHex(palettes[Math.abs(sectionIndex) % palettes.length]);
         group.userData.ceilingLight.visible = sectionDistance <= 3;
         group.userData.baseLightIntensity = group.userData.ceilingLight.visible ? 1.35 : 0;
         group.userData.ceilingLight.intensity = group.userData.baseLightIntensity;
       }
-      renderer.shadowMap.needsUpdate = true;
-      updateWallPosterInstancesForSegment(group);
-      updateTapeInstancesForSegment(group);
-    }
+    });
+    renderer.shadowMap.needsUpdate = true;
+    lastLightingSection = playerSection;
   }
+
   if (floorMesh) floorMesh.position.z = z - 200;
   if (ceilingMesh) ceilingMesh.position.z = z - 200;
   endlessWalls.forEach(function (wall) { wall.position.z = z - 200; });
