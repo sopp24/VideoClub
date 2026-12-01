@@ -78,8 +78,11 @@ try {
   if (!opened) throw new Error("Desktop: record detail panel could not be opened");
   await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
   await desktopPage.locator("#flipCover").click();
-  const flipped = await desktopPage.locator("#detailCoverFrame").evaluate(node => node.classList.contains("is-flipped"));
-  if (!flipped) throw new Error("Desktop: the visible album sleeve did not flip");
+  const flippedState = await snapshot(desktopPage);
+  const pressed = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
+  if (!flippedState.selectedTapeVisible || !flippedState.selectedTapeIsFlipped || pressed !== "true") {
+    throw new Error("Desktop: the selected 3D sleeve did not flip in the foreground");
+  }
   await desktopPage.locator("#closeTapeBottom").click();
   await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
   await desktopContext.close();

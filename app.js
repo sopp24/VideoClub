@@ -25,7 +25,9 @@ function getRuntimeSnapshot() {
     tapeCount: allTapes.length,
     collisionBoxCount: segmentGroups.reduce(function (total, segment) {
       return total + (segment.userData.collisionBoxes || []).length;
-    }, 0)
+    }, 0),
+    selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
+    selectedTapeIsFlipped: selectedTapeIsFlipped
   };
 }
 
