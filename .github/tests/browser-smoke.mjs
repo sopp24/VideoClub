@@ -93,6 +93,10 @@ try {
   }
   await desktopPage.locator("#closeTapeBottom").click();
   await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
+  await desktopPage.locator("#infoButton").click();
+  await desktopPage.waitForFunction(() => !document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
+  await desktopPage.locator("#closeInfo").click();
+  await desktopPage.waitForFunction(() => document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
   await desktopContext.close();
 
   const mobileContext = await browser.newContext({

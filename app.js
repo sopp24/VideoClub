@@ -1561,6 +1561,30 @@ function interact() {
   else showToast("MOVE CLOSER TO A RECORD.");
 }
 
+function requestGamePointerLock() {
+  if (!gameStarted || isTouchDevice) return false;
+  const handleFailure = function (error) {
+    console.warn("Midnight Records: pointer lock could not be acquired.", error);
+    pauseSessionTimer();
+    if (tapeModal.hidden && !activeInfo) {
+      pauseLayer.hidden = false;
+      showToast("MOUSE CONTROL WAS BLOCKED · CLICK BACK INSIDE TO RETRY.");
+    }
+  };
+  try {
+    if (typeof canvas.requestPointerLock !== "function") {
+      handleFailure(new Error("Pointer Lock API is unavailable."));
+      return false;
+    }
+    const request = canvas.requestPointerLock();
+    if (request && typeof request.catch === "function") request.catch(handleFailure);
+    return true;
+  } catch (error) {
+    handleFailure(error);
+    return false;
+  }
+}
+
 function pauseExperience() {
   if (!gameStarted) return;
   pauseSessionTimer();
@@ -1585,7 +1609,7 @@ function closeTapePanel() {
   document.getElementById("detailCoverFrame").classList.remove("is-flipped");
   focusPrompt.hidden = true;
   tapeFocus = null;
-  if (gameStarted && !isTouchDevice) canvas.requestPointerLock();
+  if (gameStarted && !isTouchDevice) requestGamePointerLock();
   interactionHint.textContent = "BROWSE THE CRATES. FIND YOUR NEXT RECORD.";
 }
 
@@ -1602,7 +1626,7 @@ function closeInformation() {
   document.getElementById("informationModal").hidden = true;
   focusPrompt.hidden = true;
   tapeFocus = null;
-  if (gameStarted && !isTouchDevice && tapeModal.hidden) canvas.requestPointerLock();
+  if (gameStarted && !isTouchDevice && tapeModal.hidden) requestGamePointerLock();
 }
 
 function formatTime(seconds) {
@@ -2165,20 +2189,7 @@ function setup() {
       resumeSessionTimer();
       return;
     }
-    try {
-      const request = canvas.requestPointerLock();
-      if (request && typeof request.catch === "function") {
-        request.catch(function () {
-          pauseLayer.hidden = false;
-          pauseSessionTimer();
-          showToast("MOUSE CONTROL WAS BLOCKED · CLICK BACK INSIDE TO RETRY.");
-        });
-      }
-    } catch (error) {
-      pauseLayer.hidden = false;
-      pauseSessionTimer();
-      showToast("MOUSE CONTROL COULD NOT BE RESTORED.");
-    }
+    requestGamePointerLock();
   });
   closeTape.addEventListener("click", closeTapePanel);
   tapeModal.addEventListener("click", function (event) { if (event.target === tapeModal) closeTapePanel(); });
@@ -2248,7 +2259,7 @@ function setup() {
     if (!tapeModal.hidden || activeInfo) return;
     if (!gameStarted) { beginExperience(); return; }
     if (pointerLocked && tapeFocus) interact();
-    else if (!isTouchDevice && !pointerLocked) canvas.requestPointerLock();
+    else if (!isTouchDevice && !pointerLocked) requestGamePointerLock();
   });
   canvas.addEventListener("pointerdown", function (event) {
     if (!isTouchDevice || !gameStarted) return;
@@ -2295,20 +2306,7 @@ function beginExperience() {
   if (titleLogo) titleLogo.visible = false;
   if (isTouchDevice) touchControls.hidden = false;
   else {
-    try {
-      const request = canvas.requestPointerLock();
-      if (request && typeof request.catch === "function") {
-        request.catch(function () {
-          pauseSessionTimer();
-          pauseLayer.hidden = false;
-          showToast("MOUSE CONTROL WAS BLOCKED · CLICK BACK INSIDE TO RETRY.");
-        });
-      }
-    } catch (error) {
-      pauseSessionTimer();
-      pauseLayer.hidden = false;
-      showToast("MOUSE CONTROL COULD NOT BE STARTED · USE BACK INSIDE TO RETRY.");
-    }
+    requestGamePointerLock();
   }
 }
 
