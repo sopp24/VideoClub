@@ -79,7 +79,11 @@ try {
   }
   const afterWalk = await snapshot(desktopPage);
   if (!(afterWalk.camera.z < beforeWalk.camera.z - 0.25)) {
-    throw new Error("Desktop: W did not move the player forward");
+    throw new Error("Desktop: W did not move the player forward: " + JSON.stringify({
+      before: beforeWalk.camera,
+      movementProbe: movementProbe,
+      after: afterWalk.camera
+    }));
   }
 
   const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());

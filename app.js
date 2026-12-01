@@ -74,18 +74,24 @@ if (e2eMode) {
     pointerLocked = true;
     pauseLayer.hidden = true;
     const step = THREE.MathUtils.clamp(Number(seconds) || .45, .05, .75);
-    updatePlayer(step);
+    const frameCount = Math.max(1, Math.ceil(step * 60));
+    const frameDelta = step / frameCount;
+    for (let frame = 0; frame < frameCount; frame++) updatePlayer(frameDelta);
     keys[code] = previousKey;
     pointerLocked = previousPointer;
     pauseLayer.hidden = previousPauseState;
     return {
       executed: true,
       step: step,
+      frameCount: frameCount,
+      frameDelta: frameDelta,
       before: before,
       after: getRuntimeSnapshot(),
       velocity: [playerVelocity.x, playerVelocity.y, playerVelocity.z],
       yaw: yaw,
-      pitch: pitch
+      pitch: pitch,
+      collisionAhead: playerCollides(camera.position.x, camera.position.z - .5),
+      collisionBehind: playerCollides(camera.position.x, camera.position.z + .5)
     };
   };
   debugApi.openFirstRecord = function () {
