@@ -70,7 +70,7 @@ try {
     throw new Error("Desktop: the right-hand record bin has no active collision volume");
   }
 
-  await desktopPage.locator("#stopButton").click();
+  await desktopPage.locator("#stopButton").click({ noWaitAfter: true });
   await desktopPage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
   const beforeWalk = await snapshot(desktopPage);
   const movementProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.movePlayer("KeyW", .55));
@@ -95,11 +95,11 @@ try {
   if (!flippedState.selectedTapeVisible || !flippedState.selectedTapeIsFlipped || pressed !== "true") {
     throw new Error("Desktop: the selected 3D sleeve did not flip in the foreground");
   }
-  await desktopPage.locator("#closeTapeBottom").click();
+  await desktopPage.locator("#closeTapeBottom").click({ noWaitAfter: true });
   await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
   await desktopPage.locator("#infoButton").click();
   await desktopPage.waitForFunction(() => !document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
-  await desktopPage.locator("#closeInfo").click();
+  await desktopPage.locator("#closeInfo").click({ noWaitAfter: true });
   await desktopPage.waitForFunction(() => document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
   await desktopContext.close();
 
@@ -114,7 +114,7 @@ try {
   await mobilePage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
   const mobileInitial = await waitForReady(mobilePage, "Mobile");
   if (mobileInitial.segmentCount !== 15) throw new Error("Mobile: unexpected streamed segment count");
-  await mobilePage.locator("#stopButton").click();
+  await mobilePage.locator("#stopButton").click({ noWaitAfter: true });
   await mobilePage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
   await mobilePage.waitForFunction(() => !document.querySelector("#touchControls").hidden, null, { timeout: 5000 });
   const mobileBefore = await snapshot(mobilePage);
@@ -128,7 +128,7 @@ try {
   }
   await mobilePage.locator("#touchPause").click();
   await mobilePage.waitForFunction(() => !document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
-  await mobilePage.locator("#resumeBtn").click();
+  await mobilePage.locator("#resumeBtn").click({ noWaitAfter: true });
   await mobilePage.waitForFunction(() => document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
   await mobileContext.close();
 
