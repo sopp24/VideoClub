@@ -119,8 +119,8 @@ const palette = [
 const posterTextures = [];
 const posterCanvases = [];
 const spineTextures = [];
-const tapeBodyGeometry = new THREE.BoxGeometry(.72, .78, .045);
-const tapeFrontGeometry = new THREE.PlaneGeometry(.70, .76);
+const tapeBodyGeometry = getBoxGeometry(.72, .78, .045);
+const tapeFrontGeometry = getPlaneGeometry(.70, .76);
 const tapeBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x1b201d, roughness: .82, metalness: .025 });
 const shelfLabelTextures = new Map();
 const SEGMENT_LENGTH = 4.4;
@@ -159,7 +159,47 @@ let renderer;
 let pbrSurfaces = null;
 let environmentRenderTarget = null;
 const roundedBoxGeometryCache = new Map();
+const boxGeometryCache = new Map();
+const planeGeometryCache = new Map();
+const cylinderGeometryCache = new Map();
+const sharedStoreMaterials = new Map();
+const dividerTextureCache = new Map();
 const scannedMaterialTargets = { wall: [], ceiling: [], paint: [], wood: [], steel: [], floor: [], tile: [] };
+
+function getSharedStoreMaterial(key, factory) {
+  if (!sharedStoreMaterials.has(key)) sharedStoreMaterials.set(key, factory());
+  return sharedStoreMaterials.get(key);
+}
+
+function getBoxGeometry(width, height, depth) {
+  const key = [width, height, depth].map(function (value) { return Number(value).toFixed(4); }).join("|");
+  let geometry = boxGeometryCache.get(key);
+  if (!geometry) {
+    geometry = new THREE.BoxGeometry(width, height, depth);
+    boxGeometryCache.set(key, geometry);
+  }
+  return geometry;
+}
+
+function getPlaneGeometry(width, height, widthSegments, heightSegments) {
+  const key = [width, height, widthSegments || 1, heightSegments || 1].map(function (value) { return Number(value).toFixed(4); }).join("|");
+  let geometry = planeGeometryCache.get(key);
+  if (!geometry) {
+    geometry = new THREE.PlaneGeometry(width, height, widthSegments || 1, heightSegments || 1);
+    planeGeometryCache.set(key, geometry);
+  }
+  return geometry;
+}
+
+function getCylinderGeometry(radiusTop, radiusBottom, height, radialSegments, heightSegments, openEnded) {
+  const key = [radiusTop, radiusBottom, height, radialSegments || 8, heightSegments || 1, Boolean(openEnded)].map(function (value) { return String(value); }).join("|");
+  let geometry = cylinderGeometryCache.get(key);
+  if (!geometry) {
+    geometry = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, radialSegments || 8, heightSegments || 1, Boolean(openEnded));
+    cylinderGeometryCache.set(key, geometry);
+  }
+  return geometry;
+}
 
 let scene;
 let camera;
@@ -168,8 +208,8 @@ let survivalMode = false;
 let gameStarted = false;
 let tapeFocus = null;
 // Start with a clear view down the aisle; the feature display anchors the first view.
-let yaw = -0.06;
-let pitch = -0.085;
+let yaw = 0;
+let pitch = -0.065;
 let blankRenderFrames = 0;
 let cameraRecoveryAttempted = false;
 let verticalVelocity = 0;
@@ -304,7 +344,7 @@ function applyScannedMap(targetGroups, property, source, colorSpace) {
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
-    profile.materials.forEach(function (material) {
+    Array.from(new Set(profile.materials)).forEach(function (material) {
       material[property] = texture;
       if (property === "map" && profile.tint) material.color.setHex(profile.tint);
       if (property === "normalMap" && profile.normalScale) material.normalScale.set(profile.normalScale[0], profile.normalScale[1]);
@@ -316,7 +356,7 @@ function applyScannedMap(targetGroups, property, source, colorSpace) {
 function loadPhotogrammetryTextures() {
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin("anonymous");
-  const resolution = isTouchDevice ? "1k" : "2k";
+  const resolution = "1k";
   const assets = {
     plaster: { folder: "plastered_wall", prefix: "plastered_wall", color: "diff" },
     wood: { folder: "fine_grained_wood", prefix: "fine_grained_wood", color: "diff" },
@@ -468,8 +508,9 @@ function makePoster(record, index) {
 }
 
 function makeAnomalyTexture(anomalyIndex) {
-  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+  const canvas=document.createElement("canvas");canvas.width=256;canvas.height=256;
   const ctx=canvas.getContext("2d");
+  ctx.scale(.5,.5);
   const colors=[["#cda94d","#3a271b"],["#8bacc0","#1c3548"],["#c36e51","#3a1d23"],["#8da785","#253c31"]][anomalyIndex%4];
   ctx.fillStyle=colors[0];ctx.beginPath();ctx.arc(256,256,244,0,Math.PI*2);ctx.fill();
   ctx.fillStyle=colors[1];ctx.beginPath();ctx.arc(256,256,219,0,Math.PI*2);ctx.fill();
@@ -482,7 +523,7 @@ function makeAnomalyTexture(anomalyIndex) {
 }
 
 function addBox(parent, size, position, material, castShadow) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), material);
+  const mesh = new THREE.Mesh(getBoxGeometry(size[0], size[1], size[2]), material);
   mesh.position.set(position[0], position[1], position[2]);
   mesh.castShadow = castShadow !== false;
   mesh.receiveShadow = true;
@@ -528,7 +569,7 @@ function addNeonSign(parent, z) {
   ctx.fillText("BUY · SELL · TRADE", 512, 190);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .8), new THREE.MeshBasicMaterial({ map: tex }));
+  const sign = new THREE.Mesh(getPlaneGeometry(3.2, .8), new THREE.MeshBasicMaterial({ map: tex }));
   sign.position.set(3.43, 4.02, z);
   sign.rotation.y = -Math.PI / 2;
   parent.add(sign);
@@ -549,28 +590,32 @@ function makePegboard() {
 }
 
 function makeDividerTexture(label,index) {
+  const cacheKey = String(label) + ":" + (index % 2);
+  if (dividerTextureCache.has(cacheKey)) return dividerTextureCache.get(cacheKey);
   const canvas=document.createElement("canvas");canvas.width=256;canvas.height=128;
   const ctx=canvas.getContext("2d");ctx.fillStyle=index%2?"#ded3a6":"#e7dfc7";ctx.fillRect(0,0,256,128);
   ctx.fillStyle="rgba(57,49,32,.1)";ctx.fillRect(8,8,240,112);ctx.strokeStyle="#8d7b55";ctx.lineWidth=3;ctx.strokeRect(5,5,246,118);
   ctx.fillStyle="#1d2730";ctx.textAlign="center";ctx.font="italic 700 40px 'Comic Sans MS', cursive";ctx.fillText(label,128,79,230);
   for(let i=0;i<120;i++){ctx.fillStyle="rgba(66,53,35,"+(seeded(index*200+i,7)*.09)+")";ctx.fillRect(seeded(index*300+i,1)*256,seeded(index*500+i,2)*128,1,1);}
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  dividerTextureCache.set(cacheKey, texture);
+  return texture;
 }
 
 function addGoldRecord(parent,side,z,y) {
   const frameMaterial=new THREE.MeshStandardMaterial({color:0x302d28,roughness:.7,metalness:.18});
   addBox(parent,[.09,.98,.84],[side*4.04,y,z],frameMaterial,false);
-  const plaque=new THREE.Mesh(new THREE.BoxGeometry(.035,.87,.73),new THREE.MeshStandardMaterial({color:0x171b1c,roughness:.8}));
+  const plaque=new THREE.Mesh(getBoxGeometry(.035,.87,.73),new THREE.MeshStandardMaterial({color:0x171b1c,roughness:.8}));
   plaque.position.set(side*3.985,y,z);parent.add(plaque);
-  const disc=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.022,64),new THREE.MeshStandardMaterial({color:0xd3b46b,metalness:.78,roughness:.28}));
+  const disc=new THREE.Mesh(getCylinderGeometry(.31,.31,.022,64),new THREE.MeshStandardMaterial({color:0xd3b46b,metalness:.78,roughness:.28}));
   disc.rotation.z=side>0?Math.PI/2:-Math.PI/2;disc.position.set(side*3.94,y,z);parent.add(disc);
-  const label=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.026,40),new THREE.MeshStandardMaterial({color:0x202a32,metalness:.25,roughness:.48}));
+  const label=new THREE.Mesh(getCylinderGeometry(.075,.075,.026,40),new THREE.MeshStandardMaterial({color:0x202a32,metalness:.25,roughness:.48}));
   label.rotation.z=side>0?Math.PI/2:-Math.PI/2;label.position.set(side*3.92,y,z);parent.add(label);
 }
 
 function makeSpineTexture(record,index) {
-  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
-  const ctx=canvas.getContext("2d");const colors=palette[index%palette.length];
+  const canvas=document.createElement("canvas");canvas.width=256;canvas.height=256;
+  const ctx=canvas.getContext("2d");ctx.scale(.5,.5);const colors=palette[index%palette.length];
   ctx.fillStyle=colors[0];ctx.fillRect(0,0,512,512);ctx.fillStyle=colors[1];ctx.fillRect(16,16,480,480);ctx.fillStyle=colors[2];ctx.fillRect(30,30,452,452);
   ctx.fillStyle="#18202a";ctx.fillRect(44,44,424,424);
   ctx.save();ctx.translate(256,256);ctx.rotate(-Math.PI/2);ctx.textAlign="center";ctx.fillStyle="#f1ead6";
@@ -620,7 +665,7 @@ function addWorldSign(parent, text, position, rotationY, width, height, accent) 
   ctx.fillRect(28, 143, 712, 7);
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(width || 2.4, height || .56), new THREE.MeshBasicMaterial({ map: texture }));
+  const sign = new THREE.Mesh(getPlaneGeometry(width || 2.4, height || .56), new THREE.MeshBasicMaterial({ map: texture }));
   sign.position.set(position[0], position[1], position[2]);
   sign.rotation.y = rotationY || 0;
   parent.add(sign);
@@ -628,7 +673,7 @@ function addWorldSign(parent, text, position, rotationY, width, height, accent) 
 }
 
 function buildEntranceRecordCrates(group, index) {
-  if (index !== 1) return;
+  if (index !== 0) return;
 
   const cream = new THREE.MeshStandardMaterial({ color: 0xd7d1bf, roughness: .88, metalness: .01 });
   const inner = new THREE.MeshStandardMaterial({ color: 0xb9b7a9, roughness: .94 });
@@ -649,16 +694,16 @@ function buildEntranceRecordCrates(group, index) {
     for (let i = 0; i < 3; i++) {
       const coverX = side * (1.16 + i * .50);
       const recordIndex = (i * 11 + (side > 0 ? 17 : 3)) % posterTextures.length;
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(.48, .78, .055), sleeveFrames);
+      const frame = new THREE.Mesh(getBoxGeometry(.48, .78, .055), sleeveFrames);
       frame.position.set(coverX, 1.39, 1.33);
       group.add(frame);
       const cover = new THREE.Mesh(
-        new THREE.PlaneGeometry(.445, .745),
+        getPlaneGeometry(.445, .745),
         new THREE.MeshBasicMaterial({ map: posterTextures[recordIndex], side: THREE.DoubleSide })
       );
       cover.position.set(coverX, 1.39, 1.365);
       group.add(cover);
-      const sleeveLip = new THREE.Mesh(new THREE.BoxGeometry(.46, .035, .025), timber);
+      const sleeveLip = new THREE.Mesh(getBoxGeometry(.46, .035, .025), timber);
       sleeveLip.position.set(coverX, .995, 1.375);
       group.add(sleeveLip);
     }
@@ -687,14 +732,14 @@ function buildSegment(index, plasterTexture) {
   const steelRoughness = pbrSurfaces.steel.roughnessMap;
   const tileNormal = pbrSurfaces.tile.normalMap;
 
-  const bluePaint=new THREE.MeshStandardMaterial({color:0x47677d,roughness:.88,normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.16,.16)});
-  const blueMetal=new THREE.MeshStandardMaterial({color:0x183f5d,roughness:.46,metalness:.76,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.24,.24)});
-  const darkMetal=new THREE.MeshStandardMaterial({color:0x111a22,roughness:.48,metalness:.72,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.14,.14)});
-  const binWood=new THREE.MeshStandardMaterial({color:0xd9d4c6,roughness:.82,metalness:.015,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.20,.20)});
-  const binInterior=new THREE.MeshStandardMaterial({color:0xaaa99c,roughness:.9,normalMap:tileNormal,normalScale:new THREE.Vector2(.12,.12)});
-  const warmWood=new THREE.MeshStandardMaterial({color:0x70472e,roughness:.70,metalness:.025,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.32,.32)});
-  const frameMetal=new THREE.MeshStandardMaterial({color:0x263e50,roughness:.42,metalness:.78,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.20,.20)});
-  const glassMaterial=new THREE.MeshPhysicalMaterial({color:0xb8d2dc,transparent:true,opacity:.28,roughness:.12,metalness:.04,transmission:.14,thickness:.025,ior:1.48,side:THREE.DoubleSide,depthWrite:false});
+  const bluePaint=getSharedStoreMaterial("bluePaint",function(){return new THREE.MeshStandardMaterial({color:0x47677d,roughness:.88,normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.16,.16)});});
+  const blueMetal=getSharedStoreMaterial("blueMetal",function(){return new THREE.MeshStandardMaterial({color:0x183f5d,roughness:.46,metalness:.76,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.24,.24)});});
+  const darkMetal=getSharedStoreMaterial("darkMetal",function(){return new THREE.MeshStandardMaterial({color:0x111a22,roughness:.48,metalness:.72,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.14,.14)});});
+  const binWood=getSharedStoreMaterial("binWood",function(){return new THREE.MeshStandardMaterial({color:0xd9d4c6,roughness:.82,metalness:.015,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.20,.20)});});
+  const binInterior=getSharedStoreMaterial("binInterior",function(){return new THREE.MeshStandardMaterial({color:0xaaa99c,roughness:.9,normalMap:tileNormal,normalScale:new THREE.Vector2(.12,.12)});});
+  const warmWood=getSharedStoreMaterial("warmWood",function(){return new THREE.MeshStandardMaterial({color:0x70472e,roughness:.70,metalness:.025,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.32,.32)});});
+  const frameMetal=getSharedStoreMaterial("frameMetal",function(){return new THREE.MeshStandardMaterial({color:0x263e50,roughness:.42,metalness:.78,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.20,.20)});});
+  const glassMaterial=getSharedStoreMaterial("glass",function(){return new THREE.MeshPhysicalMaterial({color:0xb8d2dc,transparent:true,opacity:.28,roughness:.12,metalness:.04,transmission:.14,thickness:.025,ior:1.48,side:THREE.DoubleSide,depthWrite:false});});
   scannedMaterialTargets.paint.push(bluePaint);
   scannedMaterialTargets.steel.push(blueMetal, darkMetal, frameMetal);
   scannedMaterialTargets.wood.push(binWood, warmWood);
@@ -703,11 +748,14 @@ function buildSegment(index, plasterTexture) {
     {label:"ROCK / ALT",match:/ROCK|ALT/},{label:"SOUL / JAZZ",match:/SOUL|JAZZ/},
     {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/}
   ];
-  const fastenerMaterial = new THREE.MeshStandardMaterial({color:0x9caeb2,metalness:.88,roughness:.27,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.08,.08)});
-  const fastenerGeometry = new THREE.CylinderGeometry(.026,.026,.014,20,1,false);
-  const washerGeometry = new THREE.CylinderGeometry(.043,.043,.009,20,1,false);
-  const rubberMaterial = new THREE.MeshStandardMaterial({color:0x17232a,roughness:.92});
-  const bracketMaterial = new THREE.MeshStandardMaterial({color:0x27475b,metalness:.74,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.15,.15)});
+  const nearDetail = Math.abs(index) <= 3;
+  const farDisplayRows = nearDetail ? 2 : 1;
+  const farDisplayCovers = nearDetail ? 4 : 3;
+  const fastenerMaterial = getSharedStoreMaterial("fastener",function(){return new THREE.MeshStandardMaterial({color:0x9caeb2,metalness:.88,roughness:.27,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.08,.08)});});
+  const fastenerGeometry = getCylinderGeometry(.026,.026,.014,20,1,false);
+  const washerGeometry = getCylinderGeometry(.043,.043,.009,20,1,false);
+  const rubberMaterial = getSharedStoreMaterial("rubber",function(){return new THREE.MeshStandardMaterial({color:0x17232a,roughness:.92});});
+  const bracketMaterial = getSharedStoreMaterial("bracket",function(){return new THREE.MeshStandardMaterial({color:0x27475b,metalness:.74,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.15,.15)});});
   scannedMaterialTargets.steel.push(fastenerMaterial, bracketMaterial);
   const rows=categories.map(function(category){return recordLibrary.filter(function(record){return category.match.test(record.genre);}).sort(function(a,b){return a.title.localeCompare(b.title);});});
   for(const side of [-1,1]){
@@ -717,27 +765,29 @@ function buildSegment(index, plasterTexture) {
     addBox(group,[.05,.05,SEGMENT_LENGTH],[side*3.78,2.06,0],frameMetal,false);
     addBox(group,[.05,.05,SEGMENT_LENGTH],[side*3.78,3.18,0],frameMetal,false);
 
-    for(let displayRow=0;displayRow<2;displayRow++){
+    for(let displayRow=0;displayRow<farDisplayRows;displayRow++){
       const y=2.66+displayRow*1.02;
-      for(let cover=0;cover<4;cover++){
+      for(let cover=0;cover<farDisplayCovers;cover++){
         const recordIndex=Math.abs(index*7+cover*3+displayRow*11+(side+1)*5)%recordLibrary.length;
-        const backing=new THREE.Mesh(new THREE.BoxGeometry(.88,.88,.045),new THREE.MeshStandardMaterial({color:0x423b31,roughness:.84,metalness:.08}));
+        const backingMaterial=getSharedStoreMaterial("wallBacking",function(){return new THREE.MeshStandardMaterial({color:0x423b31,roughness:.84,metalness:.08});});
+        const backing=new THREE.Mesh(getBoxGeometry(.88,.88,.045),backingMaterial);
         backing.position.set(side*3.64,y,-1.55+cover*1.03);backing.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(backing);
-        const sleeve=new THREE.Mesh(new THREE.PlaneGeometry(.79,.79),new THREE.MeshPhysicalMaterial({
+        const sleeveMaterial=getSharedStoreMaterial("wallSleeve:"+recordIndex,function(){return new THREE.MeshPhysicalMaterial({
           map:posterTextures[recordIndex],roughness:.88,metalness:0,side:THREE.DoubleSide,
           normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.035,.035),
           clearcoat:.10,clearcoatRoughness:.75
-        }));
+        });});
+        const sleeve=new THREE.Mesh(getPlaneGeometry(.79,.79),sleeveMaterial);
         sleeve.position.set(side*3.62,y,-1.55+cover*1.03);sleeve.rotation.y=side<0?Math.PI/2:-Math.PI/2;
         sleeve.userData.movieIndex=recordIndex;sleeve.userData.isPromoPoster=true;group.add(sleeve);
       }
     }
-    if(Math.abs(index)%3===0){addGoldRecord(group,side,-.72,3.65);addGoldRecord(group,side,1.34,3.65);}
-    else if(Math.abs(index)%3===1){
+    if(nearDetail && Math.abs(index)%3===0){addGoldRecord(group,side,-.72,3.65);addGoldRecord(group,side,1.34,3.65);}
+    else if(nearDetail && Math.abs(index)%3===1){
       const noticeIndex=(Math.abs(index)*3+(side+1))%recordLibrary.length;
-      const frame=new THREE.Mesh(new THREE.BoxGeometry(.08,.84,.68),new THREE.MeshStandardMaterial({color:0x3e382f,roughness:.72}));
+      const frame=new THREE.Mesh(getBoxGeometry(.08,.84,.68),new THREE.MeshStandardMaterial({color:0x3e382f,roughness:.72}));
       frame.position.set(side*3.99,3.64,.35);group.add(frame);
-      const notice=new THREE.Mesh(new THREE.PlaneGeometry(.62,.78),new THREE.MeshBasicMaterial({map:posterTextures[noticeIndex],side:THREE.DoubleSide}));
+      const notice=new THREE.Mesh(getPlaneGeometry(.62,.78),new THREE.MeshBasicMaterial({map:posterTextures[noticeIndex],side:THREE.DoubleSide}));
       notice.position.set(side*3.945,3.64,.35);notice.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(notice);
     }
 
@@ -784,12 +834,12 @@ function buildSegment(index, plasterTexture) {
     }
     ["A–B","C–F","G–L","M–R","S–Z"].forEach(function(label,i){
       const texture=makeDividerTexture(label,index*10+i);
-      const divider=new THREE.Mesh(new THREE.PlaneGeometry(.40,.20),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
+      const divider=new THREE.Mesh(getPlaneGeometry(.40,.20),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
       divider.position.set(side*1.47,1.09,-1.55+i*.78);
       divider.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(divider);
     });
     if(side>0){
-      const pane=new THREE.Mesh(new THREE.PlaneGeometry(4.18,1.72),glassMaterial);
+      const pane=new THREE.Mesh(getPlaneGeometry(4.18,1.72),glassMaterial);
       pane.position.set(4.20,2.80,0);pane.rotation.y=-Math.PI/2;group.add(pane);
       for(const z of [-2.08,-1.04,0,1.04,2.08])addBox(group,[.09,1.86,.075],[4.13,2.80,z],frameMetal,false);
       for(const y of [1.90,2.78,3.70])addBox(group,[.09,.07,4.25],[4.13,y,0],frameMetal,false);
@@ -800,7 +850,7 @@ function buildSegment(index, plasterTexture) {
   buildEntranceRecordCrates(group, index);
 
   // Occasional central islands reproduce the dense browsing tables in the reference shop.
-  if(index<0&&Math.abs(index)%3===1){
+  if(index<0&&Math.abs(index)<=4&&Math.abs(index)%3===1){
     group.userData.collisionBoxes.push({minX:-.74,maxX:.74,minZ:-2.11,maxZ:2.11});
     const islandWood=new THREE.MeshStandardMaterial({color:0xd9d3c4,roughness:.9});
     const islandBase=new THREE.MeshStandardMaterial({color:0x1b4562,roughness:.55,metalness:.6});
@@ -826,27 +876,28 @@ function buildSegment(index, plasterTexture) {
       };
       group.userData.tapeRecords.push(item);allTapes.push(item);
     }
-    const islandSign=new THREE.Mesh(new THREE.PlaneGeometry(1.14,.20),new THREE.MeshBasicMaterial({map:makeDividerTexture("NEW ARRIVALS",Math.abs(index))}));
+    const islandSign=new THREE.Mesh(getPlaneGeometry(1.14,.20),new THREE.MeshBasicMaterial({map:makeDividerTexture("NEW ARRIVALS",Math.abs(index))}));
     islandSign.position.set(0,1.03,-1.98);group.add(islandSign);
   }
   addBox(group,[.20,.08,2.18],[0,4.34,0],darkMetal,false)
-  const luminaireHousing = new THREE.MeshStandardMaterial({color:0x263e50,metalness:.72,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness});
+  const luminaireHousing = getSharedStoreMaterial("luminaireHousing",function(){return new THREE.MeshStandardMaterial({color:0x263e50,metalness:.72,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness});});
   scannedMaterialTargets.steel.push(luminaireHousing);
   addRoundedBox(group,[.54,.12,2.42],[0,4.34,0],luminaireHousing,false,.045);
-  const diffuserMaterial = new THREE.MeshPhysicalMaterial({color:0xfff6df,emissive:0xffe6bd,emissiveIntensity:1.0,roughness:.32,metalness:0,clearcoat:.55,clearcoatRoughness:.2});
-  const tubeMaterial=new THREE.MeshStandardMaterial({color:0xfff9e9,emissive:0xffedcf,emissiveIntensity:1.55,roughness:.30,metalness:0});
-  const diffuser = new THREE.Mesh(new THREE.BoxGeometry(.34,.018,2.20),diffuserMaterial);
+  const diffuserMaterial = getSharedStoreMaterial("diffuser",function(){return new THREE.MeshPhysicalMaterial({color:0xfff6df,emissive:0xffe6bd,emissiveIntensity:1.0,roughness:.32,metalness:0,clearcoat:.55,clearcoatRoughness:.2});});
+  const tubeMaterial=getSharedStoreMaterial("tube",function(){return new THREE.MeshStandardMaterial({color:0xfff9e9,emissive:0xffedcf,emissiveIntensity:1.55,roughness:.30,metalness:0});});
+  const diffuser = new THREE.Mesh(getBoxGeometry(.34,.018,2.20),diffuserMaterial);
   diffuser.position.set(0,4.275,0);group.add(diffuser);
   for(const x of [-.105,.105]){
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,1.98,24,1,false),tubeMaterial);
+    const tube = new THREE.Mesh(getCylinderGeometry(.026,.026,1.98,24,1,false),tubeMaterial);
     tube.rotation.x = Math.PI/2; tube.position.set(x,4.29,0); group.add(tube);
     for(const z of [-.99,.99]){
-      const clip = new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.075,16),luminaireHousing);
+      const clip = new THREE.Mesh(getCylinderGeometry(.035,.035,.075,16),luminaireHousing);
       clip.rotation.x = Math.PI/2; clip.position.set(x,4.29,z); group.add(clip);
     }
   }
   const ceilingLight=new THREE.PointLight(index%3===0?0xd4e8f4:0xfff3da,1.35,15,1.55);
-  ceilingLight.position.set(0,3.98,0);group.add(ceilingLight);group.userData.ceilingLight=ceilingLight;group.userData.baseLightIntensity=Math.abs(index)<=2?ceilingLight.intensity:.48;ceilingLight.intensity=group.userData.baseLightIntensity;
+  ceilingLight.visible=Math.abs(index)<=3;
+  ceilingLight.position.set(0,3.98,0);group.add(ceilingLight);group.userData.ceilingLight=ceilingLight;group.userData.baseLightIntensity=ceilingLight.visible?ceilingLight.intensity:0;ceilingLight.intensity=group.userData.baseLightIntensity;
   if(Math.abs(index)%4===0)addWorldSign(group,"BUY · SELL · TRADE",[3.43,3.93,-SEGMENT_LENGTH*.30],-Math.PI/2,1.55,.30,"#e1bd73");
   if(Math.abs(index)%5===2)addWorldSign(group,"VINYL · LP · STEREO",[-3.43,3.92,SEGMENT_LENGTH*.30],Math.PI/2,1.65,.32,"#9db9ca");
   if(Math.abs(index)%7===3)addNeonSign(group,-SEGMENT_LENGTH*.34);
@@ -1030,13 +1081,13 @@ function makeVinylTexture(record,index){
 
 function buildSelectedTapeDisplay() {
   selectedTapeDisplay=new THREE.Group();selectedTapeDisplay.visible=false;
-  const jacketBody=new THREE.Mesh(new THREE.BoxGeometry(1.34,1.34,.075),new THREE.MeshStandardMaterial({color:0x242b2b,roughness:.84,metalness:.008,normalMap:pbrSurfaces.wood.normalMap,roughnessMap:pbrSurfaces.wood.roughnessMap,normalScale:new THREE.Vector2(.09,.09)}));
+  const jacketBody=new THREE.Mesh(getBoxGeometry(1.34,1.34,.075),new THREE.MeshStandardMaterial({color:0x242b2b,roughness:.84,metalness:.008,normalMap:pbrSurfaces.wood.normalMap,roughnessMap:pbrSurfaces.wood.roughnessMap,normalScale:new THREE.Vector2(.09,.09)}));
   selectedTapeDisplay.add(jacketBody);
-  selectedTapeFront=new THREE.Mesh(new THREE.PlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:posterTextures[0],roughness:.78,metalness:0,side:THREE.DoubleSide}));
+  selectedTapeFront=new THREE.Mesh(getPlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:posterTextures[0],roughness:.78,metalness:0,side:THREE.DoubleSide}));
   selectedTapeFront.position.z=.04;selectedTapeFront.renderOrder=20;selectedTapeDisplay.add(selectedTapeFront);
-  selectedTapeBack=new THREE.Mesh(new THREE.PlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:makeBackCoverTexture(recordLibrary[0],0),roughness:.82,metalness:0,side:THREE.DoubleSide}));
+  selectedTapeBack=new THREE.Mesh(getPlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:makeBackCoverTexture(recordLibrary[0],0),roughness:.82,metalness:0,side:THREE.DoubleSide}));
   selectedTapeBack.position.z=-.04;selectedTapeBack.rotation.y=Math.PI;selectedTapeBack.renderOrder=20;selectedTapeDisplay.add(selectedTapeBack);
-  selectedTapeSpine=new THREE.Mesh(new THREE.PlaneGeometry(.075,1.29),new THREE.MeshStandardMaterial({color:0xd9d3c3,roughness:.85}));
+  selectedTapeSpine=new THREE.Mesh(getPlaneGeometry(.075,1.29),new THREE.MeshStandardMaterial({color:0xd9d3c3,roughness:.85}));
   selectedTapeSpine.position.set(-.674,0,0);selectedTapeSpine.rotation.y=-Math.PI/2;selectedTapeSpine.renderOrder=21;selectedTapeDisplay.add(selectedTapeSpine);
   selectedTapeDisc=new THREE.Mesh(new THREE.CircleGeometry(.60,128),new THREE.MeshPhysicalMaterial({map:makeVinylTexture(recordLibrary[0],0),transparent:true,side:THREE.DoubleSide,roughness:.22,metalness:.16,clearcoat:.72,clearcoatRoughness:.16}));
   selectedTapeDisc.position.set(.66,-.02,.08);selectedTapeDisc.renderOrder=22;selectedTapeDisplay.add(selectedTapeDisc);
@@ -1350,7 +1401,7 @@ function buildTitleLogo() {
     const subtitle = new TextGeometry("RECORDS", { font: font, size: .92, depth: .25, curveSegments: 12, bevelEnabled: true, bevelThickness: .045, bevelSize: .03, bevelSegments: 4 });
     subtitle.computeBoundingBox();
     subtitle.translate(-(subtitle.boundingBox.max.x - subtitle.boundingBox.min.x) / 2, 0, 0);
-    const subtitlePlate = new THREE.Mesh(new THREE.BoxGeometry(3.55, .5, .15), new THREE.MeshStandardMaterial({ color: 0x1c3446, emissive: 0x315e78, emissiveIntensity: .72, roughness: .42, metalness: .6 }));
+    const subtitlePlate = new THREE.Mesh(getBoxGeometry(3.55, .5, .15), new THREE.MeshStandardMaterial({ color: 0x1c3446, emissive: 0x315e78, emissiveIntensity: .72, roughness: .42, metalness: .6 }));
     subtitlePlate.position.set(0, -.77, .12);
     titleLogo.add(subtitlePlate);
     const subtitleMesh = new THREE.Mesh(subtitle, blue);
@@ -1358,7 +1409,7 @@ function buildTitleLogo() {
     subtitleMesh.position.z = .22;
     subtitleMesh.castShadow = true;
     titleLogo.add(subtitleMesh);
-    const underline = new THREE.Mesh(new THREE.BoxGeometry(4.0, .035, .045), new THREE.MeshBasicMaterial({ color: 0xb9c9cd }));
+    const underline = new THREE.Mesh(getBoxGeometry(4.0, .035, .045), new THREE.MeshBasicMaterial({ color: 0xb9c9cd }));
     underline.position.set(0, -.92, .18);
     titleLogo.add(underline);
   }, undefined, function () {
@@ -1374,12 +1425,12 @@ function buildEntranceFeatureWall() {
     color: 0x7895a1,
     side: THREE.DoubleSide
   });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 4.7), wallMaterial);
+  const wall = new THREE.Mesh(getPlaneGeometry(7.8, 4.7), wallMaterial);
   group.add(wall);
 
   const edgeMaterial = new THREE.MeshBasicMaterial({ color: 0x173b50 });
   const brassMaterial = new THREE.MeshBasicMaterial({ color: 0xd5bd85 });
-  const header = new THREE.Mesh(new THREE.BoxGeometry(7.85, .62, .16), edgeMaterial);
+  const header = new THREE.Mesh(getBoxGeometry(7.85, .62, .16), edgeMaterial);
   header.position.set(0, 1.78, .08);
   group.add(header);
 
@@ -1399,27 +1450,27 @@ function buildEntranceFeatureWall() {
   const signTexture = new THREE.CanvasTexture(signCanvas);
   signTexture.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.25, .48),
+    getPlaneGeometry(7.25, .48),
     new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide })
   );
   sign.position.set(0, 1.78, .17);
   group.add(sign);
 
-  const ledge = new THREE.Mesh(new THREE.BoxGeometry(7.55, .13, .32), brassMaterial);
+  const ledge = new THREE.Mesh(getBoxGeometry(7.55, .13, .32), brassMaterial);
   ledge.position.set(0, -.77, .12);
   group.add(ledge);
 
   const positions = [-3.05, -1.83, -.61, .61, 1.83, 3.05];
   positions.forEach(function (x, index) {
     const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(1.05, 1.05, .08),
+      getBoxGeometry(1.05, 1.05, .08),
       new THREE.MeshBasicMaterial({ color: 0x29495a })
     );
     frame.position.set(x, .18, .065);
     group.add(frame);
 
     const cover = new THREE.Mesh(
-      new THREE.PlaneGeometry(.96, .96),
+      getPlaneGeometry(.96, .96),
       new THREE.MeshBasicMaterial({
         map: posterTextures[index % posterTextures.length],
         side: THREE.DoubleSide
@@ -1441,7 +1492,7 @@ function buildEntranceFeatureWall() {
     const labelTexture = new THREE.CanvasTexture(labelCanvas);
     labelTexture.colorSpace = THREE.SRGBColorSpace;
     const labelMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.0, .20),
+      getPlaneGeometry(1.0, .20),
       new THREE.MeshBasicMaterial({ map: labelTexture, side: THREE.DoubleSide })
     );
     labelMesh.position.set(x, -.43, .14);
@@ -1449,13 +1500,13 @@ function buildEntranceFeatureWall() {
   });
 
   const base = new THREE.Mesh(
-    new THREE.BoxGeometry(7.8, .48, .55),
+    getBoxGeometry(7.8, .48, .55),
     new THREE.MeshBasicMaterial({ color: 0x1d4055 })
   );
   base.position.set(0, -1.38, .12);
   group.add(base);
 
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(7.95, .055, .20), brassMaterial);
+  const trim = new THREE.Mesh(getBoxGeometry(7.95, .055, .20), brassMaterial);
   trim.position.set(0, -1.64, .17);
   group.add(trim);
   scene.add(group);
@@ -1593,15 +1644,23 @@ function setup() {
     showStartupError(error);
     return;
   }
-  renderQualityScale = isTouchDevice ? 1.12 : 1.7;
+  renderQualityScale = isTouchDevice ? 1.0 : 1.35;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
   renderer.setSize(window.innerWidth, window.innerHeight);
   canvas.addEventListener("webglcontextlost", function (event) {
     event.preventDefault();
+    renderer.setAnimationLoop(null);
+    const reason = event.statusMessage || "Browser or GPU reset the WebGL context.";
+    console.error("Midnight Records: WebGL context lost.", {
+      reason: reason,
+      canvasSize: [canvas.width, canvas.height],
+      dpr: window.devicePixelRatio,
+      renderCalls: renderer.info.render.calls
+    });
     try { drawVisualFallback(); } catch (fallbackError) { console.warn("Visual backup could not be painted:", fallbackError); }
     visualFallback.hidden = false;
     visualFallbackActive = true;
-    showToast("GRAPHICS CONTEXT LOST · VISUAL BACKUP ACTIVE");
+    showToast("GRAPHICS CONTEXT LOST · " + reason.toUpperCase().slice(0, 70));
   });
   canvas.addEventListener("webglcontextrestored", function () {
     visualFallbackActive = false;
@@ -1617,7 +1676,7 @@ function setup() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.88;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.info.autoReset = false;
   renderer.xr.enabled = true;
@@ -1633,7 +1692,7 @@ function setup() {
   scene.background = new THREE.Color(0x263e50);
   scene.fog = new THREE.FogExp2(0x93aeb3, .0034);
   camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 145);
-  camera.position.set(0, 1.62, 8.8);
+  camera.position.set(0, 1.62, 3.5);
   camera.rotation.order = "YXZ";
   camera.rotation.set(pitch, yaw, 0, "YXZ");
   scene.add(camera);
@@ -1703,7 +1762,7 @@ function setup() {
     normalScale:new THREE.Vector2(.24,.24)
   });
   scannedMaterialTargets.floor.push(floorMaterial);
-  floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(12,700),floorMaterial);
+  floorMesh=new THREE.Mesh(getPlaneGeometry(12,700),floorMaterial);
   floorMesh.rotation.x=-Math.PI/2;floorMesh.position.set(0,-.09,camera.position.z-200);floorMesh.receiveShadow=true;scene.add(floorMesh);
 
   const ceilingCanvas=document.createElement("canvas");
@@ -1726,7 +1785,7 @@ function setup() {
     normalScale:new THREE.Vector2(.09,.09)
   });
   scannedMaterialTargets.ceiling.push(ceilingMaterial);
-  ceilingMesh=new THREE.Mesh(new THREE.PlaneGeometry(12,700),ceilingMaterial);
+  ceilingMesh=new THREE.Mesh(getPlaneGeometry(12,700),ceilingMaterial);
   ceilingMesh.rotation.x=Math.PI/2;ceilingMesh.position.set(0,4.42,camera.position.z-200);scene.add(ceilingMesh);
 
   const plasterTexture=makePegboard();
@@ -1740,7 +1799,7 @@ function setup() {
     normalScale:new THREE.Vector2(.28,.28)
   });
   scannedMaterialTargets.wall.push(wallMaterial);
-  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(700, 4.5), wallMaterial);
+  const leftWall = new THREE.Mesh(getPlaneGeometry(700, 4.5), wallMaterial);
   leftWall.rotation.y = Math.PI / 2;
   leftWall.position.set(-4.3, 2.15, camera.position.z - 200);
   scene.add(leftWall);
@@ -1751,26 +1810,26 @@ function setup() {
   endlessWalls = [leftWall, rightWall];
 
   const distantWall = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.2, 4.5),
+    getPlaneGeometry(7.2, 4.5),
     wallMaterial
   );
   distantWall.position.set(0, 2.15, -34);
   scene.add(distantWall);
   const backWindowMaterial=new THREE.MeshBasicMaterial({color:0x9dbbd0,transparent:true,opacity:.6,side:THREE.DoubleSide});
-  const backWindow=new THREE.Mesh(new THREE.PlaneGeometry(4.2,2.1),backWindowMaterial);
+  const backWindow=new THREE.Mesh(getPlaneGeometry(4.2,2.1),backWindowMaterial);
   backWindow.position.set(0,2.55,-33.94);scene.add(backWindow);
   const backFrame=new THREE.MeshStandardMaterial({color:0x172b3b,roughness:.55,metalness:.45});
   for(const x of [-2.15,-1.05,0,1.05,2.15]){
-    const mullion=new THREE.Mesh(new THREE.BoxGeometry(.075,2.2,.06),backFrame);
+    const mullion=new THREE.Mesh(getBoxGeometry(.075,2.2,.06),backFrame);
     mullion.position.set(x,2.55,-33.88);scene.add(mullion);
   }
   for(const y of [1.50,2.55,3.60]){
-    const rail=new THREE.Mesh(new THREE.BoxGeometry(4.35,.07,.06),backFrame);
+    const rail=new THREE.Mesh(getBoxGeometry(4.35,.07,.06),backFrame);
     rail.position.set(0,y,-33.88);scene.add(rail);
   }
-  const airConditioner=new THREE.Mesh(new THREE.BoxGeometry(1.65,.34,.42),new THREE.MeshStandardMaterial({color:0xd9d8c8,roughness:.78}));
+  const airConditioner=new THREE.Mesh(getBoxGeometry(1.65,.34,.42),new THREE.MeshStandardMaterial({color:0xd9d8c8,roughness:.78}));
   airConditioner.position.set(0,3.93,-33.72);scene.add(airConditioner);
-  const acVent=new THREE.Mesh(new THREE.BoxGeometry(1.36,.06,.03),new THREE.MeshStandardMaterial({color:0x69716c,roughness:.72}));
+  const acVent=new THREE.Mesh(getBoxGeometry(1.36,.06,.03),new THREE.MeshStandardMaterial({color:0x69716c,roughness:.72}));
   acVent.position.set(0,3.82,-33.49);scene.add(acVent);
 
   recordLibrary.forEach(function (movie, index) { makePoster(movie, index); });
@@ -1778,7 +1837,7 @@ function setup() {
   buildEntranceFeatureWall();
   buildSelectedTapeDisplay();
   const anomalyTextures = Array.from({ length: 38 }, function (_, index) { return makeAnomalyTexture(index); });
-  for (let i = -10; i < 12; i++) {
+  for (let i = -7; i <= 7; i++) {
     const segment = buildSegment(i, plasterTexture);
     segmentGroups.push(segment);
     scene.add(segment);
@@ -1800,7 +1859,7 @@ function setup() {
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const marker = new THREE.Mesh(new THREE.PlaneGeometry(.19, .28), markerMaterial);
+    const marker = new THREE.Mesh(getPlaneGeometry(.19, .28), markerMaterial);
     marker.visible = false;
     marker.renderOrder = 8;
     marker.userData.anomalyIndex = anomalyIndex;
@@ -1908,6 +1967,7 @@ function setup() {
   window.addEventListener("resize", onResize);
   updateAnomalyCounter();
   loadPhotogrammetryTextures();
+  renderer.shadowMap.needsUpdate = true;
   renderer.setAnimationLoop(animate);
 }
 
@@ -1998,9 +2058,11 @@ function updateStreaming() {
       if (group.userData.ceilingLight) {
         const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
         group.userData.ceilingLight.color.setHex(palettes[Math.abs(sectionIndex) % palettes.length]);
-        group.userData.baseLightIntensity = Math.abs(sectionIndex) <= 2 ? 1.35 : .48;
+        group.userData.ceilingLight.visible = Math.abs(sectionIndex) <= 3;
+        group.userData.baseLightIntensity = group.userData.ceilingLight.visible ? 1.35 : 0;
         group.userData.ceilingLight.intensity = group.userData.baseLightIntensity;
       }
+      renderer.shadowMap.needsUpdate = true;
       updateTapeInstancesForSegment(group);
     }
   }
@@ -2126,9 +2188,9 @@ function animate() {
     qualitySampleFrames++;
     if (qualitySampleFrames >= 120) {
       const averageFrameMs = qualitySampleTime * 1000 / qualitySampleFrames;
-      const deviceCap = isTouchDevice ? 1.25 : 1.85;
-      if (averageFrameMs > 25 && renderQualityScale > 1) {
-        renderQualityScale = Math.max(1, renderQualityScale - .12);
+      const deviceCap = isTouchDevice ? 1.12 : 1.5;
+      if (averageFrameMs > 25 && renderQualityScale > (isTouchDevice ? .9 : 1.0)) {
+        renderQualityScale = Math.max(isTouchDevice ? .9 : 1.0, renderQualityScale - .10);
         resizeRenderPipeline();
       } else if (averageFrameMs < 16.5 && renderQualityScale < deviceCap) {
         renderQualityScale = Math.min(deviceCap, renderQualityScale + .04);
@@ -2154,20 +2216,20 @@ function animate() {
     // featureless screen in front of the player.
     if (gameStarted && !renderer.xr.isPresenting) {
       const visibleDrawCalls = renderer.info.render.calls;
-      if (visibleDrawCalls < 4) {
+      if (visibleDrawCalls === 0) {
         noDrawCallFrames++;
         stableDrawFrames = 0;
         if (noDrawCallFrames >= 90 && !cameraRecoveryAttempted) {
           cameraRecoveryAttempted = true;
           yaw = -0.06;
           pitch = -0.085;
-          camera.position.set(0, 1.62, 8.8);
+          camera.position.set(0, 1.62, 3.5);
           camera.rotation.set(pitch, yaw, 0, "YXZ");
           console.warn("Midnight Records: no visible geometry draw calls; camera reset to entrance crates.");
         }
         // Only show the 2D preview when WebGL reports that it drew no geometry at all.
         // Never infer a blank frame from readPixels on a non-preserved default framebuffer.
-        if (noDrawCallFrames >= 180 && !visualFallbackActive) {
+        if (noDrawCallFrames >= 300 && !visualFallbackActive) {
           visualFallbackActive = true;
           drawVisualFallback();
           visualFallback.hidden = false;

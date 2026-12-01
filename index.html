@@ -161,21 +161,24 @@
   <noscript>This experience requires JavaScript and WebGL.</noscript>
   <script>
     (() => {
-      const revealStartupError = () => {
+      const revealStartupError = (reason) => {
         const panel = document.getElementById("gpuFallback");
         if (!panel) return;
         panel.hidden = false;
         const heading = panel.querySelector("h2");
         const message = panel.querySelector("p");
         if (heading) heading.textContent = "THE SHOP COULD NOT LOAD.";
-        if (message) message.textContent = "The 3D scene did not load correctly. Reload the page. If the problem persists, use an up-to-date browser with WebGL enabled and check that the 3D engine CDN is reachable.";
+        const detail = reason && reason.message ? " (" + String(reason.message).slice(0, 140) + ")" : "";
+        if (message) message.textContent = "A JavaScript error prevented the 3D experience from starting" + detail + ". Reload the page. If it persists, check the browser console.";
       };
+      // Only fatal JavaScript errors replace the experience. Texture, image and font
+      // request failures are handled by their loaders and must not hide a working scene.
       window.addEventListener("error", (event) => {
-        if (event.target !== window || event.message) revealStartupError();
-      }, true);
-      window.addEventListener("unhandledrejection", revealStartupError);
+        if (event instanceof ErrorEvent && event.message) revealStartupError(new Error(event.message));
+      });
+      window.addEventListener("unhandledrejection", (event) => revealStartupError(event.reason));
     })();
   </script>
-  <script type="module" src="./app.js?v=20261201-1625"></script>
+  <script type="module" src="./app.js?v=20261201-1715"></script>
 </body>
 </html>
