@@ -77,6 +77,12 @@ try {
   if (!movementProbe || movementProbe.executed !== true || !Number.isFinite(movementProbe.after?.camera?.z)) {
     throw new Error("Desktop: the movement controller returned an invalid player state: " + JSON.stringify(movementProbe));
   }
+  if (movementProbe.inputState.forward !== 1 || movementProbe.inputState.strafe !== 0) {
+    throw new Error("Desktop: forward input axes were not normalized: " + JSON.stringify(movementProbe.inputState));
+  }
+  if (!(movementProbe.velocity[2] < 0)) {
+    throw new Error("Desktop: forward input did not produce negative Z velocity: " + JSON.stringify(movementProbe));
+  }
   const afterWalk = await snapshot(desktopPage);
   if (!(afterWalk.camera.z < beforeWalk.camera.z - 0.25)) {
     throw new Error("Desktop: W did not move the player forward: " + JSON.stringify({

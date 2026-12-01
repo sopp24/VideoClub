@@ -82,8 +82,8 @@ if (e2eMode) {
     const frameDelta = step / frameCount;
     const inputState = {
       inVR: renderer.xr.isPresenting,
-      forward: Number(keys.KeyW || keys.ArrowUp) - Number(keys.KeyS || keys.ArrowDown),
-      strafe: Number(keys.KeyD || keys.ArrowRight) - Number(keys.KeyA || keys.ArrowLeft),
+      forward: Number(Boolean(keys.KeyW || keys.ArrowUp)) - Number(Boolean(keys.KeyS || keys.ArrowDown)),
+      strafe: Number(Boolean(keys.KeyD || keys.ArrowRight)) - Number(Boolean(keys.KeyA || keys.ArrowLeft)),
       pointerLockedDuringProbe: pointerLocked,
       pauseHiddenDuringProbe: pauseLayer.hidden,
       cameraStart: [camera.position.x, camera.position.y, camera.position.z],
@@ -2465,8 +2465,10 @@ function updatePlayer(delta) {
   if (!Number.isFinite(playerVelocity.x) || !Number.isFinite(playerVelocity.y) || !Number.isFinite(playerVelocity.z)) {
     playerVelocity.set(0, 0, 0);
   }
-  let forward = Number(keys.KeyW || keys.ArrowUp) - Number(keys.KeyS || keys.ArrowDown);
-  let strafe = Number(keys.KeyD || keys.ArrowRight) - Number(keys.KeyA || keys.ArrowLeft);
+  // Keys absent from the sparse map are undefined; converting them directly with
+  // Number(undefined) yields NaN and breaks the entire movement vector.
+  let forward = Number(Boolean(keys.KeyW || keys.ArrowUp)) - Number(Boolean(keys.KeyS || keys.ArrowDown));
+  let strafe = Number(Boolean(keys.KeyD || keys.ArrowRight)) - Number(Boolean(keys.KeyA || keys.ArrowLeft));
   if (inVR) {
     const session = renderer.xr.getSession();
     if (session) {
