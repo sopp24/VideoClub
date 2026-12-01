@@ -24,6 +24,7 @@ const gpuFallback = document.getElementById("gpuFallback");
 const visualFallback = document.getElementById("visualFallback");
 let visualFallbackActive = false;
 let noDrawCallFrames = 0;
+let stableDrawFrames = 0;
 
 function showStartupError(error) {
   console.error("Midnight Records could not initialize:", error);
@@ -2155,6 +2156,7 @@ function animate() {
       const visibleDrawCalls = renderer.info.render.calls;
       if (visibleDrawCalls < 4) {
         noDrawCallFrames++;
+        stableDrawFrames = 0;
         if (noDrawCallFrames >= 90 && !cameraRecoveryAttempted) {
           cameraRecoveryAttempted = true;
           yaw = -0.06;
@@ -2178,6 +2180,12 @@ function animate() {
         }
       } else {
         noDrawCallFrames = 0;
+        stableDrawFrames++;
+        if (visualFallbackActive && stableDrawFrames >= 60) {
+          visualFallbackActive = false;
+          visualFallback.hidden = true;
+          showToast("LIVE 3D STORE RESTORED");
+        }
       }
     }
   } catch (error) {
