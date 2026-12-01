@@ -292,17 +292,19 @@ function applyScannedMap(targetGroups, property, source, colorSpace) {
   const anisotropy = Math.min(12, renderer.capabilities.getMaxAnisotropy());
   targetGroups.forEach(function (profile) {
     if (!profile.materials || !profile.materials.length) return;
+    // One GPU texture per surface profile, shared by every matching material.
+    // The source image remains shared too, instead of allocating a copy per aisle.
+    const texture = source.clone();
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(profile.repeat[0], profile.repeat[1]);
+    texture.colorSpace = colorSpace;
+    texture.anisotropy = anisotropy;
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
     profile.materials.forEach(function (material) {
-      const texture = source.clone();
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(profile.repeat[0], profile.repeat[1]);
-      texture.colorSpace = colorSpace;
-      texture.anisotropy = anisotropy;
-      texture.generateMipmaps = true;
-      texture.minFilter = THREE.LinearMipmapLinearFilter;
-      texture.magFilter = THREE.LinearFilter;
-      texture.needsUpdate = true;
       material[property] = texture;
       if (property === "map" && profile.tint) material.color.setHex(profile.tint);
       if (property === "normalMap" && profile.normalScale) material.normalScale.set(profile.normalScale[0], profile.normalScale[1]);
@@ -317,7 +319,7 @@ function loadPhotogrammetryTextures() {
   const resolution = isTouchDevice ? "1k" : "2k";
   const assets = {
     plaster: { folder: "plastered_wall", prefix: "plastered_wall", color: "diff" },
-    wood: { folder: "fine_grained_wood", prefix: "fine_grained_wood", color: "col" },
+    wood: { folder: "fine_grained_wood", prefix: "fine_grained_wood", color: "diff" },
     steel: { folder: "blue_metal_plate", prefix: "blue_metal_plate", color: "diff" },
     tile: { folder: "blue_floor_tiles_01", prefix: "blue_floor_tiles_01", color: "diff" }
   };
