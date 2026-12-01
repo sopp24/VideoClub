@@ -76,6 +76,17 @@ if (e2eMode) {
     const step = THREE.MathUtils.clamp(Number(seconds) || .45, .05, .75);
     const frameCount = Math.max(1, Math.ceil(step * 60));
     const frameDelta = step / frameCount;
+    const inputState = {
+      inVR: renderer.xr.isPresenting,
+      forward: Number(keys.KeyW || keys.ArrowUp) - Number(keys.KeyS || keys.ArrowDown),
+      strafe: Number(keys.KeyD || keys.ArrowRight) - Number(keys.KeyA || keys.ArrowLeft),
+      pointerLockedDuringProbe: pointerLocked,
+      pauseHiddenDuringProbe: pauseLayer.hidden,
+      cameraStart: [camera.position.x, camera.position.y, camera.position.z],
+      collisionSweep: [-1, -.75, -.5, -.35, -.2, -.1, -.05, 0].map(function (offset) {
+        return { offset: offset, blocked: playerCollides(camera.position.x, camera.position.z + offset) };
+      })
+    };
     for (let frame = 0; frame < frameCount; frame++) updatePlayer(frameDelta);
     keys[code] = previousKey;
     pointerLocked = previousPointer;
@@ -86,6 +97,7 @@ if (e2eMode) {
       frameCount: frameCount,
       frameDelta: frameDelta,
       before: before,
+      inputState: inputState,
       after: getRuntimeSnapshot(),
       velocity: [playerVelocity.x, playerVelocity.y, playerVelocity.z],
       yaw: yaw,
