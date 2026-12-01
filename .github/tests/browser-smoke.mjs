@@ -1,0 +1,129 @@
+import { chromium } from "playwright";
+import fs from "node:fs/promises";
+
+const baseUrl = process.env.SMOKE_URL || "http://127.0.0.1:4173/";
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--enable-webgl",
+    "--ignore-gpu-blocklist",
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader"
+  ]
+});
+
+const failures = [];
+async function snapshot(page) {
+  return page.evaluate(() => window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null);
+}
+async function waitForReady(page, label) {
+  await page.waitForFunction(() => {
+    const state = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
+    const fallback = document.querySelector("#gpuFallback");
+    return Boolean(state?.ready) || Boolean(fallback && !fallback.hidden);
+  }, null, { timeout: 60000 }).catch(() => {
+    throw new Error(label + ": timeout waiting for scene startup");
+  });
+  const state = await snapshot(page);
+  if (!state?.ready) {
+    throw new Error(label + ": scene did not initialize: " + (state?.lastError || "startup fallback visible"));
+  }
+  await page.waitForFunction(() => {
+    const state = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
+    return Boolean(state && state.frameCount >= 30 && state.drawCalls > 0);
+  }, null, { timeout: 30000 }).catch(() => {
+    throw new Error(label + ": the scene initialized but produced no visible WebGL draw calls");
+  });
+  return snapshot(page);
+}
+
+let desktopPage;
+try {
+  const desktopContext = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1
+  });
+  desktopPage = await desktopContext.newPage();
+  desktopPage.on("pageerror", error => failures.push("Desktop page error: " + error.message));
+  await desktopPage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
+  const initial = await waitForReady(desktopPage, "Desktop");
+  if (initial.segmentCount !== 15) throw new Error("Desktop: expected 15 streamed aisle segments, got " + initial.segmentCount);
+  if (initial.collisionBoxCount < 30) throw new Error("Desktop: expected collision volumes for both sides of each aisle");
+  if (await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testCollision(0, 3.5))) {
+    throw new Error("Desktop: the centre aisle is incorrectly blocked at the spawn position");
+  }
+  if (!(await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testCollision(1.7, 3.5)))) {
+    throw new Error("Desktop: the right-hand record bin has no active collision volume");
+  }
+
+  await desktopPage.locator("#stopButton").click();
+  await desktopPage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
+  await desktopPage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().pointerLocked, null, { timeout: 10000 })
+    .catch(() => { throw new Error("Desktop: pointer lock could not be acquired after clicking OPEN"); });
+
+  const beforeWalk = await snapshot(desktopPage);
+  await desktopPage.keyboard.down("KeyW");
+  await desktopPage.waitForTimeout(700);
+  await desktopPage.keyboard.up("KeyW");
+  await desktopPage.waitForTimeout(120);
+  const afterWalk = await snapshot(desktopPage);
+  if (!(afterWalk.camera.z < beforeWalk.camera.z - 0.25)) {
+    throw new Error("Desktop: W did not move the player forward");
+  }
+
+  const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
+  if (!opened) throw new Error("Desktop: record detail panel could not be opened");
+  await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
+  await desktopPage.locator("#flipCover").click();
+  const flipped = await desktopPage.locator("#detailCoverFrame").evaluate(node => node.classList.contains("is-flipped"));
+  if (!flipped) throw new Error("Desktop: the visible album sleeve did not flip");
+  await desktopPage.locator("#closeTapeBottom").click();
+  await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
+  await desktopContext.close();
+
+  const mobileContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true
+  });
+  const mobilePage = await mobileContext.newPage();
+  mobilePage.on("pageerror", error => failures.push("Mobile page error: " + error.message));
+  await mobilePage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
+  const mobileInitial = await waitForReady(mobilePage, "Mobile");
+  if (mobileInitial.segmentCount !== 15) throw new Error("Mobile: unexpected streamed segment count");
+  await mobilePage.locator("#stopButton").click();
+  await mobilePage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
+  await mobilePage.waitForFunction(() => !document.querySelector("#touchControls").hidden, null, { timeout: 5000 });
+  const mobileBefore = await snapshot(mobilePage);
+  const forwardButton = mobilePage.locator('#touchControls [data-key="KeyW"]');
+  await forwardButton.dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0, buttons: 1 });
+  await mobilePage.waitForTimeout(550);
+  await forwardButton.dispatchEvent("pointerup", { pointerId: 7, pointerType: "touch", button: 0, buttons: 0 });
+  const mobileAfter = await snapshot(mobilePage);
+  if (!(mobileAfter.camera.z < mobileBefore.camera.z - 0.12)) {
+    throw new Error("Mobile: touch forward control did not move the player");
+  }
+  await mobilePage.locator("#touchPause").click();
+  await mobilePage.waitForFunction(() => !document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
+  await mobilePage.locator("#resumeBtn").click();
+  await mobilePage.waitForFunction(() => document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
+  await mobileContext.close();
+
+  if (failures.length) throw new Error(failures.join("\n"));
+  process.stdout.write("PASS: desktop render, collision volumes, pointer-lock movement, record detail, cover flip and mobile touch/pause flow.\n");
+} catch (error) {
+  if (desktopPage) {
+    await fs.mkdir("test-results", { recursive: true });
+    await desktopPage.screenshot({ path: "test-results/desktop-failure.png", fullPage: true }).catch(() => {});
+    const state = await snapshot(desktopPage).catch(() => null);
+    process.stderr.write("Desktop diagnostic snapshot: " + JSON.stringify(state) + "\n");
+  }
+  process.stderr.write((error?.stack || String(error)) + "\n");
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

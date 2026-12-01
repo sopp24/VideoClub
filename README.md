@@ -29,19 +29,20 @@ On desktop, the pointer is captured so the mouse can look around. Press Esc to r
 
 - **Store shell:** pale blue weathered plaster, blue painted ceiling, long fluorescent ceiling fittings, a patterned tile floor, a mullioned rear window and air-conditioning unit.
 - **Wall displays:** album sleeves on timber picture ledges, framed gold-record awards, printed notices and a right-hand glass storefront divided by dark blue mullions.
-- **Record bins:** cream-coloured deep crates, blue steel rack legs and cross rails, timber top rails, hand-lettered alphabetical dividers and album jackets presented upright for browsing.
+- **Record bins:** cream-coloured deep crates, blue steel rack legs and cross rails, timber top rails, hand-lettered alphabetical dividers and album jackets presented upright for browsing. Axis-aligned collision volumes prevent walking through the furniture while preserving a clear central aisle.
 - **Central browsing tables:** occasional low record islands with the same cream/blue-steel construction to make the shop feel dense rather than like a corridor.
 - **Entrance browse crates:** two front-facing, collision-aware record displays with six clearly visible album sleeves, placed in the first streamed segment directly ahead of the spawn point.
 - **Fallback safety:** the 2D preview is now triggered by real WebGL context loss, startup exceptions or a sustained zero-draw-call condition only. It no longer reads pixels from the non-preserved default framebuffer, which could falsely classify a working 3D scene as blank.
 - **Album catalogue:** 48 sample LPs spanning rock, soul, jazz, hip-hop, electronic music and pop. Each record includes artist, release year, style, label, track listings for Side A and Side B, and short liner notes.
-- **Jackets and vinyl:** generated square sleeve art with individual compositions; selected jackets slide out of the bin, grow into the foreground and reveal a black grooved vinyl disc. The sleeve can be flipped to show track listings and the reverse.
+- **Jackets and vinyl:** generated square sleeve art with individual compositions; selected jackets slide out of the bin, grow into the foreground and reveal a black grooved vinyl disc. The visible cover flips to show the reverse and track listings.
 - **Browse controls:** working genre and alphabetical-range selectors. The default section is ROCK / ALT · A–B.
 - **Rare pressing hunt:** 38 hidden, separately textured rare-pressing markers with a discovery counter.
 - **WebXR:** headset orientation, thumbstick locomotion and controller selection.
 - **PBR materials:** shared procedural normal/roughness maps plus asynchronously loaded, GPU-shared 1K/2K photo-scanned diffuse, normal and roughness maps from Poly Haven for weathered plaster, fine-grained wood, painted blue metal and blue floor tiles. The CC0 Poly Haven indoor HDRI supplies image-based reflections, with a local RoomEnvironment fallback. If an asset request fails, the procedural maps remain active.
-- **Stable high-quality rendering:** direct Three.js PBR rendering with ACES tone mapping, native WebGL antialiasing, a Poly Haven HDR environment, balanced real-time lighting and cached directional soft shadows up to 2K. Shadow maps refresh only when a streamed segment moves. Photo-scanned maps load at 1K to keep GPU memory predictable while 512px album jackets remain full resolution.
+- **Stable high-quality rendering:** direct Three.js PBR rendering with ACES tone mapping, native WebGL antialiasing, a Poly Haven HDR environment, balanced real-time lighting and cached directional soft shadows up to 2K. Nearby lighting and shadow casters are calculated relative to the moving player, so streamed areas remain illuminated as the player travels. Photo-scanned maps load at 1K to keep GPU memory predictable while 512px album jackets remain full resolution.
 - **Close-up detail pass:** bevelled crate edges, metallic fasteners, rubber feet, layered steel brackets, printed paper sleeves with matte physical response, upgraded fluorescent housings and diffuser tubes. Repeated box/plane/cylinder geometry, aisle materials and alphabetical dividers are shared; 15 streamed segments use full detail nearby and a reduced wall-display LOD farther away.
 - **Clear rendering:** no VHS/CRT shader, scanlines, chromatic distortion, bloom or depth-of-field blur. Native antialiasing and direct tone-mapped output keep colors and contrast stable.
+- **Automated browser checks:** a Playwright/Chromium workflow validates scene startup, live render calls, collision queries, desktop pointer-lock movement, record details, cover flipping, browse controls and touch movement.
 
 ## Design references and limitations
 

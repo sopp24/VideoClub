@@ -6,6 +6,58 @@ import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const pageStartTime = performance.now();
+const runtimeDiagnostics = { ready: false, frameCount: 0, drawCalls: 0, lastError: null };
+const e2eMode = new URLSearchParams(window.location.search).has("e2e");
+
+function getRuntimeSnapshot() {
+  const cameraPosition = camera ? {
+    x: Number(camera.position.x.toFixed(3)),
+    y: Number(camera.position.y.toFixed(3)),
+    z: Number(camera.position.z.toFixed(3))
+  } : null;
+  return {
+    ...runtimeDiagnostics,
+    gameStarted: gameStarted,
+    pointerLocked: pointerLocked,
+    camera: cameraPosition,
+    sceneChildren: scene ? scene.children.length : 0,
+    segmentCount: segmentGroups.length,
+    tapeCount: allTapes.length,
+    collisionBoxCount: segmentGroups.reduce(function (total, segment) {
+      return total + (segment.userData.collisionBoxes || []).length;
+    }, 0)
+  };
+}
+
+const debugApi = { getSnapshot: getRuntimeSnapshot };
+if (e2eMode) {
+  debugApi.testCollision = function (x, z) {
+    return playerCollides(Number(x), Number(z));
+  };
+  debugApi.openFirstRecord = function () {
+    if (!gameStarted || !camera || tapeModal.hidden === false) return false;
+    let selected = null;
+    let bestScore = Infinity;
+    allTapes.forEach(function (record) {
+      if (!matchesBrowseSelection(record)) return;
+      const worldZ = record.segment.position.z + record.localZ;
+      const score = Math.abs(worldZ - camera.position.z) + Math.abs(record.localX - camera.position.x) * .65;
+      if (score < bestScore) {
+        bestScore = score;
+        selected = record;
+      }
+    });
+    if (!selected) return false;
+    openTape(selected);
+    return selected.movie.title;
+  };
+}
+Object.defineProperty(window, "__MIDNIGHT_DEBUG__", {
+  configurable: false,
+  enumerable: false,
+  writable: false,
+  value: Object.freeze(debugApi)
+});
 const canvas = document.getElementById("world");
 const entryGate = document.getElementById("entryGate");
 const hud = document.getElementById("hud");
@@ -27,6 +79,8 @@ let noDrawCallFrames = 0;
 let stableDrawFrames = 0;
 
 function showStartupError(error) {
+  runtimeDiagnostics.lastError = error && error.message ? String(error.message) : String(error || "Unknown startup error");
+  runtimeDiagnostics.ready = false;
   console.error("Midnight Records could not initialize:", error);
   try {
     if (renderer && typeof renderer.setAnimationLoop === "function") renderer.setAnimationLoop(null);
@@ -750,7 +804,9 @@ function buildSegment(index, plasterTexture) {
     {label:"ROCK / ALT",match:/ROCK|ALT/},{label:"SOUL / JAZZ",match:/SOUL|JAZZ/},
     {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/}
   ];
-  const nearDetail = Math.abs(index) <= 3;
+  const spawnSection = Math.round(camera.position.z / SEGMENT_LENGTH);
+  const sectionDistance = Math.abs(index - spawnSection);
+  const nearDetail = sectionDistance <= 3;
   const farDisplayRows = nearDetail ? 2 : 1;
   const farDisplayCovers = nearDetail ? 4 : 3;
   const fastenerMaterial = getSharedStoreMaterial("fastener",function(){return new THREE.MeshStandardMaterial({color:0x9caeb2,metalness:.88,roughness:.27,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.08,.08)});});
@@ -794,6 +850,12 @@ function buildSegment(index, plasterTexture) {
     }
 
     const rackX=side*2.34;
+    group.userData.collisionBoxes.push({
+      minX: Math.min(side * 1.42, side * 3.30),
+      maxX: Math.max(side * 1.42, side * 3.30),
+      minZ: -2.18,
+      maxZ: 2.18
+    });
     addRoundedBox(group,[1.88,.11,4.34],[rackX,.42,0],binInterior,false,.035);
     addRoundedBox(group,[1.88,.07,4.34],[rackX,.50,0],binWood,false,.022);
     addRoundedBox(group,[.08,.82,4.34],[side*1.42,.84,0],binWood,false,.025);
@@ -898,7 +960,7 @@ function buildSegment(index, plasterTexture) {
     }
   }
   const ceilingLight=new THREE.PointLight(index%3===0?0xd4e8f4:0xfff3da,1.35,15,1.55);
-  ceilingLight.visible=Math.abs(index)<=3;
+  ceilingLight.visible=sectionDistance<=3;
   ceilingLight.position.set(0,3.98,0);group.add(ceilingLight);group.userData.ceilingLight=ceilingLight;group.userData.baseLightIntensity=ceilingLight.visible?ceilingLight.intensity:0;ceilingLight.intensity=group.userData.baseLightIntensity;
   if(Math.abs(index)%4===0)addWorldSign(group,"BUY · SELL · TRADE",[3.43,3.93,-SEGMENT_LENGTH*.30],-Math.PI/2,1.55,.30,"#e1bd73");
   if(Math.abs(index)%5===2)addWorldSign(group,"VINYL · LP · STEREO",[-3.43,3.92,SEGMENT_LENGTH*.30],Math.PI/2,1.65,.32,"#9db9ca");
@@ -910,7 +972,7 @@ function buildSegment(index, plasterTexture) {
   group.traverse(function (object) {
     if (object.isMesh && shadowMaterials.has(object.material)) {
       object.userData.storeShadowCandidate = true;
-      object.castShadow = !isTouchDevice && Math.abs(index) <= 2;
+      object.castShadow = !isTouchDevice && sectionDistance <= 2;
       object.receiveShadow = true;
       group.userData.shadowCandidates.push(object);
     }
@@ -1177,6 +1239,7 @@ function toggleCoverSide() {
   };
   button.setAttribute("aria-pressed", String(selectedTapeIsFlipped));
   button.innerHTML = selectedTapeIsFlipped ? "VIEW A-SIDE <b>↻</b>" : "FLIP RECORD <b>↻</b>";
+  document.getElementById("detailCoverFrame").classList.toggle("is-flipped", selectedTapeIsFlipped);
 }
 
 function openTape(tape) {
@@ -1880,7 +1943,27 @@ function setup() {
   }
 
   document.getElementById("stopButton").addEventListener("click", beginExperience);
-  resumeBtn.addEventListener("click", function () { if (!isTouchDevice) canvas.requestPointerLock(); pauseLayer.hidden = true; resumeSessionTimer(); });
+  resumeBtn.addEventListener("click", function () {
+    if (isTouchDevice) {
+      pauseLayer.hidden = true;
+      resumeSessionTimer();
+      return;
+    }
+    try {
+      const request = canvas.requestPointerLock();
+      if (request && typeof request.catch === "function") {
+        request.catch(function () {
+          pauseLayer.hidden = false;
+          pauseSessionTimer();
+          showToast("MOUSE CONTROL WAS BLOCKED · CLICK BACK INSIDE TO RETRY.");
+        });
+      }
+    } catch (error) {
+      pauseLayer.hidden = false;
+      pauseSessionTimer();
+      showToast("MOUSE CONTROL COULD NOT BE RESTORED.");
+    }
+  });
   closeTape.addEventListener("click", closeTapePanel);
   tapeModal.addEventListener("click", function (event) { if (event.target === tapeModal) closeTapePanel(); });
   document.getElementById("closeTapeBottom").addEventListener("click", closeTapePanel);
@@ -1920,6 +2003,12 @@ function setup() {
     jumpRequested = false;
   };
   window.addEventListener("blur", clearHeldControls);
+  document.addEventListener("pointerlockerror", function () {
+    if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo) return;
+    pauseSessionTimer();
+    pauseLayer.hidden = false;
+    showToast("MOUSE CAPTURE BLOCKED · USE BACK INSIDE TO RETRY.");
+  });
   document.addEventListener("pointerlockchange", function () {
     pointerLocked = document.pointerLockElement === canvas;
     if (!pointerLocked) {
@@ -1970,6 +2059,8 @@ function setup() {
   updateAnomalyCounter();
   loadPhotogrammetryTextures();
   renderer.shadowMap.needsUpdate = true;
+  runtimeDiagnostics.ready = true;
+  runtimeDiagnostics.lastError = null;
   renderer.setAnimationLoop(animate);
 }
 
@@ -2037,6 +2128,7 @@ function onResize() {
 
 function updateStreaming() {
   const z = camera.position.z;
+  const playerSection = Math.round(z / SEGMENT_LENGTH);
   let minZ = Math.min.apply(null, segmentGroups.map(function (g) { return g.position.z; }));
   let maxZ = Math.max.apply(null, segmentGroups.map(function (g) { return g.position.z; }));
   for (const group of segmentGroups) {
@@ -2052,15 +2144,16 @@ function updateStreaming() {
     }
     if (moved) {
       const sectionIndex = Math.round(group.position.z / SEGMENT_LENGTH);
+      const sectionDistance = Math.abs(sectionIndex - playerSection);
       group.userData.segmentIndex = sectionIndex;
-      const castNearbyShadows = !isTouchDevice && Math.abs(sectionIndex) <= 2;
+      const castNearbyShadows = !isTouchDevice && sectionDistance <= 2;
       (group.userData.shadowCandidates || []).forEach(function (mesh) {
         mesh.castShadow = castNearbyShadows;
       });
       if (group.userData.ceilingLight) {
         const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
         group.userData.ceilingLight.color.setHex(palettes[Math.abs(sectionIndex) % palettes.length]);
-        group.userData.ceilingLight.visible = Math.abs(sectionIndex) <= 3;
+        group.userData.ceilingLight.visible = sectionDistance <= 3;
         group.userData.baseLightIntensity = group.userData.ceilingLight.visible ? 1.35 : 0;
         group.userData.ceilingLight.intensity = group.userData.baseLightIntensity;
       }
@@ -2212,6 +2305,8 @@ function animate() {
     });
     renderer.info.reset();
     renderer.render(scene, camera);
+    runtimeDiagnostics.frameCount++;
+    runtimeDiagnostics.drawCalls = renderer.info.render.calls;
 
     // A blank, background-only frame is almost always a camera/scene visibility problem.
     // Recover the initial view once, then surface a useful diagnostic rather than leaving a
