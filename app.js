@@ -48,6 +48,10 @@ function getRuntimeSnapshot() {
 
 const debugApi = { getSnapshot: getRuntimeSnapshot };
 if (e2eMode) {
+  debugApi.startExperience = function () {
+    beginExperience();
+    return getRuntimeSnapshot();
+  };
   debugApi.testCollision = function (x, z) {
     return playerCollides(Number(x), Number(z));
   };

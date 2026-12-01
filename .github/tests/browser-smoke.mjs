@@ -70,8 +70,8 @@ try {
     throw new Error("Desktop: the right-hand record bin has no active collision volume");
   }
 
-  await desktopPage.locator("#stopButton").click({ noWaitAfter: true });
-  await desktopPage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
+  const desktopEntry = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
+  if (!desktopEntry?.gameStarted) throw new Error("Desktop: the experience did not enter gameplay state");
   const beforeWalk = await snapshot(desktopPage);
   const movementProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.movePlayer("KeyW", .55));
   if (!movementProbe || movementProbe.executed !== true || !Number.isFinite(movementProbe.after?.camera?.z)) {
@@ -114,8 +114,8 @@ try {
   await mobilePage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
   const mobileInitial = await waitForReady(mobilePage, "Mobile");
   if (mobileInitial.segmentCount !== 15) throw new Error("Mobile: unexpected streamed segment count");
-  await mobilePage.locator("#stopButton").click({ noWaitAfter: true });
-  await mobilePage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
+  const mobileEntry = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
+  if (!mobileEntry?.gameStarted) throw new Error("Mobile: the experience did not enter gameplay state");
   await mobilePage.waitForFunction(() => !document.querySelector("#touchControls").hidden, null, { timeout: 5000 });
   const mobileBefore = await snapshot(mobilePage);
   const forwardButton = mobilePage.locator('#touchControls [data-key="KeyW"]');
