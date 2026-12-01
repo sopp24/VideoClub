@@ -119,6 +119,11 @@ const palette = [
 const posterTextures = [];
 const posterCanvases = [];
 const spineTextures = [];
+
+// Geometry caches must exist before tapeBodyGeometry/tapeFrontGeometry are created below.
+const boxGeometryCache = new Map();
+const planeGeometryCache = new Map();
+const cylinderGeometryCache = new Map();
 const tapeBodyGeometry = getBoxGeometry(.72, .78, .045);
 const tapeFrontGeometry = getPlaneGeometry(.70, .76);
 const tapeBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x1b201d, roughness: .82, metalness: .025 });
@@ -159,9 +164,6 @@ let renderer;
 let pbrSurfaces = null;
 let environmentRenderTarget = null;
 const roundedBoxGeometryCache = new Map();
-const boxGeometryCache = new Map();
-const planeGeometryCache = new Map();
-const cylinderGeometryCache = new Map();
 const sharedStoreMaterials = new Map();
 const dividerTextureCache = new Map();
 const scannedMaterialTargets = { wall: [], ceiling: [], paint: [], wood: [], steel: [], floor: [], tile: [] };
