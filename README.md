@@ -28,7 +28,7 @@ On desktop, the pointer is captured so the mouse can look around. Press Esc to r
 ## Recreated systems
 
 - **Store shell:** pale blue weathered plaster, blue painted ceiling, long fluorescent ceiling fittings, a patterned tile floor, a mullioned rear window and air-conditioning unit.
-- **Wall displays:** album sleeves on timber picture ledges, framed gold-record awards, printed notices and a right-hand glass storefront divided by dark blue mullions.
+- **Wall displays:** album sleeves on timber picture ledges, framed gold-record awards, printed notices and a right-hand glass storefront divided by dark blue mullions. Wall-jacket art is instanced by album so repeating covers retain their textures and orientation without a draw submission for each sleeve.
 - **Record bins:** cream-coloured deep crates, blue steel rack legs and cross rails, timber top rails, hand-lettered alphabetical dividers and album jackets presented upright for browsing. Axis-aligned collision volumes prevent walking through the furniture while preserving a clear central aisle.
 - **Central browsing tables:** occasional low record islands with the same cream/blue-steel construction to make the shop feel dense rather than like a corridor.
 - **Entrance browse crates:** two front-facing, collision-aware record displays with six clearly visible album sleeves, placed in the first streamed segment directly ahead of the spawn point.
@@ -42,7 +42,7 @@ On desktop, the pointer is captured so the mouse can look around. Press Esc to r
 - **Stable high-quality rendering:** direct Three.js PBR rendering with ACES tone mapping, native WebGL antialiasing, a Poly Haven HDR environment, balanced real-time lighting and cached directional soft shadows up to 2K. Nearby lighting and shadow casters are calculated relative to the moving player, so streamed areas remain illuminated as the player travels. Photo-scanned maps load at 1K to keep GPU memory predictable while 512px album jackets remain full resolution.
 - **Close-up detail pass:** bevelled crate edges, metallic fasteners, rubber feet, layered steel brackets, printed paper sleeves with matte physical response, upgraded fluorescent housings and diffuser tubes. Repeated box/plane/cylinder geometry, aisle materials and alphabetical dividers are shared; static opaque meshes are consolidated per segment and material to reduce draw calls. Transparent panes, lights and interactive records remain separate. The 15 streamed segments use full detail nearby and a reduced wall-display LOD farther away.
 - **Clear rendering:** no VHS/CRT shader, scanlines, chromatic distortion, bloom or depth-of-field blur. Native antialiasing and direct tone-mapped output keep colors and contrast stable.
-- **Automated browser checks:** a Playwright/Chromium workflow validates scene startup, live render calls, collision queries, desktop pointer-lock movement, record details, cover flipping, browse controls and touch movement.
+- **Automated browser checks:** a Playwright/Chromium workflow validates scene startup, live render calls, collision queries, desktop movement, record details, cover flipping, browse controls and touch movement. Desktop locomotion is tested independently of OS pointer capture because headless Chromium does not implement every interactive pointer-lock condition.
 
 ## Design references and limitations
 

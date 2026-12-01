@@ -37,6 +37,10 @@ function getRuntimeSnapshot() {
         return count + (child.userData.mergedStaticMeshes || 0);
       }, 0);
     }, 0),
+    wallPosterBatches: wallPosterInstancedMeshes.length,
+    wallPosterInstances: wallPosterInstancedMeshes.reduce(function (total, mesh) {
+      return total + (mesh.userData.posterCount || 0);
+    }, 0),
     selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
     selectedTapeIsFlipped: selectedTapeIsFlipped
   };
@@ -236,6 +240,7 @@ const SEGMENT_LENGTH = 4.4;
 const allTapes = [];
 const tapeMeshes = [];
 const tapeInstancedGroups = new Map();
+const wallPosterInstancedMeshes = [];
 const anomalyMeshes = [];
 let tapeBodyMesh = null;
 let selectedTapeDisplay = null;
@@ -801,13 +806,16 @@ function makeDividerTexture(label,index) {
 }
 
 function addGoldRecord(parent,side,z,y) {
-  const frameMaterial=new THREE.MeshStandardMaterial({color:0x302d28,roughness:.7,metalness:.18});
+  const frameMaterial=getSharedStoreMaterial("goldRecordFrame",function(){return new THREE.MeshStandardMaterial({color:0x302d28,roughness:.7,metalness:.18});});
+  const plaqueMaterial=getSharedStoreMaterial("goldRecordPlaque",function(){return new THREE.MeshStandardMaterial({color:0x171b1c,roughness:.8});});
+  const discMaterial=getSharedStoreMaterial("goldRecordDisc",function(){return new THREE.MeshStandardMaterial({color:0xd3b46b,metalness:.78,roughness:.28});});
+  const labelMaterial=getSharedStoreMaterial("goldRecordLabel",function(){return new THREE.MeshStandardMaterial({color:0x202a32,metalness:.25,roughness:.48});});
   addBox(parent,[.09,.98,.84],[side*4.04,y,z],frameMaterial,false);
-  const plaque=new THREE.Mesh(getBoxGeometry(.035,.87,.73),new THREE.MeshStandardMaterial({color:0x171b1c,roughness:.8}));
+  const plaque=new THREE.Mesh(getBoxGeometry(.035,.87,.73),plaqueMaterial);
   plaque.position.set(side*3.985,y,z);parent.add(plaque);
-  const disc=new THREE.Mesh(getCylinderGeometry(.31,.31,.022,64),new THREE.MeshStandardMaterial({color:0xd3b46b,metalness:.78,roughness:.28}));
+  const disc=new THREE.Mesh(getCylinderGeometry(.31,.31,.022,64),discMaterial);
   disc.rotation.z=side>0?Math.PI/2:-Math.PI/2;disc.position.set(side*3.94,y,z);parent.add(disc);
-  const label=new THREE.Mesh(getCylinderGeometry(.075,.075,.026,40),new THREE.MeshStandardMaterial({color:0x202a32,metalness:.25,roughness:.48}));
+  const label=new THREE.Mesh(getCylinderGeometry(.075,.075,.026,40),labelMaterial);
   label.rotation.z=side>0?Math.PI/2:-Math.PI/2;label.position.set(side*3.92,y,z);parent.add(label);
 }
 
@@ -920,6 +928,7 @@ function buildSegment(index, plasterTexture) {
   group.position.z=index*SEGMENT_LENGTH;
   group.userData.segmentIndex=index;
   group.userData.tapeRecords=[];
+  group.userData.wallPosters=[];
   group.userData.collisionBoxes=[];
   // Surface maps are shared across streamed aisles to avoid duplicate GPU uploads.
   const plasterNormal = pbrSurfaces.plaster.normalMap;
@@ -977,9 +986,16 @@ function buildSegment(index, plasterTexture) {
           normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.035,.035),
           clearcoat:.10,clearcoatRoughness:.75
         });});
-        const sleeve=new THREE.Mesh(getPlaneGeometry(.79,.79),sleeveMaterial);
-        sleeve.position.set(side*3.62,y,-1.55+cover*1.03);sleeve.rotation.y=side<0?Math.PI/2:-Math.PI/2;
-        sleeve.userData.movieIndex=recordIndex;sleeve.userData.isPromoPoster=true;group.add(sleeve);
+        group.userData.wallPosters.push({
+          movieIndex: recordIndex,
+          material: sleeveMaterial,
+          x: side * 3.62,
+          y: y,
+          localZ: -1.55 + cover * 1.03,
+          rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2,
+          mesh: null,
+          instanceId: -1
+        });
       }
     }
     if(nearDetail && Math.abs(index)%3===0){addGoldRecord(group,side,-.72,3.65);addGoldRecord(group,side,1.34,3.65);}
@@ -1039,8 +1055,12 @@ function buildSegment(index, plasterTexture) {
       group.userData.tapeRecords.push(item);allTapes.push(item);
     }
     ["A–B","C–F","G–L","M–R","S–Z"].forEach(function(label,i){
-      const texture=makeDividerTexture(label,index*10+i);
-      const divider=new THREE.Mesh(getPlaneGeometry(.40,.20),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
+      const textureIndex=index*10+i;
+      const texture=makeDividerTexture(label,textureIndex);
+      const dividerMaterial=getSharedStoreMaterial("divider:"+label+":"+(textureIndex%2),function(){
+        return new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+      });
+      const divider=new THREE.Mesh(getPlaneGeometry(.40,.20),dividerMaterial);
       divider.position.set(side*1.47,1.09,-1.55+i*.78);
       divider.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(divider);
     });
@@ -1158,6 +1178,57 @@ function updateTapeInstancesForSegment(segment) {
   });
   tapeBodyMesh.instanceMatrix.needsUpdate = true;
   touchedMeshes.forEach(function (mesh) { mesh.instanceMatrix.needsUpdate = true; });
+}
+
+function writeWallPosterMatrix(poster, segment, matrix) {
+  const position = new THREE.Vector3(poster.x, poster.y, segment.position.z + poster.localZ);
+  const quaternion = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    poster.rotationY
+  );
+  matrix.compose(position, quaternion, new THREE.Vector3(1, 1, 1));
+}
+
+function updateWallPosterInstancesForSegment(segment) {
+  const touchedMeshes = new Set();
+  const matrix = new THREE.Matrix4();
+  (segment.userData.wallPosters || []).forEach(function (poster) {
+    if (!poster.mesh) return;
+    writeWallPosterMatrix(poster, segment, matrix);
+    poster.mesh.setMatrixAt(poster.instanceId, matrix);
+    touchedMeshes.add(poster.mesh);
+  });
+  touchedMeshes.forEach(function (mesh) { mesh.instanceMatrix.needsUpdate = true; });
+}
+
+function buildWallPosterInstances() {
+  const byAlbum = new Map();
+  segmentGroups.forEach(function (segment) {
+    (segment.userData.wallPosters || []).forEach(function (poster) {
+      if (!byAlbum.has(poster.movieIndex)) byAlbum.set(poster.movieIndex, []);
+      byAlbum.get(poster.movieIndex).push({ poster: poster, segment: segment });
+    });
+  });
+  byAlbum.forEach(function (entries) {
+    if (!entries.length) return;
+    const mesh = new THREE.InstancedMesh(getPlaneGeometry(.79, .79), entries[0].poster.material, entries.length);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    const matrix = new THREE.Matrix4();
+    entries.forEach(function (entry, instanceId) {
+      entry.poster.mesh = mesh;
+      entry.poster.instanceId = instanceId;
+      writeWallPosterMatrix(entry.poster, entry.segment, matrix);
+      mesh.setMatrixAt(instanceId, matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.userData.posterCount = entries.length;
+    mesh.userData.movieIndex = entries[0].poster.movieIndex;
+    scene.add(mesh);
+    wallPosterInstancedMeshes.push(mesh);
+  });
 }
 
 function buildInstancedTapes() {
@@ -2051,6 +2122,7 @@ function setup() {
     segmentGroups.push(segment);
     scene.add(segment);
   }
+  buildWallPosterInstances();
   buildInstancedTapes();
   buildTitleLogo();
 
@@ -2223,8 +2295,20 @@ function beginExperience() {
   if (titleLogo) titleLogo.visible = false;
   if (isTouchDevice) touchControls.hidden = false;
   else {
-    canvas.requestPointerLock();
-    showToast("WASD TO WALK · MOUSE TO LOOK · CLICK TO BROWSE A RECORD");
+    try {
+      const request = canvas.requestPointerLock();
+      if (request && typeof request.catch === "function") {
+        request.catch(function () {
+          pauseSessionTimer();
+          pauseLayer.hidden = false;
+          showToast("MOUSE CONTROL WAS BLOCKED · CLICK BACK INSIDE TO RETRY.");
+        });
+      }
+    } catch (error) {
+      pauseSessionTimer();
+      pauseLayer.hidden = false;
+      showToast("MOUSE CONTROL COULD NOT BE STARTED · USE BACK INSIDE TO RETRY.");
+    }
   }
 }
 
@@ -2304,6 +2388,7 @@ function updateStreaming() {
         group.userData.ceilingLight.intensity = group.userData.baseLightIntensity;
       }
       renderer.shadowMap.needsUpdate = true;
+      updateWallPosterInstancesForSegment(group);
       updateTapeInstancesForSegment(group);
     }
   }
@@ -2330,6 +2415,7 @@ function playerCollides(x, z) {
 }
 
 function updatePlayer(delta) {
+  if (!Number.isFinite(delta) || delta < 0) delta = 1 / 60;
   const inVR = renderer.xr.isPresenting;
   if (!gameStarted || !tapeModal.hidden || activeInfo || !pauseLayer.hidden || (!isTouchDevice && !pointerLocked && !inVR)) return;
   if (!Number.isFinite(yaw)) yaw = 0;
@@ -2407,6 +2493,13 @@ function updatePlayer(delta) {
   const targetCameraY = targetHeight + jumpHeight + bob;
   camera.position.y += (targetCameraY - camera.position.y) * (1 - Math.exp(12 * delta));
   if (!renderer.xr.isPresenting) camera.rotation.set(pitch, yaw, 0, "YXZ");
+  if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
+    console.error("Midnight Records: locomotion produced invalid coordinates; player reset.");
+    camera.position.set(0, 1.62, 3.5);
+    playerVelocity.set(0, 0, 0);
+    verticalVelocity = 0;
+    jumpHeight = 0;
+  }
   updateStreaming();
 }
 
@@ -2436,8 +2529,9 @@ function animate() {
   if (!renderer || !scene) return;
   try {
     const rawDelta = clock.getDelta();
-    const delta = Math.min(rawDelta, .04);
-    qualitySampleTime += rawDelta;
+    const safeRawDelta = Number.isFinite(rawDelta) && rawDelta > 0 ? rawDelta : 0;
+    const delta = Math.min(safeRawDelta, .04);
+    qualitySampleTime += safeRawDelta;
     qualitySampleFrames++;
     if (qualitySampleFrames >= 120) {
       const averageFrameMs = qualitySampleTime * 1000 / qualitySampleFrames;
