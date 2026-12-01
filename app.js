@@ -3,6 +3,12 @@ import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 const pageStartTime = performance.now();
 const canvas = document.getElementById("world");
@@ -155,8 +161,12 @@ const vrJumpStates = new WeakMap();
 const keys = Object.create(null);
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 let renderer;
+let composer = null;
+let gtaoPass = null;
+let smaaPass = null;
 let pbrSurfaces = null;
 let environmentRenderTarget = null;
+const roundedBoxGeometryCache = new Map();
 
 let scene;
 let camera;
@@ -412,6 +422,23 @@ function addBox(parent, size, position, material, castShadow) {
   return mesh;
 }
 
+function addRoundedBox(parent, size, position, material, castShadow, requestedRadius) {
+  const minimum = Math.min(size[0], size[1], size[2]);
+  const radius = Math.max(.002, Math.min(requestedRadius || .025, minimum * .22));
+  const key = size.map(function (value) { return value.toFixed(3); }).join(":") + ":" + radius.toFixed(3);
+  let geometry = roundedBoxGeometryCache.get(key);
+  if (!geometry) {
+    geometry = new RoundedBoxGeometry(size[0], size[1], size[2], 3, radius);
+    roundedBoxGeometryCache.set(key, geometry);
+  }
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(position[0], position[1], position[2]);
+  mesh.castShadow = castShadow !== false;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
 function addNeonSign(parent, z) {
   const c = document.createElement("canvas");
   c.width = 1024;
@@ -559,6 +586,11 @@ function buildSegment(index, plasterTexture) {
     {label:"ROCK / ALT",match:/ROCK|ALT/},{label:"SOUL / JAZZ",match:/SOUL|JAZZ/},
     {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/}
   ];
+  const fastenerMaterial = new THREE.MeshStandardMaterial({color:0x9caeb2,metalness:.88,roughness:.27,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.08,.08)});
+  const fastenerGeometry = new THREE.CylinderGeometry(.026,.026,.014,20,1,false);
+  const washerGeometry = new THREE.CylinderGeometry(.043,.043,.009,20,1,false);
+  const rubberMaterial = new THREE.MeshStandardMaterial({color:0x17232a,roughness:.92});
+  const bracketMaterial = new THREE.MeshStandardMaterial({color:0x27475b,metalness:.74,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.15,.15)});
   const rows=categories.map(function(category){return recordLibrary.filter(function(record){return category.match.test(record.genre);}).sort(function(a,b){return a.title.localeCompare(b.title);});});
   for(const side of [-1,1]){
     addBox(group,[.10,.14,SEGMENT_LENGTH],[side*3.72,2.16,0],warmWood,false);
@@ -571,9 +603,13 @@ function buildSegment(index, plasterTexture) {
       const y=2.66+displayRow*1.02;
       for(let cover=0;cover<4;cover++){
         const recordIndex=Math.abs(index*7+cover*3+displayRow*11+(side+1)*5)%recordLibrary.length;
-        const backing=new THREE.Mesh(new THREE.PlaneGeometry(.86,.86),new THREE.MeshStandardMaterial({color:0x5c4a36,side:THREE.DoubleSide}));
+        const backing=new THREE.Mesh(new THREE.BoxGeometry(.88,.88,.045),new THREE.MeshStandardMaterial({color:0x423b31,roughness:.84,metalness:.08}));
         backing.position.set(side*3.64,y,-1.55+cover*1.03);backing.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(backing);
-        const sleeve=new THREE.Mesh(new THREE.PlaneGeometry(.79,.79),new THREE.MeshBasicMaterial({map:posterTextures[recordIndex],side:THREE.DoubleSide}));
+        const sleeve=new THREE.Mesh(new THREE.PlaneGeometry(.79,.79),new THREE.MeshPhysicalMaterial({
+          map:posterTextures[recordIndex],roughness:.88,metalness:0,side:THREE.DoubleSide,
+          normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.035,.035),
+          clearcoat:.10,clearcoatRoughness:.75
+        }));
         sleeve.position.set(side*3.62,y,-1.55+cover*1.03);sleeve.rotation.y=side<0?Math.PI/2:-Math.PI/2;
         sleeve.userData.movieIndex=recordIndex;sleeve.userData.isPromoPoster=true;group.add(sleeve);
       }
@@ -588,19 +624,33 @@ function buildSegment(index, plasterTexture) {
     }
 
     const rackX=side*2.34;
-    addBox(group,[1.88,.11,4.34],[rackX,.42,0],binInterior,false);
-    addBox(group,[1.88,.07,4.34],[rackX,.50,0],binWood,false);
-    addBox(group,[.08,.82,4.34],[side*1.42,.84,0],binWood,false);
-    addBox(group,[.08,.82,4.34],[side*3.26,.84,0],binWood,false);
-    addBox(group,[1.88,.82,.08],[rackX,.84,-2.14],binWood,false);
-    addBox(group,[1.88,.82,.08],[rackX,.84,2.14],binWood,false);
-    addBox(group,[.06,.08,4.30],[side*1.42,1.27,0],warmWood,false);
-    addBox(group,[.06,.08,4.30],[side*3.26,1.27,0],warmWood,false);
+    addRoundedBox(group,[1.88,.11,4.34],[rackX,.42,0],binInterior,false,.035);
+    addRoundedBox(group,[1.88,.07,4.34],[rackX,.50,0],binWood,false,.022);
+    addRoundedBox(group,[.08,.82,4.34],[side*1.42,.84,0],binWood,false,.025);
+    addRoundedBox(group,[.08,.82,4.34],[side*3.26,.84,0],binWood,false,.025);
+    addRoundedBox(group,[1.88,.82,.08],[rackX,.84,-2.14],binWood,false,.026);
+    addRoundedBox(group,[1.88,.82,.08],[rackX,.84,2.14],binWood,false,.026);
+    addRoundedBox(group,[.06,.08,4.30],[side*1.42,1.27,0],warmWood,false,.018);
+    addRoundedBox(group,[.06,.08,4.30],[side*3.26,1.27,0],warmWood,false,.018);
     for(const z of [-1.76,0,1.76]){
-      for(const xOffset of [-.80,.80])addBox(group,[.075,.44,.075],[side*(2.34+xOffset),.20,z],blueMetal,false);
-      addBox(group,[1.72,.055,.06],[rackX,.10,z],blueMetal,false);
+      for(const xOffset of [-.80,.80])addRoundedBox(group,[.075,.44,.075],[side*(2.34+xOffset),.20,z],blueMetal,false,.018);
+      addRoundedBox(group,[1.72,.055,.06],[rackX,.10,z],blueMetal,false,.015);
     }
-    addBox(group,[.055,.18,4.25],[side*1.40,.18,0],blueMetal,false);
+    addRoundedBox(group,[.055,.18,4.25],[side*1.40,.18,0],blueMetal,false,.014);
+    // Recessed feet, steel corner plates and captive fasteners add close-up realism.
+    for(const z of [-1.94,1.94]){
+      for(const y of [.66,1.12]){
+        const washer = new THREE.Mesh(washerGeometry, bracketMaterial);
+        washer.rotation.z = Math.PI/2; washer.position.set(side*1.365,y,z); group.add(washer);
+        const screw = new THREE.Mesh(fastenerGeometry,fastenerMaterial);
+        screw.rotation.z = Math.PI/2; screw.position.set(side*1.355,y,z); group.add(screw);
+      }
+    }
+    for(const z of [-1.76,0,1.76]){
+      const foot = addRoundedBox(group,[.16,.09,.22],[side*2.34,.075,z],rubberMaterial,false,.035);
+      foot.castShadow = false;
+    }
+    for(const z of [-1.92,1.92]) addRoundedBox(group,[.12,.34,.055],[side*1.36,.86,z],bracketMaterial,false,.018);
     const rowIndex=Math.abs(index+(side>0?2:0))%rows.length;
     const records=rows[rowIndex].length?rows[rowIndex]:recordLibrary;
     for(let col=0;col<10;col++){
@@ -660,9 +710,21 @@ function buildSegment(index, plasterTexture) {
     islandSign.position.set(0,1.03,-1.98);group.add(islandSign);
   }
   addBox(group,[.20,.08,2.18],[0,4.34,0],darkMetal,false)
-  const tubeMaterial=new THREE.MeshBasicMaterial({color:0xfff9e9});
-  for(const x of [-.36,.36]){const tube=new THREE.Mesh(new THREE.BoxGeometry(.075,.035,1.82),tubeMaterial);tube.position.set(x,4.29,0);group.add(tube);}
-  const ceilingLight=new THREE.PointLight(index%3===0?0xd4e8f4:0xfff3da,4.1,15,1.5);
+  const luminaireHousing = new THREE.MeshStandardMaterial({color:0x263e50,metalness:.72,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness});
+  addRoundedBox(group,[.54,.12,2.42],[0,4.34,0],luminaireHousing,false,.045);
+  const diffuserMaterial = new THREE.MeshPhysicalMaterial({color:0xfff6df,emissive:0xffe6bd,emissiveIntensity:2.1,roughness:.26,metalness:0,clearcoat:.65,clearcoatRoughness:.2});
+  const tubeMaterial=new THREE.MeshStandardMaterial({color:0xfff9e9,emissive:0xffedcf,emissiveIntensity:3.3,roughness:.24,metalness:0});
+  const diffuser = new THREE.Mesh(new THREE.BoxGeometry(.34,.018,2.20),diffuserMaterial);
+  diffuser.position.set(0,4.275,0);group.add(diffuser);
+  for(const x of [-.105,.105]){
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,1.98,24,1,false),tubeMaterial);
+    tube.rotation.x = Math.PI/2; tube.position.set(x,4.29,0); group.add(tube);
+    for(const z of [-.99,.99]){
+      const clip = new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.075,16),luminaireHousing);
+      clip.rotation.x = Math.PI/2; clip.position.set(x,4.29,z); group.add(clip);
+    }
+  }
+  const ceilingLight=new THREE.PointLight(index%3===0?0xd4e8f4:0xfff3da,4.4,17,1.35);
   ceilingLight.position.set(0,3.98,0);group.add(ceilingLight);group.userData.ceilingLight=ceilingLight;group.userData.baseLightIntensity=ceilingLight.intensity;
   if(Math.abs(index)%4===0)addWorldSign(group,"BUY · SELL · TRADE",[3.43,3.93,-SEGMENT_LENGTH*.30],-Math.PI/2,1.55,.30,"#e1bd73");
   if(Math.abs(index)%5===2)addWorldSign(group,"VINYL · LP · STEREO",[-3.43,3.92,SEGMENT_LENGTH*.30],Math.PI/2,1.65,.32,"#9db9ca");
@@ -743,14 +805,16 @@ function buildInstancedTapes() {
 
   groups.forEach(function (group) {
     const texture = group.variant === "cover" ? posterTextures[group.movieIndex] : spineTextures[group.movieIndex];
-    const material = new THREE.MeshStandardMaterial({
+    const material = new THREE.MeshPhysicalMaterial({
       map: texture,
       color: 0xffffff,
-      roughness: .76,
-      metalness: .015,
-      normalMap: pbrSurfaces.wood.normalMap,
-      roughnessMap: pbrSurfaces.wood.roughnessMap,
-      normalScale: new THREE.Vector2(.10, .10),
+      roughness: .82,
+      metalness: .008,
+      normalMap: pbrSurfaces.plaster.normalMap,
+      roughnessMap: pbrSurfaces.plaster.roughnessMap,
+      normalScale: new THREE.Vector2(.035, .035),
+      clearcoat: .12,
+      clearcoatRoughness: .72,
       side: THREE.DoubleSide
     });
     const mesh = new THREE.InstancedMesh(tapeFrontGeometry, material, group.records.length);
@@ -1420,10 +1484,11 @@ function setup() {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false;
   renderer.xr.enabled = true;
 
   scene = new THREE.Scene();
@@ -1445,26 +1510,30 @@ function setup() {
   scene.add(new THREE.AmbientLight(0xc8d4d0, .76));
   const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .82);
   scene.add(fillLight);
-  const keyLight = new THREE.DirectionalLight(0xffead0, 1.45);
+  const keyLight = new THREE.DirectionalLight(0xffead0, 1.55);
   keyLight.position.set(-4.5, 7.5, 4.0);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(isTouchDevice ? 1024 : 2048, isTouchDevice ? 1024 : 2048);
+  keyLight.shadow.mapSize.set(isTouchDevice ? 1024 : 3072, isTouchDevice ? 1024 : 3072);
   keyLight.shadow.camera.near = .5;
-  keyLight.shadow.camera.far = 35;
-  keyLight.shadow.camera.left = -9;
-  keyLight.shadow.camera.right = 9;
-  keyLight.shadow.camera.top = 8;
-  keyLight.shadow.camera.bottom = -8;
-  keyLight.shadow.bias = -0.00018;
-  keyLight.shadow.normalBias = .025;
+  keyLight.shadow.camera.far = 28;
+  keyLight.shadow.camera.left = -7;
+  keyLight.shadow.camera.right = 7;
+  keyLight.shadow.camera.top = 6;
+  keyLight.shadow.camera.bottom = -6;
+  keyLight.shadow.bias = -0.00008;
+  keyLight.shadow.normalBias = .018;
+  keyLight.shadow.radius = isTouchDevice ? 2 : 3;
   scene.add(keyLight);
   scene.add(keyLight.target);
   const farLight = new THREE.PointLight(0xb9d7e8, 1.8, 36, 1.5);
   farLight.position.set(0, 2.9, -18);
   scene.add(farLight);
-  const warmLight = new THREE.PointLight(0xe4c89e, .46, 18, 1.8);
+  const warmLight = new THREE.PointLight(0xe4c89e, .58, 18, 1.8);
   warmLight.position.set(-2.2, 2.4, 2);
   scene.add(warmLight);
+  const coolFill = new THREE.PointLight(0xa8d8ef, .5, 16, 1.8);
+  coolFill.position.set(2.4, 3.1, -5.2);
+  scene.add(coolFill);
 
   const floorCanvas=document.createElement("canvas");
   floorCanvas.width=256;floorCanvas.height=256;
@@ -1704,6 +1773,7 @@ function setup() {
 
   window.addEventListener("resize", onResize);
   updateAnomalyCounter();
+  configureHighEndPipeline();
   renderer.setAnimationLoop(animate);
 }
 
@@ -1755,12 +1825,60 @@ async function enterVR() {
   }
 }
 
+function configureHighEndPipeline() {
+  // Desktop gets GTAO + SMAA. Mobile and WebXR keep the lean, direct renderer.
+  // If a GPU cannot allocate the post-process buffers, the core scene still renders.
+  if (isTouchDevice) return;
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    gtaoPass = new GTAOPass(scene, camera,
+      Math.max(1, Math.floor(window.innerWidth * .72)),
+      Math.max(1, Math.floor(window.innerHeight * .72))
+    );
+    gtaoPass.output = GTAOPass.OUTPUT.Denoise;
+    gtaoPass.blendIntensity = .82;
+    gtaoPass.pdSamples = 16;
+    gtaoPass.pdRings = 3;
+    composer.addPass(gtaoPass);
+    smaaPass = new SMAAPass();
+    composer.addPass(smaaPass);
+    composer.addPass(new OutputPass());
+    const ratio = Math.min(window.devicePixelRatio || 1, renderQualityScale);
+    composer.setPixelRatio(ratio);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    gtaoPass.setSize(
+      Math.max(1, Math.floor(window.innerWidth * ratio * .72)),
+      Math.max(1, Math.floor(window.innerHeight * ratio * .72))
+    );
+    console.info("Midnight Records: high-end render pipeline active (GTAO + SMAA).");
+  } catch (error) {
+    console.warn("High-end post-processing unavailable; falling back to direct PBR rendering.", error);
+    if (composer) composer.dispose();
+    composer = null; gtaoPass = null; smaaPass = null;
+  }
+}
+
+function resizeRenderPipeline() {
+  const ratio = Math.min(window.devicePixelRatio || 1, renderQualityScale);
+  if (composer) {
+    composer.setPixelRatio(ratio);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    if (gtaoPass) gtaoPass.setSize(
+      Math.max(1, Math.floor(window.innerWidth * ratio * .72)),
+      Math.max(1, Math.floor(window.innerHeight * ratio * .72))
+    );
+  } else {
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+}
+
 function onResize() {
   if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  resizeRenderPipeline();
   if (visualFallbackActive) drawVisualFallback();
 }
 
@@ -1920,12 +2038,10 @@ function animate() {
       const deviceCap = isTouchDevice ? 1.25 : 1.85;
       if (averageFrameMs > 25 && renderQualityScale > 1) {
         renderQualityScale = Math.max(1, renderQualityScale - .12);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeRenderPipeline();
       } else if (averageFrameMs < 16.5 && renderQualityScale < deviceCap) {
         renderQualityScale = Math.min(deviceCap, renderQualityScale + .04);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeRenderPipeline();
       }
       qualitySampleFrames = 0;
       qualitySampleTime = 0;
@@ -1939,14 +2055,20 @@ function animate() {
       const light = group.userData.ceilingLight;
       if (light) light.intensity = group.userData.baseLightIntensity * (0.985 + Math.sin(performance.now() * .002 + index * 1.7) * .015);
     });
-    renderer.render(scene, camera);
+    renderer.info.reset();
+    if (renderer.xr.isPresenting || !composer) {
+      renderer.render(scene, camera);
+    } else {
+      composer.render(delta);
+    }
 
     // A blank, background-only frame is almost always a camera/scene visibility problem.
     // Recover the initial view once, then surface a useful diagnostic rather than leaving a
     // featureless screen in front of the player.
     if (gameStarted && !renderer.xr.isPresenting) {
       const visibleDrawCalls = renderer.info.render.calls;
-      if (visibleDrawCalls < 4) {
+      const minimumSceneDrawCalls = composer && !renderer.xr.isPresenting ? 12 : 4;
+      if (visibleDrawCalls < minimumSceneDrawCalls) {
         noDrawCallFrames++;
         stableDrawFrames = 0;
         if (noDrawCallFrames >= 12 && !visualFallbackActive) {
@@ -1954,7 +2076,7 @@ function animate() {
           drawVisualFallback();
           visualFallback.hidden = false;
           showToast("3D SCENE NOT DRAWING · SHOWING VISUAL BACKUP");
-          console.warn("Midnight Records: WebGL produced fewer than four scene draw calls.", {
+          console.warn("Midnight Records: WebGL produced too few scene draw calls.", {
             drawCalls: visibleDrawCalls,
             sceneChildren: scene.children.length,
             canvas: [canvas.width, canvas.height]

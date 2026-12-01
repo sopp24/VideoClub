@@ -6,7 +6,7 @@ The previous video-rental environment has been replaced with a vinyl shop: pale 
 
 ## Run locally
 
-Serve the repository as a static site (for example with the VS Code Live Server extension), or publish it with GitHub Pages. Three.js 0.170 and the 3D logo font are loaded from jsDelivr, so an internet connection is required.
+Serve the repository as a static site (for example with the VS Code Live Server extension), or publish it with GitHub Pages. Three.js 0.187 and its 3D rendering addons are loaded from jsDelivr, so an internet connection is required.
 
 ## Controls
 
@@ -36,10 +36,13 @@ On desktop, the pointer is captured so the mouse can look around. Press Esc to r
 - **Browse controls:** working genre and alphabetical-range selectors. The default section is ROCK / ALT · A–B.
 - **Rare pressing hunt:** 38 hidden, separately textured rare-pressing markers with a discovery counter.
 - **WebXR:** headset orientation, thumbstick locomotion and controller selection.
-- **Clear rendering:** direct Three.js rendering without a VHS/CRT shader, scanlines, chromatic distortion, bloom or depth-of-field blur. Lighting is set to keep the jackets and bins readable.
+- **PBR materials:** shared normal and roughness maps for plaster, timber, blue steel and ceramic tile; a CC0 Poly Haven HDRI for image-based reflections with a local RoomEnvironment fallback.
+- **High-end desktop rendering:** GTAO contact shading, SMAA edge smoothing, ACES tone mapping, directional shadows up to 3K and a higher-resolution adaptive render scale. The pipeline falls back to direct PBR rendering when the GPU cannot allocate its post-processing targets.
+- **Close-up detail pass:** bevelled crate edges, metallic fasteners, rubber feet, layered steel brackets, printed paper sleeves with matte physical response, upgraded fluorescent housings and diffuser tubes.
+- **Clear rendering:** no VHS/CRT shader, scanlines, chromatic distortion, bloom or depth-of-field blur. Ambient-occlusion and anti-aliasing add contact and edge detail without obscuring the shop.
 
 ## Design references and limitations
 
 The scene is custom-built in Three.js using the supplied record-shop photographs as the primary design reference. The Sketchfab model is linked as an additional mood reference: [Record Store by okotaru](https://sketchfab.com/3d-models/record-store-df266f8e514f4d8a91ba73284cf18f68). The model itself is not imported into the project; the 3D shop geometry is reconstructed locally so the bins, navigation and record interaction remain editable and integrated with the app.
 
-The 48 album entries are a curated sample catalogue, not a live stock database. The square album sleeves are generated visual interpretations rather than official jacket scans. The experience does not include licensed audio playback, pricing, checkout or real inventory data.
+The 48 album entries are a curated sample catalogue, not a live stock database. The square album sleeves are generated visual interpretations rather than official jacket scans. The store architecture and props remain a lightweight custom WebGL reconstruction, not a production AAA asset pack. The experience does not include licensed audio playback, pricing, checkout or real inventory data.
