@@ -167,6 +167,7 @@ let smaaPass = null;
 let pbrSurfaces = null;
 let environmentRenderTarget = null;
 const roundedBoxGeometryCache = new Map();
+const scannedMaterialTargets = { wall: [], ceiling: [], paint: [], wood: [], steel: [], floor: [], tile: [] };
 
 let scene;
 let camera;
@@ -292,6 +293,79 @@ function cloneSurfaceMap(texture, repeatX, repeatY) {
   clone.colorSpace = THREE.NoColorSpace;
   clone.needsUpdate = true;
   return clone;
+}
+
+function applyScannedMap(targetGroups, property, source, colorSpace) {
+  if (!source) return;
+  const anisotropy = Math.min(12, renderer.capabilities.getMaxAnisotropy());
+  targetGroups.forEach(function (profile) {
+    if (!profile.materials || !profile.materials.length) return;
+    profile.materials.forEach(function (material) {
+      const texture = source.clone();
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(profile.repeat[0], profile.repeat[1]);
+      texture.colorSpace = colorSpace;
+      texture.anisotropy = anisotropy;
+      texture.generateMipmaps = true;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      material[property] = texture;
+      if (property === "map" && profile.tint) material.color.setHex(profile.tint);
+      if (property === "normalMap" && profile.normalScale) material.normalScale.set(profile.normalScale[0], profile.normalScale[1]);
+      material.needsUpdate = true;
+    });
+  });
+}
+
+function loadPhotogrammetryTextures() {
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin("anonymous");
+  const resolution = isTouchDevice ? "1k" : "2k";
+  const assets = {
+    plaster: { folder: "plastered_wall", prefix: "plastered_wall", color: "diff" },
+    wood: { folder: "fine_grained_wood", prefix: "fine_grained_wood", color: "col" },
+    steel: { folder: "blue_metal_plate", prefix: "blue_metal_plate", color: "diff" },
+    tile: { folder: "blue_floor_tiles_01", prefix: "blue_floor_tiles_01", color: "diff" }
+  };
+  const profiles = {
+    plaster: [
+      { materials: scannedMaterialTargets.wall, repeat: [90, 1], tint: 0xb9cbd0, normalScale: [.22,.22] },
+      { materials: scannedMaterialTargets.ceiling, repeat: [5, 90], tint: 0x829eaa, normalScale: [.09,.09] },
+      { materials: scannedMaterialTargets.paint, repeat: [3, 1], tint: 0x718da0, normalScale: [.16,.16] }
+    ],
+    wood: [{ materials: scannedMaterialTargets.wood, repeat: [1, 1], tint: 0xffffff, normalScale: [.32,.32] }],
+    steel: [{ materials: scannedMaterialTargets.steel, repeat: [1, 3], tint: 0xffffff, normalScale: [.22,.22] }],
+    tile: [
+      { materials: scannedMaterialTargets.floor, repeat: [6, 140], tint: 0xb0b0a7, normalScale: [.24,.24] },
+      { materials: scannedMaterialTargets.tile, repeat: [1, 1], tint: 0xaaa99c, normalScale: [.12,.12] }
+    ]
+  };
+
+  Object.keys(assets).forEach(function (surface) {
+    const asset = assets[surface];
+    const root = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/" + resolution + "/" + asset.folder + "/" + asset.prefix + "_";
+    [
+      { kind: "map", suffix: asset.color, colorSpace: THREE.SRGBColorSpace },
+      { kind: "normalMap", suffix: "nor_gl", colorSpace: THREE.NoColorSpace },
+      { kind: "roughnessMap", suffix: "rough", colorSpace: THREE.NoColorSpace }
+    ].forEach(function (mapInfo) {
+      const url = root + mapInfo.suffix + "_" + resolution + ".jpg";
+      loader.load(
+        url,
+        function (sourceTexture) {
+          applyScannedMap(profiles[surface], mapInfo.kind, sourceTexture, mapInfo.colorSpace);
+          sourceTexture.dispose();
+          console.info("Midnight Records: scanned PBR map ready.", surface, mapInfo.kind, resolution);
+        },
+        undefined,
+        function (error) {
+          console.warn("Midnight Records: scanned map unavailable; procedural PBR fallback retained.", surface, mapInfo.kind, error);
+        }
+      );
+    });
+  });
 }
 
 function setupReflectionEnvironment() {
@@ -582,6 +656,10 @@ function buildSegment(index, plasterTexture) {
   const warmWood=new THREE.MeshStandardMaterial({color:0x70472e,roughness:.70,metalness:.025,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.32,.32)});
   const frameMetal=new THREE.MeshStandardMaterial({color:0x263e50,roughness:.42,metalness:.78,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.20,.20)});
   const glassMaterial=new THREE.MeshPhysicalMaterial({color:0xb8d2dc,transparent:true,opacity:.28,roughness:.12,metalness:.04,transmission:.14,thickness:.025,ior:1.48,side:THREE.DoubleSide,depthWrite:false});
+  scannedMaterialTargets.paint.push(bluePaint);
+  scannedMaterialTargets.steel.push(blueMetal, darkMetal, frameMetal);
+  scannedMaterialTargets.wood.push(binWood, warmWood);
+  scannedMaterialTargets.tile.push(binInterior);
   const categories=[
     {label:"ROCK / ALT",match:/ROCK|ALT/},{label:"SOUL / JAZZ",match:/SOUL|JAZZ/},
     {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/}
@@ -591,6 +669,7 @@ function buildSegment(index, plasterTexture) {
   const washerGeometry = new THREE.CylinderGeometry(.043,.043,.009,20,1,false);
   const rubberMaterial = new THREE.MeshStandardMaterial({color:0x17232a,roughness:.92});
   const bracketMaterial = new THREE.MeshStandardMaterial({color:0x27475b,metalness:.74,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.15,.15)});
+  scannedMaterialTargets.steel.push(fastenerMaterial, bracketMaterial);
   const rows=categories.map(function(category){return recordLibrary.filter(function(record){return category.match.test(record.genre);}).sort(function(a,b){return a.title.localeCompare(b.title);});});
   for(const side of [-1,1]){
     addBox(group,[.10,.14,SEGMENT_LENGTH],[side*3.72,2.16,0],warmWood,false);
@@ -711,6 +790,7 @@ function buildSegment(index, plasterTexture) {
   }
   addBox(group,[.20,.08,2.18],[0,4.34,0],darkMetal,false)
   const luminaireHousing = new THREE.MeshStandardMaterial({color:0x263e50,metalness:.72,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness});
+  scannedMaterialTargets.steel.push(luminaireHousing);
   addRoundedBox(group,[.54,.12,2.42],[0,4.34,0],luminaireHousing,false,.045);
   const diffuserMaterial = new THREE.MeshPhysicalMaterial({color:0xfff6df,emissive:0xffe6bd,emissiveIntensity:2.1,roughness:.26,metalness:0,clearcoat:.65,clearcoatRoughness:.2});
   const tubeMaterial=new THREE.MeshStandardMaterial({color:0xfff9e9,emissive:0xffedcf,emissiveIntensity:3.3,roughness:.24,metalness:0});
@@ -1571,6 +1651,7 @@ function setup() {
     roughnessMap:cloneSurfaceMap(pbrSurfaces.tile.roughnessMap,6,140),
     normalScale:new THREE.Vector2(.24,.24)
   });
+  scannedMaterialTargets.floor.push(floorMaterial);
   floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(12,700),floorMaterial);
   floorMesh.rotation.x=-Math.PI/2;floorMesh.position.set(0,-.09,camera.position.z-200);floorMesh.receiveShadow=true;scene.add(floorMesh);
 
@@ -1593,6 +1674,7 @@ function setup() {
     roughnessMap:cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap,5,90),
     normalScale:new THREE.Vector2(.09,.09)
   });
+  scannedMaterialTargets.ceiling.push(ceilingMaterial);
   ceilingMesh=new THREE.Mesh(new THREE.PlaneGeometry(12,700),ceilingMaterial);
   ceilingMesh.rotation.x=Math.PI/2;ceilingMesh.position.set(0,4.42,camera.position.z-200);scene.add(ceilingMesh);
 
@@ -1606,6 +1688,7 @@ function setup() {
     roughnessMap:cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap,90,1),
     normalScale:new THREE.Vector2(.28,.28)
   });
+  scannedMaterialTargets.wall.push(wallMaterial);
   const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(700, 4.5), wallMaterial);
   leftWall.rotation.y = Math.PI / 2;
   leftWall.position.set(-4.3, 2.15, camera.position.z - 200);
@@ -1773,6 +1856,7 @@ function setup() {
 
   window.addEventListener("resize", onResize);
   updateAnomalyCounter();
+  loadPhotogrammetryTextures();
   configureHighEndPipeline();
   renderer.setAnimationLoop(animate);
 }
