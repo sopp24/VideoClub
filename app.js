@@ -49,7 +49,7 @@ function getRuntimeSnapshot() {
 const debugApi = { getSnapshot: getRuntimeSnapshot };
 if (e2eMode) {
   debugApi.startExperience = function () {
-    beginExperience();
+    beginExperience({ skipPointerLock: true });
     return getRuntimeSnapshot();
   };
   debugApi.testCollision = function (x, z) {
@@ -1633,7 +1633,7 @@ function closeTapePanel() {
   document.getElementById("detailCoverFrame").classList.remove("is-flipped");
   focusPrompt.hidden = true;
   tapeFocus = null;
-  if (gameStarted && !isTouchDevice) requestGamePointerLock();
+  if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
   interactionHint.textContent = "BROWSE THE CRATES. FIND YOUR NEXT RECORD.";
 }
 
@@ -1650,7 +1650,7 @@ function closeInformation() {
   document.getElementById("informationModal").hidden = true;
   focusPrompt.hidden = true;
   tapeFocus = null;
-  if (gameStarted && !isTouchDevice && tapeModal.hidden) requestGamePointerLock();
+  if (gameStarted && !isTouchDevice && tapeModal.hidden && !e2eMode) requestGamePointerLock();
 }
 
 function formatTime(seconds) {
@@ -2317,8 +2317,9 @@ function setup() {
   renderer.setAnimationLoop(animate);
 }
 
-function beginExperience() {
+function beginExperience(options) {
   if (gameStarted) return;
+  const skipPointerLock = Boolean(options && options.skipPointerLock);
   gameStarted = true;
   sessionStartedAt = performance.now();
   sessionAccumulatedSeconds = 0;
@@ -2329,9 +2330,7 @@ function beginExperience() {
   hud.hidden = false;
   if (titleLogo) titleLogo.visible = false;
   if (isTouchDevice) touchControls.hidden = false;
-  else {
-    requestGamePointerLock();
-  }
+  else if (!skipPointerLock) requestGamePointerLock();
 }
 
 async function enterVR() {
