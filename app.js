@@ -48,7 +48,20 @@ if (e2eMode) {
     return playerCollides(Number(x), Number(z));
   };
   debugApi.movePlayer = function (code, seconds) {
-    if (!gameStarted || !["KeyW", "KeyA", "KeyS", "KeyD"].includes(code)) return false;
+    const allowed = ["KeyW", "KeyA", "KeyS", "KeyD"].includes(code);
+    const before = {
+      gameStarted: gameStarted,
+      allowedKey: allowed,
+      tapeHidden: tapeModal ? tapeModal.hidden : null,
+      activeInfo: activeInfo,
+      pauseHidden: pauseLayer ? pauseLayer.hidden : null,
+      pointerLocked: pointerLocked,
+      isTouchDevice: isTouchDevice,
+      camera: camera ? [camera.position.x, camera.position.y, camera.position.z] : null,
+      yaw: yaw,
+      pitch: pitch
+    };
+    if (!gameStarted || !allowed) return { executed: false, before: before, reason: "game-not-started-or-invalid-key" };
     const previousKey = keys[code];
     const previousPointer = pointerLocked;
     const previousPauseState = pauseLayer.hidden;
@@ -56,11 +69,20 @@ if (e2eMode) {
     keys[code] = true;
     pointerLocked = true;
     pauseLayer.hidden = true;
-    updatePlayer(THREE.MathUtils.clamp(Number(seconds) || .45, .05, .75));
+    const step = THREE.MathUtils.clamp(Number(seconds) || .45, .05, .75);
+    updatePlayer(step);
     keys[code] = previousKey;
     pointerLocked = previousPointer;
     pauseLayer.hidden = previousPauseState;
-    return getRuntimeSnapshot();
+    return {
+      executed: true,
+      step: step,
+      before: before,
+      after: getRuntimeSnapshot(),
+      velocity: [playerVelocity.x, playerVelocity.y, playerVelocity.z],
+      yaw: yaw,
+      pitch: pitch
+    };
   };
   debugApi.openFirstRecord = function () {
     if (!gameStarted || !camera || tapeModal.hidden === false) return false;

@@ -70,8 +70,8 @@ try {
   await desktopPage.waitForFunction(() => window.__MIDNIGHT_DEBUG__.getSnapshot().gameStarted, null, { timeout: 5000 });
   const beforeWalk = await snapshot(desktopPage);
   const movementProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.movePlayer("KeyW", .55));
-  if (!movementProbe || !Number.isFinite(movementProbe.camera.z)) {
-    throw new Error("Desktop: the movement controller returned an invalid player position");
+  if (!movementProbe || movementProbe.executed !== true || !Number.isFinite(movementProbe.after?.camera?.z)) {
+    throw new Error("Desktop: the movement controller returned an invalid player state: " + JSON.stringify(movementProbe));
   }
   const afterWalk = await snapshot(desktopPage);
   if (!(afterWalk.camera.z < beforeWalk.camera.z - 0.25)) {
