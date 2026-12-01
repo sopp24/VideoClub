@@ -51,6 +51,13 @@ try {
   await desktopPage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
   const initial = await waitForReady(desktopPage, "Desktop");
   if (initial.segmentCount !== 15) throw new Error("Desktop: expected 15 streamed aisle segments, got " + initial.segmentCount);
+  if (initial.staticMeshBatches < 10 || initial.mergedSourceMeshes < 100) {
+    throw new Error("Desktop: static store meshes were not consolidated: " +
+      initial.staticMeshBatches + " batches from " + initial.mergedSourceMeshes + " source meshes");
+  }
+  if (initial.drawCalls >= 1500) {
+    throw new Error("Desktop: draw-call count remains too high after batching: " + initial.drawCalls);
+  }
   if (initial.collisionBoxCount < 30) throw new Error("Desktop: expected collision volumes for both sides of each aisle");
   if (await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testCollision(0, 3.5))) {
     throw new Error("Desktop: the centre aisle is incorrectly blocked at the spawn position");
