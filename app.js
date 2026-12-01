@@ -291,6 +291,7 @@ function setupReflectionEnvironment() {
     environmentRenderTarget = generator.fromScene(room, .04);
     scene.environment = environmentRenderTarget.texture;
     scene.environmentIntensity = .72;
+    room.dispose();
     generator.dispose();
   } catch (error) {
     console.warn("Procedural reflection environment unavailable; using direct lighting.", error);
@@ -537,14 +538,14 @@ function buildSegment(index, plasterTexture) {
   group.userData.segmentIndex=index;
   group.userData.tapeRecords=[];
   group.userData.collisionBoxes=[];
-  const plaster=new THREE.MeshStandardMaterial({map:plasterTexture,color:0xe0e4dc,roughness:.96,metalness:0,normalMap:cloneSurfaceMap(pbrSurfaces.plaster.normalMap,1.3,1.3),roughnessMap:cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap,1.3,1.3),normalScale:new THREE.Vector2(.22,.22)});
-  const plasterNormal = cloneSurfaceMap(pbrSurfaces.plaster.normalMap, 1.2, 1.2);
-  const plasterRoughness = cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap, 1.2, 1.2);
-  const woodNormal = cloneSurfaceMap(pbrSurfaces.wood.normalMap, 1.5, 1.5);
-  const woodRoughness = cloneSurfaceMap(pbrSurfaces.wood.roughnessMap, 1.5, 1.5);
-  const steelNormal = cloneSurfaceMap(pbrSurfaces.steel.normalMap, 1.4, 1.4);
-  const steelRoughness = cloneSurfaceMap(pbrSurfaces.steel.roughnessMap, 1.4, 1.4);
-  const tileNormal = cloneSurfaceMap(pbrSurfaces.tile.normalMap, 1.7, 1.7);
+  // Surface maps are shared across streamed aisles to avoid duplicate GPU uploads.
+  const plasterNormal = pbrSurfaces.plaster.normalMap;
+  const plasterRoughness = pbrSurfaces.plaster.roughnessMap;
+  const woodNormal = pbrSurfaces.wood.normalMap;
+  const woodRoughness = pbrSurfaces.wood.roughnessMap;
+  const steelNormal = pbrSurfaces.steel.normalMap;
+  const steelRoughness = pbrSurfaces.steel.roughnessMap;
+  const tileNormal = pbrSurfaces.tile.normalMap;
 
   const bluePaint=new THREE.MeshStandardMaterial({color:0x47677d,roughness:.88,normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.16,.16)});
   const blueMetal=new THREE.MeshStandardMaterial({color:0x183f5d,roughness:.46,metalness:.76,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.24,.24)});
@@ -734,8 +735,8 @@ function buildInstancedTapes() {
   tapeBodyMesh.frustumCulled = false;
   tapeBodyMesh.castShadow = !isTouchDevice;
   tapeBodyMesh.receiveShadow = true;
-  tapeBodyMaterial.normalMap = cloneSurfaceMap(pbrSurfaces.wood.normalMap, 1, 1);
-  tapeBodyMaterial.roughnessMap = cloneSurfaceMap(pbrSurfaces.wood.roughnessMap, 1, 1);
+  tapeBodyMaterial.normalMap = pbrSurfaces.wood.normalMap;
+  tapeBodyMaterial.roughnessMap = pbrSurfaces.wood.roughnessMap;
   tapeBodyMaterial.normalScale.set(.12, .12);
   tapeBodyMaterial.needsUpdate = true;
   scene.add(tapeBodyMesh);
@@ -747,8 +748,8 @@ function buildInstancedTapes() {
       color: 0xffffff,
       roughness: .76,
       metalness: .015,
-      normalMap: cloneSurfaceMap(pbrSurfaces.wood.normalMap, 1, 1),
-      roughnessMap: cloneSurfaceMap(pbrSurfaces.wood.roughnessMap, 1, 1),
+      normalMap: pbrSurfaces.wood.normalMap,
+      roughnessMap: pbrSurfaces.wood.roughnessMap,
       normalScale: new THREE.Vector2(.10, .10),
       side: THREE.DoubleSide
     });
@@ -844,7 +845,7 @@ function makeVinylTexture(record,index){
 
 function buildSelectedTapeDisplay() {
   selectedTapeDisplay=new THREE.Group();selectedTapeDisplay.visible=false;
-  const jacketBody=new THREE.Mesh(new THREE.BoxGeometry(1.34,1.34,.075),new THREE.MeshStandardMaterial({color:0x242b2b,roughness:.84,metalness:.008,normalMap:cloneSurfaceMap(pbrSurfaces.wood.normalMap,1,1),roughnessMap:cloneSurfaceMap(pbrSurfaces.wood.roughnessMap,1,1),normalScale:new THREE.Vector2(.09,.09)}));
+  const jacketBody=new THREE.Mesh(new THREE.BoxGeometry(1.34,1.34,.075),new THREE.MeshStandardMaterial({color:0x242b2b,roughness:.84,metalness:.008,normalMap:pbrSurfaces.wood.normalMap,roughnessMap:pbrSurfaces.wood.roughnessMap,normalScale:new THREE.Vector2(.09,.09)}));
   selectedTapeDisplay.add(jacketBody);
   selectedTapeFront=new THREE.Mesh(new THREE.PlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:posterTextures[0],roughness:.78,metalness:0,side:THREE.DoubleSide}));
   selectedTapeFront.position.z=.04;selectedTapeFront.renderOrder=20;selectedTapeDisplay.add(selectedTapeFront);
