@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 
 const pageStartTime = performance.now();
 const canvas = document.getElementById("world");
@@ -153,6 +155,8 @@ const vrJumpStates = new WeakMap();
 const keys = Object.create(null);
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 let renderer;
+let pbrSurfaces = null;
+let environmentRenderTarget = null;
 
 let scene;
 let camera;
@@ -192,6 +196,135 @@ let activeInfo = false;
 function seeded(index, salt) {
   const x = Math.sin((index + 1) * 127.1 + (salt || 0) * 311.7) * 43758.5453;
   return x - Math.floor(x);
+}
+
+function makePbrSurfaceMaps(kind, size, seed) {
+  const count = size * size;
+  const height = new Float32Array(count);
+  const roughPixels = new Uint8Array(count * 4);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const index = y * size + x;
+      const noise = seeded(index, seed);
+      const fine = seeded(index * 3 + 17, seed + 11);
+      const broad = seeded(Math.floor(y / 8) * Math.ceil(size / 8) + Math.floor(x / 8), seed + 29);
+      let h = .5;
+      let rough = 220;
+
+      if (kind === "wood") {
+        const grain = Math.sin(y * .31 + Math.sin(x * .018) * 2.4 + noise * 1.2);
+        h += grain * .075 + Math.sin(x * .11 + y * .025) * .035 + (noise - .5) * .10 + (broad - .5) * .06;
+        rough = 190 + Math.round(noise * 55);
+      } else if (kind === "steel") {
+        h += Math.sin(y * .92 + Math.sin(x * .025) * .7) * .022 + (noise - .5) * .025 + (fine - .5) * .018;
+        rough = 118 + Math.round(noise * 58);
+      } else if (kind === "tile") {
+        h += Math.sin(x * .055) * Math.cos(y * .047) * .035 + (noise - .5) * .08 + (broad - .5) * .07;
+        rough = 205 + Math.round(noise * 42);
+      } else {
+        h += Math.sin(x * .038 + y * .021) * Math.cos(y * .043) * .025 + (noise - .5) * .12 + (broad - .5) * .10 + (fine - .5) * .035;
+        rough = 220 + Math.round(noise * 30);
+      }
+
+      height[index] = THREE.MathUtils.clamp(h, 0, 1);
+      const offset = index * 4;
+      roughPixels[offset] = rough;
+      roughPixels[offset + 1] = rough;
+      roughPixels[offset + 2] = rough;
+      roughPixels[offset + 3] = 255;
+    }
+  }
+
+  const normalPixels = new Uint8Array(count * 4);
+  const strength = kind === "steel" ? 5.2 : kind === "wood" ? 4.1 : 3.2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const index = y * size + x;
+      const left = y * size + (x + size - 1) % size;
+      const right = y * size + (x + 1) % size;
+      const up = ((y + size - 1) % size) * size + x;
+      const down = ((y + 1) % size) * size + x;
+      let nx = -(height[right] - height[left]) * strength;
+      let ny = -(height[down] - height[up]) * strength;
+      let nz = 1;
+      const inverseLength = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+      nx *= inverseLength; ny *= inverseLength; nz *= inverseLength;
+      const offset = index * 4;
+      normalPixels[offset] = Math.round((nx * .5 + .5) * 255);
+      normalPixels[offset + 1] = Math.round((ny * .5 + .5) * 255);
+      normalPixels[offset + 2] = Math.round((nz * .5 + .5) * 255);
+      normalPixels[offset + 3] = 255;
+    }
+  }
+
+  function buildDataTexture(pixels) {
+    const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  return { normalMap: buildDataTexture(normalPixels), roughnessMap: buildDataTexture(roughPixels) };
+}
+
+function cloneSurfaceMap(texture, repeatX, repeatY) {
+  const clone = texture.clone();
+  clone.wrapS = THREE.RepeatWrapping;
+  clone.wrapT = THREE.RepeatWrapping;
+  clone.repeat.set(repeatX || 1, repeatY || 1);
+  clone.colorSpace = THREE.NoColorSpace;
+  clone.needsUpdate = true;
+  return clone;
+}
+
+function setupReflectionEnvironment() {
+  try {
+    const generator = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    environmentRenderTarget = generator.fromScene(room, .04);
+    scene.environment = environmentRenderTarget.texture;
+    scene.environmentIntensity = .72;
+    generator.dispose();
+  } catch (error) {
+    console.warn("Procedural reflection environment unavailable; using direct lighting.", error);
+  }
+
+  // Upgrade the local studio reflection probe with a real, CC0 indoor HDRI when reachable.
+  // The generated RoomEnvironment above remains as an immediate offline fallback.
+  const loader = new RGBELoader();
+  loader.setDataType(THREE.HalfFloatType);
+  loader.load(
+    "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/poly_haven_studio_1k.hdr",
+    function (hdrTexture) {
+      try {
+        hdrTexture.mapping = THREE.EquirectangularReflectionMapping;
+        const generator = new THREE.PMREMGenerator(renderer);
+        const nextTarget = generator.fromEquirectangular(hdrTexture);
+        const previousTarget = environmentRenderTarget;
+        environmentRenderTarget = nextTarget;
+        scene.environment = nextTarget.texture;
+        scene.environmentIntensity = .82;
+        hdrTexture.dispose();
+        generator.dispose();
+        if (previousTarget) previousTarget.dispose();
+        console.info("Midnight Records: photoreal indoor HDR reflection probe ready.");
+      } catch (error) {
+        console.warn("HDR environment conversion failed; keeping the procedural probe.", error);
+        hdrTexture.dispose();
+      }
+    },
+    undefined,
+    function (error) {
+      console.info("Midnight Records: using procedural reflections (HDRI unavailable).", error);
+    }
+  );
 }
 
 function makePoster(record, index) {
@@ -404,15 +537,23 @@ function buildSegment(index, plasterTexture) {
   group.userData.segmentIndex=index;
   group.userData.tapeRecords=[];
   group.userData.collisionBoxes=[];
-  const plaster=new THREE.MeshStandardMaterial({map:plasterTexture,color:0xe0e4dc,roughness:.98,metalness:0});
-  const bluePaint=new THREE.MeshStandardMaterial({color:0x47677d,roughness:.94});
-  const blueMetal=new THREE.MeshStandardMaterial({color:0x183f5d,roughness:.56,metalness:.68});
-  const darkMetal=new THREE.MeshStandardMaterial({color:0x111a22,roughness:.62,metalness:.58});
-  const binWood=new THREE.MeshStandardMaterial({color:0xd9d4c6,roughness:.88,metalness:.02});
-  const binInterior=new THREE.MeshStandardMaterial({color:0xaaa99c,roughness:.94});
-  const warmWood=new THREE.MeshStandardMaterial({color:0x70472e,roughness:.76,metalness:.04});
-  const frameMetal=new THREE.MeshStandardMaterial({color:0x263e50,roughness:.55,metalness:.5});
-  const glassMaterial=new THREE.MeshBasicMaterial({color:0x99c3db,transparent:true,opacity:.43,side:THREE.DoubleSide,depthWrite:false});
+  const plaster=new THREE.MeshStandardMaterial({map:plasterTexture,color:0xe0e4dc,roughness:.96,metalness:0,normalMap:cloneSurfaceMap(pbrSurfaces.plaster.normalMap,1.3,1.3),roughnessMap:cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap,1.3,1.3),normalScale:new THREE.Vector2(.22,.22)});
+  const plasterNormal = cloneSurfaceMap(pbrSurfaces.plaster.normalMap, 1.2, 1.2);
+  const plasterRoughness = cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap, 1.2, 1.2);
+  const woodNormal = cloneSurfaceMap(pbrSurfaces.wood.normalMap, 1.5, 1.5);
+  const woodRoughness = cloneSurfaceMap(pbrSurfaces.wood.roughnessMap, 1.5, 1.5);
+  const steelNormal = cloneSurfaceMap(pbrSurfaces.steel.normalMap, 1.4, 1.4);
+  const steelRoughness = cloneSurfaceMap(pbrSurfaces.steel.roughnessMap, 1.4, 1.4);
+  const tileNormal = cloneSurfaceMap(pbrSurfaces.tile.normalMap, 1.7, 1.7);
+
+  const bluePaint=new THREE.MeshStandardMaterial({color:0x47677d,roughness:.88,normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.16,.16)});
+  const blueMetal=new THREE.MeshStandardMaterial({color:0x183f5d,roughness:.46,metalness:.76,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.24,.24)});
+  const darkMetal=new THREE.MeshStandardMaterial({color:0x111a22,roughness:.48,metalness:.72,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.14,.14)});
+  const binWood=new THREE.MeshStandardMaterial({color:0xd9d4c6,roughness:.82,metalness:.015,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.20,.20)});
+  const binInterior=new THREE.MeshStandardMaterial({color:0xaaa99c,roughness:.9,normalMap:tileNormal,normalScale:new THREE.Vector2(.12,.12)});
+  const warmWood=new THREE.MeshStandardMaterial({color:0x70472e,roughness:.70,metalness:.025,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.32,.32)});
+  const frameMetal=new THREE.MeshStandardMaterial({color:0x263e50,roughness:.42,metalness:.78,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.20,.20)});
+  const glassMaterial=new THREE.MeshPhysicalMaterial({color:0xb8d2dc,transparent:true,opacity:.28,roughness:.12,metalness:.04,transmission:.14,thickness:.025,ior:1.48,side:THREE.DoubleSide,depthWrite:false});
   const categories=[
     {label:"ROCK / ALT",match:/ROCK|ALT/},{label:"SOUL / JAZZ",match:/SOUL|JAZZ/},
     {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/}
@@ -525,6 +666,18 @@ function buildSegment(index, plasterTexture) {
   if(Math.abs(index)%4===0)addWorldSign(group,"BUY · SELL · TRADE",[3.43,3.93,-SEGMENT_LENGTH*.30],-Math.PI/2,1.55,.30,"#e1bd73");
   if(Math.abs(index)%5===2)addWorldSign(group,"VINYL · LP · STEREO",[-3.43,3.92,SEGMENT_LENGTH*.30],Math.PI/2,1.65,.32,"#9db9ca");
   if(Math.abs(index)%7===3)addNeonSign(group,-SEGMENT_LENGTH*.34);
+
+  // Only nearby structure casts dynamic shadows; distant streamed sections remain cheap.
+  group.userData.shadowCandidates = [];
+  const shadowMaterials = new Set([binWood, warmWood, blueMetal, frameMetal]);
+  group.traverse(function (object) {
+    if (object.isMesh && shadowMaterials.has(object.material)) {
+      object.userData.storeShadowCandidate = true;
+      object.castShadow = !isTouchDevice && Math.abs(index) <= 2;
+      object.receiveShadow = true;
+      group.userData.shadowCandidates.push(object);
+    }
+  });
   return group;
 }
 
@@ -579,8 +732,12 @@ function buildInstancedTapes() {
   tapeBodyMesh = new THREE.InstancedMesh(tapeBodyGeometry, tapeBodyMaterial, allTapes.length);
   tapeBodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   tapeBodyMesh.frustumCulled = false;
-  tapeBodyMesh.castShadow = false;
-  tapeBodyMesh.receiveShadow = false;
+  tapeBodyMesh.castShadow = !isTouchDevice;
+  tapeBodyMesh.receiveShadow = true;
+  tapeBodyMaterial.normalMap = cloneSurfaceMap(pbrSurfaces.wood.normalMap, 1, 1);
+  tapeBodyMaterial.roughnessMap = cloneSurfaceMap(pbrSurfaces.wood.roughnessMap, 1, 1);
+  tapeBodyMaterial.normalScale.set(.12, .12);
+  tapeBodyMaterial.needsUpdate = true;
   scene.add(tapeBodyMesh);
 
   groups.forEach(function (group) {
@@ -588,15 +745,18 @@ function buildInstancedTapes() {
     const material = new THREE.MeshStandardMaterial({
       map: texture,
       color: 0xffffff,
-      roughness: .68,
-      metalness: .025,
+      roughness: .76,
+      metalness: .015,
+      normalMap: cloneSurfaceMap(pbrSurfaces.wood.normalMap, 1, 1),
+      roughnessMap: cloneSurfaceMap(pbrSurfaces.wood.roughnessMap, 1, 1),
+      normalScale: new THREE.Vector2(.10, .10),
       side: THREE.DoubleSide
     });
     const mesh = new THREE.InstancedMesh(tapeFrontGeometry, material, group.records.length);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
+    mesh.castShadow = !isTouchDevice;
+    mesh.receiveShadow = true;
     mesh.userData.movieIndex = group.movieIndex;
     mesh.userData.variant = group.variant;
     mesh.userData.items = group.records;
@@ -684,15 +844,15 @@ function makeVinylTexture(record,index){
 
 function buildSelectedTapeDisplay() {
   selectedTapeDisplay=new THREE.Group();selectedTapeDisplay.visible=false;
-  const jacketBody=new THREE.Mesh(new THREE.BoxGeometry(1.34,1.34,.075),new THREE.MeshStandardMaterial({color:0x242b2b,roughness:.82,metalness:.015}));
+  const jacketBody=new THREE.Mesh(new THREE.BoxGeometry(1.34,1.34,.075),new THREE.MeshStandardMaterial({color:0x242b2b,roughness:.84,metalness:.008,normalMap:cloneSurfaceMap(pbrSurfaces.wood.normalMap,1,1),roughnessMap:cloneSurfaceMap(pbrSurfaces.wood.roughnessMap,1,1),normalScale:new THREE.Vector2(.09,.09)}));
   selectedTapeDisplay.add(jacketBody);
-  selectedTapeFront=new THREE.Mesh(new THREE.PlaneGeometry(1.31,1.31),new THREE.MeshBasicMaterial({map:posterTextures[0],side:THREE.DoubleSide}));
+  selectedTapeFront=new THREE.Mesh(new THREE.PlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:posterTextures[0],roughness:.78,metalness:0,side:THREE.DoubleSide}));
   selectedTapeFront.position.z=.04;selectedTapeFront.renderOrder=20;selectedTapeDisplay.add(selectedTapeFront);
-  selectedTapeBack=new THREE.Mesh(new THREE.PlaneGeometry(1.31,1.31),new THREE.MeshBasicMaterial({map:makeBackCoverTexture(recordLibrary[0],0),side:THREE.DoubleSide}));
+  selectedTapeBack=new THREE.Mesh(new THREE.PlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:makeBackCoverTexture(recordLibrary[0],0),roughness:.82,metalness:0,side:THREE.DoubleSide}));
   selectedTapeBack.position.z=-.04;selectedTapeBack.rotation.y=Math.PI;selectedTapeBack.renderOrder=20;selectedTapeDisplay.add(selectedTapeBack);
   selectedTapeSpine=new THREE.Mesh(new THREE.PlaneGeometry(.075,1.29),new THREE.MeshStandardMaterial({color:0xd9d3c3,roughness:.85}));
   selectedTapeSpine.position.set(-.674,0,0);selectedTapeSpine.rotation.y=-Math.PI/2;selectedTapeSpine.renderOrder=21;selectedTapeDisplay.add(selectedTapeSpine);
-  selectedTapeDisc=new THREE.Mesh(new THREE.CircleGeometry(.60,80),new THREE.MeshBasicMaterial({map:makeVinylTexture(recordLibrary[0],0),transparent:true,side:THREE.DoubleSide}));
+  selectedTapeDisc=new THREE.Mesh(new THREE.CircleGeometry(.60,128),new THREE.MeshPhysicalMaterial({map:makeVinylTexture(recordLibrary[0],0),transparent:true,side:THREE.DoubleSide,roughness:.22,metalness:.16,clearcoat:.72,clearcoatRoughness:.16}));
   selectedTapeDisc.position.set(.66,-.02,.08);selectedTapeDisc.renderOrder=22;selectedTapeDisplay.add(selectedTapeDisc);
   camera.add(selectedTapeDisplay);
 }
@@ -991,7 +1151,7 @@ function buildTitleLogo() {
   redGlow.position.set(-2.2, -.55, .8);
   titleLogo.add(redGlow);
   const loader = new FontLoader();
-  loader.load("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json", function (font) {
+  loader.load("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/fonts/helvetiker_bold.typeface.json", function (font) {
     const chrome = new THREE.MeshPhysicalMaterial({ color: 0xdce7e7, metalness: .97, roughness: .16, clearcoat: 1, clearcoatRoughness: .1, reflectivity: 1 });
     const blue = new THREE.MeshStandardMaterial({ color: 0x9fe5ff, emissive: 0x318eb8, emissiveIntensity: 2.0, metalness: .42, roughness: .28 });
     const title = new TextGeometry("MIDNIGHT", { font: font, size: 1.12, depth: .34, curveSegments: 12, bevelEnabled: true, bevelThickness: .055, bevelSize: .035, bevelSegments: 4 });
@@ -1247,7 +1407,7 @@ function setup() {
     showStartupError(error);
     return;
   }
-  renderQualityScale = isTouchDevice ? 1.12 : 1.5;
+  renderQualityScale = isTouchDevice ? 1.12 : 1.7;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
   renderer.setSize(window.innerWidth, window.innerHeight);
   canvas.addEventListener("webglcontextlost", function (event) {
@@ -1259,12 +1419,20 @@ function setup() {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.24;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.xr.enabled = true;
 
   scene = new THREE.Scene();
+  setupReflectionEnvironment();
+  pbrSurfaces = {
+    plaster: makePbrSurfaceMaps("plaster", 512, 17),
+    wood: makePbrSurfaceMaps("wood", 512, 29),
+    steel: makePbrSurfaceMaps("steel", 512, 41),
+    tile: makePbrSurfaceMaps("tile", 512, 53)
+  };
   scene.background = new THREE.Color(0x263e50);
   scene.fog = new THREE.FogExp2(0x93aeb3, .0034);
   camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 145);
@@ -1276,10 +1444,10 @@ function setup() {
   scene.add(new THREE.AmbientLight(0xc8d4d0, .76));
   const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .82);
   scene.add(fillLight);
-  const keyLight = new THREE.DirectionalLight(0xffead0, 1.25);
+  const keyLight = new THREE.DirectionalLight(0xffead0, 1.45);
   keyLight.position.set(-4.5, 7.5, 4.0);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.mapSize.set(isTouchDevice ? 1024 : 2048, isTouchDevice ? 1024 : 2048);
   keyLight.shadow.camera.near = .5;
   keyLight.shadow.camera.far = 35;
   keyLight.shadow.camera.left = -9;
@@ -1327,7 +1495,12 @@ function setup() {
   floorTexture.wrapS=THREE.RepeatWrapping;floorTexture.wrapT=THREE.RepeatWrapping;
   floorTexture.repeat.set(6,140);floorTexture.colorSpace=THREE.SRGBColorSpace;
   floorTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
-  const floorMaterial=new THREE.MeshStandardMaterial({map:floorTexture,color:0xb0b0a7,roughness:.92,metalness:.015});
+  const floorMaterial=new THREE.MeshStandardMaterial({
+    map:floorTexture,color:0xb0b0a7,roughness:.88,metalness:.012,
+    normalMap:cloneSurfaceMap(pbrSurfaces.tile.normalMap,6,140),
+    roughnessMap:cloneSurfaceMap(pbrSurfaces.tile.roughnessMap,6,140),
+    normalScale:new THREE.Vector2(.24,.24)
+  });
   floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(12,700),floorMaterial);
   floorMesh.rotation.x=-Math.PI/2;floorMesh.position.set(0,-.09,camera.position.z-200);floorMesh.receiveShadow=true;scene.add(floorMesh);
 
@@ -1344,7 +1517,12 @@ function setup() {
   const ceilingTexture=new THREE.CanvasTexture(ceilingCanvas);
   ceilingTexture.wrapS=THREE.RepeatWrapping;ceilingTexture.wrapT=THREE.RepeatWrapping;
   ceilingTexture.repeat.set(5,90);ceilingTexture.colorSpace=THREE.SRGBColorSpace;
-  const ceilingMaterial=new THREE.MeshStandardMaterial({map:ceilingTexture,color:0xd9e1df,roughness:.94,metalness:0});
+  const ceilingMaterial=new THREE.MeshStandardMaterial({
+    map:ceilingTexture,color:0xd9e1df,roughness:.91,metalness:0,
+    normalMap:cloneSurfaceMap(pbrSurfaces.plaster.normalMap,5,90),
+    roughnessMap:cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap,5,90),
+    normalScale:new THREE.Vector2(.09,.09)
+  });
   ceilingMesh=new THREE.Mesh(new THREE.PlaneGeometry(12,700),ceilingMaterial);
   ceilingMesh.rotation.x=Math.PI/2;ceilingMesh.position.set(0,4.42,camera.position.z-200);scene.add(ceilingMesh);
 
@@ -1352,7 +1530,12 @@ function setup() {
   const longWallTexture=plasterTexture.clone();
   longWallTexture.wrapS=THREE.RepeatWrapping;longWallTexture.wrapT=THREE.RepeatWrapping;
   longWallTexture.repeat.set(90,1);longWallTexture.needsUpdate=true;
-  const wallMaterial=new THREE.MeshStandardMaterial({map:longWallTexture,color:0xd1dad3,roughness:.98,metalness:0});
+  const wallMaterial=new THREE.MeshStandardMaterial({
+    map:longWallTexture,color:0xd1dad3,roughness:.94,metalness:0,
+    normalMap:cloneSurfaceMap(pbrSurfaces.plaster.normalMap,90,1),
+    roughnessMap:cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap,90,1),
+    normalScale:new THREE.Vector2(.28,.28)
+  });
   const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(700, 4.5), wallMaterial);
   leftWall.rotation.y = Math.PI / 2;
   leftWall.position.set(-4.3, 2.15, camera.position.z - 200);
@@ -1598,6 +1781,10 @@ function updateStreaming() {
     if (moved) {
       const sectionIndex = Math.round(group.position.z / SEGMENT_LENGTH);
       group.userData.segmentIndex = sectionIndex;
+      const castNearbyShadows = !isTouchDevice && Math.abs(sectionIndex) <= 2;
+      (group.userData.shadowCandidates || []).forEach(function (mesh) {
+        mesh.castShadow = castNearbyShadows;
+      });
       if (group.userData.ceilingLight) {
         const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
         group.userData.ceilingLight.color.setHex(palettes[Math.abs(sectionIndex) % palettes.length]);
@@ -1729,7 +1916,7 @@ function animate() {
     qualitySampleFrames++;
     if (qualitySampleFrames >= 120) {
       const averageFrameMs = qualitySampleTime * 1000 / qualitySampleFrames;
-      const deviceCap = isTouchDevice ? 1.12 : 1.5;
+      const deviceCap = isTouchDevice ? 1.25 : 1.85;
       if (averageFrameMs > 25 && renderQualityScale > 1) {
         renderQualityScale = Math.max(1, renderQualityScale - .12);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
