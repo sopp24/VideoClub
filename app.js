@@ -29,7 +29,10 @@ const runtimeDiagnostics = {
   catalogueArtworkMissing: 0,
   realCoverArtLoaded: 0,
   realCoverArtFailed: 0,
-  coverArtPending: 0
+  coverArtPending: 0,
+  physicalRackCount: 0,
+  physicalRackSections: 0,
+  physicalRackSigns: 0
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
 
@@ -73,6 +76,13 @@ function getRuntimeSnapshot() {
     wallPosterBatches: wallPosterInstancedMeshes.length,
     wallPosterInstances: wallPosterInstancedMeshes.reduce(function (total, mesh) {
       return total + (mesh.userData.posterCount || 0);
+    }, 0),
+    physicalRackCount: physicalRackDefinitions.length,
+    physicalRackSections: segmentGroups.reduce(function (total, segment) {
+      return total + (segment.userData.rackSections || []).length;
+    }, 0),
+    physicalRackSigns: segmentGroups.reduce(function (total, segment) {
+      return total + (segment.userData.rackHeaderSigns || []).length;
     }, 0),
     selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
     selectedTapeIsFlipped: selectedTapeIsFlipped,
@@ -128,6 +138,29 @@ if (e2eMode) {
         releaseGroupMbid: recordLibrary[0].releaseGroupMbid || null,
         coverUrl: recordLibrary[0].coverUrl || null
       } : null
+    };
+  };
+  debugApi.getPhysicalRackLayout = function () {
+    return {
+      definitions: physicalRackDefinitions.map(function (rack) {
+        return { id: rack.id, label: rack.label, shortLabel: rack.shortLabel, order: rack.order };
+      }),
+      segments: segmentGroups.map(function (segment) {
+        return {
+          segmentIndex: segment.userData.segmentIndex,
+          racks: (segment.userData.rackSections || []).map(function (rack) {
+            return {
+              side: rack.side,
+              rackId: rack.rackId,
+              label: rack.label,
+              albumCount: rack.albumCount,
+              albumIds: rack.albumIds.slice(),
+              albumTitles: rack.albumTitles.slice(),
+              hasHeaderSign: Boolean(rack.hasHeaderSign)
+            };
+          })
+        };
+      })
     };
   };
   debugApi.startExperience = function () {
@@ -519,22 +552,79 @@ const catalogueRackGenres = Object.freeze({
   "reggae-dub": "REGGAE / DUB",
   "soundtracks-experimental": "SOUNDTRACKS"
 });
+const rackAccentPalette = [
+  "#c58d66", "#ad6d63", "#a58b68", "#7d9aab",
+  "#8b91b6", "#c5a45f", "#809b79", "#a18aaf"
+];
+const fallbackPhysicalRacks = [
+  { id: "rock-indie", label: "ROCK / INDIE / PUNK", shortLabel: "ROCK", order: 1 },
+  { id: "hip-hop-rap", label: "HIP-HOP / RAP", shortLabel: "HIP-HOP", order: 2 },
+  { id: "rnb-soul", label: "R&B / SOUL", shortLabel: "R&B / SOUL", order: 3 },
+  { id: "jazz-blues", label: "JAZZ / BLUES", shortLabel: "JAZZ", order: 4 },
+  { id: "electronic-dance", label: "ELECTRONIC / HOUSE / TECHNO", shortLabel: "ELECTRONIC", order: 5 },
+  { id: "pop-new-wave", label: "POP / NEW WAVE", shortLabel: "POP", order: 6 },
+  { id: "reggae-dub", label: "REGGAE / DUB", shortLabel: "REGGAE", order: 7 },
+  { id: "soundtracks-experimental", label: "SOUNDTRACKS / EXPERIMENTAL", shortLabel: "SOUNDTRACKS", order: 8 }
+];
+let physicalRackDefinitions = fallbackPhysicalRacks.map(function (rack, index) {
+  return Object.assign({}, rack, { accent: rackAccentPalette[index] });
+});
+
+function inferLegacyRackId(record) {
+  if (record && record.rackId && catalogueRackGenres[record.rackId]) return record.rackId;
+  const text = [
+    record && record.genre,
+    record && record.title,
+    record && record.artist,
+    ...(record && Array.isArray(record.genres) ? record.genres : [])
+  ].filter(Boolean).join(" ").toLowerCase();
+  if (/hip.?hop|rap|trap|drill|boom bap/.test(text)) return "hip-hop-rap";
+  if (/reggae|dub|dancehall|ska|rocksteady/.test(text)) return "reggae-dub";
+  if (/soundtrack|film score|original score|library music|spoken word/.test(text)) return "soundtracks-experimental";
+  if (/jazz|blues|bebop|hard bop|fusion/.test(text)) return "jazz-blues";
+  if (/r&b|rnb|soul|neo.?soul|funk|quiet storm/.test(text)) return "rnb-soul";
+  if (/electronic|electronica|house|techno|ambient|trip hop|breakbeat|disco/.test(text)) return "electronic-dance";
+  if (/pop|new wave|synth/.test(text)) return "pop-new-wave";
+  return "rock-indie";
+}
 
 async function loadSourcedCatalogue() {
   try {
-    const response = await fetch(new URL("./data/catalog.json", import.meta.url), {
-      cache: "no-cache",
-      signal: AbortSignal.timeout(8000)
-    });
+    const [response, rackResponse] = await Promise.all([
+      fetch(new URL("./data/catalog.json", import.meta.url), {
+        cache: "no-cache",
+        signal: AbortSignal.timeout(8000)
+      }),
+      fetch(new URL("./data/genre-racks.json", import.meta.url), {
+        cache: "no-cache",
+        signal: AbortSignal.timeout(8000)
+      })
+    ]);
     if (!response.ok) throw new Error("Catalogue snapshot returned HTTP " + response.status);
+    if (!rackResponse.ok) throw new Error("Rack taxonomy returned HTTP " + rackResponse.status);
     const snapshot = await response.json();
+    const rackTaxonomy = await rackResponse.json();
     if (!Array.isArray(snapshot) || snapshot.length !== 48) {
       throw new Error("Expected the validated 48-album catalogue snapshot.");
     }
+    if (!rackTaxonomy || !Array.isArray(rackTaxonomy.racks) || rackTaxonomy.racks.length !== 8) {
+      throw new Error("Expected exactly eight physical rack definitions.");
+    }
+    const rackIds = new Set(rackTaxonomy.racks.map(function (rack) { return rack.id; }));
+    if (rackIds.size !== 8 || rackTaxonomy.racks.some(function (rack) {
+      return !rack.id || !rack.label || !rack.shortLabel || !Array.isArray(rack.match);
+    })) {
+      throw new Error("The physical rack taxonomy contains duplicate or incomplete entries.");
+    }
+    physicalRackDefinitions = rackTaxonomy.racks.slice().sort(function (a, b) {
+      return a.order - b.order;
+    }).map(function (rack, index) {
+      return Object.assign({}, rack, { accent: rackAccentPalette[index] });
+    });
     const seen = new Set();
     const records = snapshot.map(function (item, index) {
       if (!item || !/^[a-f0-9-]{36}$/i.test(item.releaseGroupMbid || "") ||
-          !item.title || !item.artist || !catalogueRackGenres[item.rackId]) {
+          !item.title || !item.artist || !catalogueRackGenres[item.rackId] || !rackIds.has(item.rackId)) {
         throw new Error("Invalid sourced catalogue record at index " + index);
       }
       if (seen.has(item.releaseGroupMbid)) throw new Error("Duplicate release-group MBID " + item.releaseGroupMbid);
@@ -583,6 +673,7 @@ async function loadSourcedCatalogue() {
     recordLibrary = prepareRecordLibrary(records);
     runtimeDiagnostics.catalogueSource = "MusicBrainz / Cover Art Archive";
     runtimeDiagnostics.catalogueRecords = recordLibrary.length;
+    runtimeDiagnostics.physicalRackCount = physicalRackDefinitions.length;
     runtimeDiagnostics.catalogueArtworkAvailable = recordLibrary.filter(function (record) {
       return record.artworkStatus === "available" && Boolean(record.posterUrl);
     }).length;
@@ -594,8 +685,12 @@ async function loadSourcedCatalogue() {
     });
     return true;
   } catch (error) {
+    recordLibrary.forEach(function (record) {
+      record.rackId = inferLegacyRackId(record);
+    });
     runtimeDiagnostics.catalogueSource = "embedded fallback";
     runtimeDiagnostics.catalogueRecords = recordLibrary.length;
+    runtimeDiagnostics.physicalRackCount = physicalRackDefinitions.length;
     console.warn("Midnight Records: sourced catalogue unavailable; embedded fallback retained.", error);
     return false;
   }
@@ -633,6 +728,7 @@ const moveInput = new THREE.Vector3();
 const moveTargetVelocity = new THREE.Vector3();
 const wallPosterInstancedMeshes = [];
 const anomalyMeshes = [];
+const rackHeaderTextures = new Map();
 let tapeBodyMesh = null;
 let selectedTapeDisplay = null;
 let selectedTapeFront = null;
@@ -1385,6 +1481,65 @@ function addWorldSign(parent, text, position, rotationY, width, height, accent) 
   return sign;
 }
 
+function makeRackHeaderTexture(rack) {
+  if (rackHeaderTextures.has(rack.id)) return rackHeaderTextures.get(rack.id);
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 240;
+  const ctx = canvas.getContext("2d");
+  const accent = rack.accent || "#b99b6a";
+  ctx.fillStyle = "#10191f";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 9;
+  ctx.strokeRect(10, 10, 748, 220);
+  ctx.fillStyle = "#d5d0c2";
+  ctx.font = "600 23px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("MIDNIGHT RECORDS  ·  SECTION " + String(rack.order).padStart(2, "0"), 384, 48);
+  ctx.fillStyle = "#f0e8d8";
+  const mainSize = String(rack.shortLabel || rack.label).length > 12 ? 58 :
+    String(rack.shortLabel || rack.label).length > 8 ? 68 : 82;
+  ctx.font = "900 " + mainSize + "px Arial";
+  ctx.fillText(String(rack.shortLabel || rack.label), 384, 137, 690);
+  ctx.fillStyle = accent;
+  ctx.fillRect(46, 162, 676, 7);
+  ctx.fillStyle = "#c4c0b5";
+  ctx.font = "600 18px monospace";
+  ctx.fillText(String(rack.label).toUpperCase(), 384, 203, 680);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  rackHeaderTextures.set(rack.id, texture);
+  return texture;
+}
+
+function addRackHeaderSign(parent, rack, rackX) {
+  const backingMaterial = getSharedStoreMaterial("rackHeaderBoard", function () {
+    return new THREE.MeshStandardMaterial({ color: 0x111b22, roughness: .66, metalness: .24 });
+  });
+  const backing = new THREE.Mesh(getBoxGeometry(1.82, .67, .075), backingMaterial);
+  backing.position.set(rackX, 1.79, 2.075);
+  backing.castShadow = false;
+  backing.receiveShadow = true;
+  parent.add(backing);
+  const material = getSharedStoreMaterial("rackHeader:" + rack.id, function () {
+    return new THREE.MeshBasicMaterial({
+      map: makeRackHeaderTexture(rack),
+      side: THREE.DoubleSide
+    });
+  });
+  const sign = new THREE.Mesh(getPlaneGeometry(1.74, .59), material);
+  sign.position.set(rackX, 1.79, 2.118);
+  sign.userData.rackId = rack.id;
+  sign.userData.physicalRackHeader = true;
+  sign.castShadow = false;
+  sign.receiveShadow = false;
+  parent.add(sign);
+  if (!parent.userData.rackHeaderSigns) parent.userData.rackHeaderSigns = [];
+  parent.userData.rackHeaderSigns.push(sign);
+  return sign;
+}
+
 function buildEntranceRecordCrates(group, index) {
   if (index !== 0) return;
 
@@ -1436,6 +1591,8 @@ function buildSegment(index, plasterTexture) {
   group.userData.segmentIndex=index;
   group.userData.tapeRecords=[];
   group.userData.wallPosters=[];
+  group.userData.rackSections=[];
+  group.userData.rackHeaderSigns=[];
   group.userData.collisionBoxes=[];
   // Surface maps are shared across streamed aisles to avoid duplicate GPU uploads.
   const plasterNormal = pbrSurfaces.plaster.normalMap;
@@ -1458,11 +1615,6 @@ function buildSegment(index, plasterTexture) {
   scannedMaterialTargets.steel.push(blueMetal, darkMetal, frameMetal);
   scannedMaterialTargets.wood.push(binWood, warmWood);
   scannedMaterialTargets.tile.push(binInterior);
-  const categories=[
-    {label:"ROCK / ALT",match:/ROCK|ALT/},{label:"SOUL / JAZZ",match:/SOUL|JAZZ/},
-    {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/},
-    {label:"REGGAE / DUB",match:/REGGAE|DUB/},{label:"SOUNDTRACKS",match:/SOUNDTRACK/}
-  ];
   const spawnSection = Math.round(camera.position.z / SEGMENT_LENGTH);
   const sectionDistance = Math.abs(index - spawnSection);
   // Artwork is instanced by album, so maintain full wall detail throughout the streamed shop.
@@ -1475,8 +1627,29 @@ function buildSegment(index, plasterTexture) {
   const rubberMaterial = getSharedStoreMaterial("rubber",function(){return new THREE.MeshStandardMaterial({color:0x17232a,roughness:.92});});
   const bracketMaterial = getSharedStoreMaterial("bracket",function(){return new THREE.MeshStandardMaterial({color:0x27475b,metalness:.74,roughness:.38,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.15,.15)});});
   scannedMaterialTargets.steel.push(fastenerMaterial, bracketMaterial);
-  const rows=categories.map(function(category){return recordLibrary.filter(function(record){return category.match.test(record.genre);}).sort(function(a,b){return a.title.localeCompare(b.title);});});
+  const rows = physicalRackDefinitions.map(function (rack) {
+    return recordLibrary.filter(function (record) {
+      return record.rackId === rack.id;
+    }).sort(function (a, b) {
+      return a.title.localeCompare(b.title);
+    });
+  });
   for(const side of [-1,1]){
+    const rackX = side * 2.34;
+    const sideOffset = side > 0 ? 1 : 0;
+    const rowIndex = (Math.abs(index) * 2 + sideOffset) % physicalRackDefinitions.length;
+    const rack = physicalRackDefinitions[rowIndex];
+    const records = (rows[rowIndex] || []).slice(0, 6);
+    const headerSign = addRackHeaderSign(group, rack, rackX);
+    group.userData.rackSections.push({
+      side: side,
+      rackId: rack.id,
+      label: rack.label,
+      albumCount: records.length,
+      albumIds: records.map(function (record) { return record.releaseGroupMbid || record.code || record.title; }),
+      albumTitles: records.map(function (record) { return record.title; }),
+      hasHeaderSign: Boolean(headerSign)
+    });
     addBox(group,[.10,.14,SEGMENT_LENGTH],[side*3.72,2.16,0],warmWood,false);
     addBox(group,[.10,.14,SEGMENT_LENGTH],[side*3.72,3.28,0],warmWood,false);
     addBox(group,[.10,.10,SEGMENT_LENGTH],[side*3.72,4.02,0],bluePaint,false);
@@ -1486,7 +1659,10 @@ function buildSegment(index, plasterTexture) {
     for(let displayRow=0;displayRow<farDisplayRows;displayRow++){
       const y=2.66+displayRow*1.02;
       for(let cover=0;cover<farDisplayCovers;cover++){
-        const recordIndex=Math.abs(index*7+cover*3+displayRow*11+(side+1)*5)%recordLibrary.length;
+        const posterRecord = records.length ?
+          records[(cover + displayRow * 2) % records.length] :
+          recordLibrary[Math.abs(index * 7 + cover * 3 + displayRow * 11 + (side + 1) * 5) % recordLibrary.length];
+        const recordIndex = recordLibrary.indexOf(posterRecord);
         const backingMaterial=getSharedStoreMaterial("wallBacking",function(){return new THREE.MeshStandardMaterial({color:0x423b31,roughness:.84,metalness:.08});});
         const backing=new THREE.Mesh(getBoxGeometry(.88,.88,.045),backingMaterial);
         backing.position.set(side*3.64,y,-1.55+cover*1.03);backing.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(backing);
@@ -1509,14 +1685,16 @@ function buildSegment(index, plasterTexture) {
     }
     if(nearDetail && Math.abs(index)%3===0){addGoldRecord(group,side,-.72,3.65);addGoldRecord(group,side,1.34,3.65);}
     else if(nearDetail && Math.abs(index)%3===1){
-      const noticeIndex=(Math.abs(index)*3+(side+1))%recordLibrary.length;
+      const noticeRecord = records.length ?
+        records[(Math.abs(index) + sideOffset) % records.length] :
+        recordLibrary[(Math.abs(index) * 3 + (side + 1)) % recordLibrary.length];
+      const noticeIndex = recordLibrary.indexOf(noticeRecord);
       const frame=new THREE.Mesh(getBoxGeometry(.08,.84,.68),new THREE.MeshStandardMaterial({color:0x3e382f,roughness:.72}));
       frame.position.set(side*3.99,3.64,.35);group.add(frame);
       const notice=new THREE.Mesh(getPlaneGeometry(.62,.78),new THREE.MeshBasicMaterial({map:posterTextures[noticeIndex],side:THREE.DoubleSide}));
       notice.position.set(side*3.945,3.64,.35);notice.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(notice);
     }
 
-    const rackX=side*2.34;
     group.userData.collisionBoxes.push({
       minX: Math.min(side * 1.42, side * 3.30),
       maxX: Math.max(side * 1.42, side * 3.30),
@@ -1550,15 +1728,15 @@ function buildSegment(index, plasterTexture) {
       foot.castShadow = false;
     }
     for(const z of [-1.92,1.92]) addRoundedBox(group,[.12,.34,.055],[side*1.36,.86,z],bracketMaterial,false,.018);
-    const rowIndex=Math.abs(index+(side>0?2:0))%rows.length;
-    const records=rows[rowIndex].length?rows[rowIndex]:recordLibrary;
-    for(let col=0;col<10;col++){
-      const record=records[(col+Math.abs(index)*4)%records.length];
+    for(let col=0;col<records.length;col++){
+      const record=records[col];
       const movieIndex=recordLibrary.indexOf(record);
+      const spacing = records.length > 1 ? 3.20 / (records.length - 1) : 0;
       const item={
         movie:record,canvas:posterCanvases[movieIndex],movieIndex:movieIndex,isFrontCover:true,side:side,
-        localX:side*1.89,localY:1.55,localZ:-1.60+col*.355,
+        localX:side*1.89,localY:1.55,localZ:records.length > 1 ? -1.60+col*spacing : 0,
         frontRotationY:side<0?Math.PI/2:-Math.PI/2,
+        rackId:rack.id,rackLabel:rack.label,rackSide:side,
         segment:group,anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1
       };
       group.userData.tapeRecords.push(item);allTapes.push(item);

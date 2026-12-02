@@ -59,6 +59,26 @@ try {
     throw new Error("Desktop: the interactive canvas is not keyboard/screen-reader discoverable: " + JSON.stringify(canvasA11y));
   }
   if (initial.segmentCount !== 15) throw new Error("Desktop: expected 15 streamed aisle segments, got " + initial.segmentCount);
+  const physicalRackLayout = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getPhysicalRackLayout());
+  const firstFourSections = physicalRackLayout.segments
+    .filter(segment => segment.segmentIndex >= -3 && segment.segmentIndex <= 0)
+    .sort((a, b) => b.segmentIndex - a.segmentIndex);
+  const firstEightRacks = firstFourSections.flatMap(segment => segment.racks);
+  const expectedPhysicalRackOrder = [
+    "rock-indie", "hip-hop-rap", "rnb-soul", "jazz-blues",
+    "electronic-dance", "pop-new-wave", "reggae-dub", "soundtracks-experimental"
+  ];
+  if (physicalRackLayout.definitions.length !== 8 || firstEightRacks.length !== 8 ||
+      firstEightRacks.some((rack, index) =>
+        rack.rackId !== expectedPhysicalRackOrder[index] ||
+        rack.albumCount !== 6 || new Set(rack.albumIds).size !== 6 || !rack.hasHeaderSign)) {
+    throw new Error("Desktop: the physical aisle does not expose eight correctly stocked, signed six-album racks: " +
+      JSON.stringify({ definitions: physicalRackLayout.definitions, firstEightRacks: firstEightRacks }));
+  }
+  if (initial.physicalRackSections !== 30 || initial.physicalRackSigns !== 30 || initial.tapeCount !== 186) {
+    throw new Error("Desktop: physical rack count, end-cap signage or six-slot instancing is inconsistent: " +
+      JSON.stringify({ rackSections: initial.physicalRackSections, rackSigns: initial.physicalRackSigns, tapes: initial.tapeCount }));
+  }
   const catalogueState = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getCatalogueState());
   const expectedRackCounts = {
     "rock-indie": 6,
