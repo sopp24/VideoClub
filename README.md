@@ -77,3 +77,10 @@ The sourced catalogue uses MusicBrainz release-group MBIDs and Cover Art Archive
 Press **FIND A RECORD** or **F** to search the sourced 48-album catalogue by title, artist, year or MusicBrainz community tags. Filter by one of the eight physical rack families and sort by album, artist or year. Selecting a result opens the nearest displayed copy in the 3D aisle. Album details also suggest up to three related records based on shared style tags and the physical rack.
 
 While walking, a pair of first-person hands remains low in view. Aim at a jacket to reach towards it. On desktop, use the mouse wheel while a record is targeted to thumb through other sleeves in that same bin; on touch, the two FLIP arrows appear while a jacket is targeted. Click, E or BROWSE takes the selected record into the existing detail view. The hand view model is hidden in WebXR, where headset/controller input remains in charge.
+
+
+## Phase 6 — performance and interaction hardening
+
+The desktop renderer now starts at a more measured pixel ratio and raises detail only when measured frame time permits. Its adaptive ceiling is slightly lower to avoid spending GPU budget before the scene has stabilised. PBR and album-cover anisotropy are capped at 8x / 4x on desktop and 2x on touch hardware; this keeps angled textures readable without forcing the highest filtering level on every device.
+
+Catalogue result cards no longer translate on hover, so their hit areas remain stationary during pointer targeting. Related albums are real buttons with native keyboard behaviour rather than links with a simulated button role. Browser coverage enforces a GPU-resource envelope, checks the desktop selection path and verifies catalogue search and dismissal on touch devices.

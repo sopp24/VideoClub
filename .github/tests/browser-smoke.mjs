@@ -138,8 +138,12 @@ try {
     throw new Error("Desktop: full wall sleeves were not instanced: " +
       initial.wallPosterBatches + " batches / " + initial.wallPosterInstances + " sleeves");
   }
-  if (initial.drawCalls >= 1500) {
-    throw new Error("Desktop: draw-call count remains too high after batching: " + initial.drawCalls);
+  if (initial.drawCalls > 1000 || initial.triangles > 650000 ||
+      initial.geometries > 320 || initial.textures > 140) {
+    throw new Error("Desktop: initial GPU workload exceeded the optimisation budget: " + JSON.stringify({
+      drawCalls: initial.drawCalls, triangles: initial.triangles,
+      geometries: initial.geometries, textures: initial.textures
+    }));
   }
   if (!(initial.qualityScale >= .8 && initial.qualityScale <= 1.5)) {
     throw new Error("Desktop: adaptive render scale is outside safe bounds: " + initial.qualityScale);
@@ -211,7 +215,9 @@ try {
   const card=desktopPage.locator(".discover-card").first();
   const expectedTitle=(await card.locator("strong").textContent()).toUpperCase();
   if(!expectedTitle)throw new Error("Desktop: John Carpenter search returned an empty title.");
-  await card.click();await desktopPage.waitForFunction(()=>!document.querySelector("#tapeModal").hidden,null,{timeout:3000});
+  await card.scrollIntoViewIfNeeded();
+  await card.click({timeout:10000});
+  await desktopPage.waitForFunction(()=>!document.querySelector("#tapeModal").hidden,null,{timeout:5000});
   if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!==expectedTitle)throw new Error("Desktop: search result did not open its matching physical copy.");
   const related=await desktopPage.locator("#relatedResults .related-record").count();
   if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
@@ -292,8 +298,13 @@ try {
       return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
     }).map(button => button.id)
   );
-  if (visibleRecordControls.join(",") !== "flipCover,closeTapeBottom") {
-    throw new Error("Desktop: record dialog exposes unexpected or hidden controls: " + JSON.stringify(visibleRecordControls));
+  const primaryRecordControls = visibleRecordControls.filter(Boolean);
+  if (primaryRecordControls.join(",") !== "flipCover,closeTapeBottom") {
+    throw new Error("Desktop: record dialog primary controls are missing or out of order: " + JSON.stringify(visibleRecordControls));
+  }
+  const visibleRelatedButtons = await desktopPage.locator("#relatedResults .related-record:visible").count();
+  if (visibleRelatedButtons < 1 || visibleRelatedButtons > 3) {
+    throw new Error("Desktop: related albums are not exposed as three or fewer visible buttons: " + visibleRelatedButtons);
   }
   const modalGenreBefore = await desktopPage.locator("#genreFilter").textContent();
   const modalLetterBefore = await desktopPage.locator("#letterFilter").textContent();
@@ -326,7 +337,7 @@ try {
   if (dialogTabFocus !== "closeTapeBottom") throw new Error("Desktop: Tab did not move to RETURN TO BIN: " + dialogTabFocus);
   await desktopPage.keyboard.press("Tab");
   const relatedFocus=await desktopPage.evaluate(()=>({className:document.activeElement?.className,tagName:document.activeElement?.tagName}));
-  if(relatedFocus.className!=="related-record"||relatedFocus.tagName!=="A")throw new Error("Desktop: related albums are not keyboard reachable: "+JSON.stringify(relatedFocus));
+  if(relatedFocus.className!=="related-record"||relatedFocus.tagName!=="BUTTON")throw new Error("Desktop: related albums are not keyboard reachable as buttons: "+JSON.stringify(relatedFocus));
   for(let step=0;step<3;step++){await desktopPage.keyboard.press("Tab");dialogTabFocus=await desktopPage.evaluate(()=>document.activeElement?.id);if(dialogTabFocus==="flipCover")break;}
   if(dialogTabFocus!=="flipCover")throw new Error("Desktop: dialog focus did not wrap after related suggestions: "+dialogTabFocus);
   await desktopPage.locator("#flipCover").evaluate(button => button.click());
@@ -490,6 +501,15 @@ try {
   }
   await mobilePage.locator("#closeTapeBottom").click();
   await mobilePage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
+  await mobilePage.locator("#discoverButton").click();
+  await mobilePage.waitForFunction(() => !document.querySelector("#discoverPanel").hidden, null, { timeout: 3000 });
+  await mobilePage.locator("#discoverSearch").fill("John Carpenter");
+  await mobilePage.waitForFunction(() => window.__MIDNIGHT_DEBUG__?.getDiscoveryState?.().resultCount === 3, null, { timeout: 3000 });
+  if (await mobilePage.locator(".discover-card").count() !== 3) {
+    throw new Error("Mobile: catalogue search did not render all matching John Carpenter releases.");
+  }
+  await mobilePage.keyboard.press("Escape");
+  await mobilePage.waitForFunction(() => document.querySelector("#discoverPanel").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#touchRare").click();
   await mobilePage.waitForFunction(() => !document.querySelector("#anomalyCounter").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#touchRare").click();

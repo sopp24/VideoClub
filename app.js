@@ -1109,7 +1109,7 @@ function cloneSurfaceMap(texture, repeatX, repeatY) {
 
 function applyScannedMap(targetGroups, property, source, colorSpace) {
   if (!source) return;
-  const anisotropy = Math.min(12, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = Math.min(isTouchDevice ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   targetGroups.forEach(function (profile) {
     if (!profile.materials || !profile.materials.length) return;
     // One GPU texture per surface profile, shared by every matching material.
@@ -1294,7 +1294,7 @@ function makePoster(record, index) {
     ctx.textAlign = "center";
     ctx.fillText("COVER ART NOT AVAILABLE", 256, 333);
   }
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(isTouchDevice?2:4,renderer.capabilities.getMaxAnisotropy());
   posterCanvases.push(canvas);posterTextures.push(texture);return texture;
 }
 
@@ -1321,7 +1321,7 @@ function loadRealCoverTextures() {
           // display already references it. Replacing only its image upgrades all instances.
           targetTexture.image = loadedTexture.image;
           targetTexture.colorSpace = THREE.SRGBColorSpace;
-          targetTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          targetTexture.anisotropy = Math.min(isTouchDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
           targetTexture.needsUpdate = true;
           runtimeDiagnostics.realCoverArtLoaded++;
         } catch (error) {
@@ -1464,7 +1464,7 @@ function makeSpineTexture(record,index) {
   ctx.font="900 36px Arial";ctx.fillText(String(record.title||"").toUpperCase(),0,16,420);
   ctx.font="600 18px monospace";ctx.fillText(String(record.year||""),0,66);ctx.restore();
   ctx.fillStyle="rgba(255,255,255,.82)";ctx.font="600 13px monospace";ctx.fillText("33⅓ RPM · 12-INCH LP",60,450);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;spineTextures[index]=texture;return texture;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(isTouchDevice?2:4,renderer.capabilities.getMaxAnisotropy());spineTextures[index]=texture;return texture;
 }
 
 function makeShelfLabel(text) {
@@ -2115,7 +2115,7 @@ function makeBackCoverTexture(record, index) {
   ctx.fillText(String(record.label||"INDEPENDENT PRESSING").toUpperCase(),38,447,340);
   ctx.fillText(String(record.year||"")+"  ·  33⅓ RPM  ·  12-INCH LP",38,475,436);
   for(let n=0;n<34;n++)ctx.fillRect(412+n*1.6,438,1+(n%4===0?2:0),34);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(isTouchDevice?2:4,renderer.capabilities.getMaxAnisotropy());
   return texture;
 }
 
@@ -2132,7 +2132,7 @@ function makeVinylTexture(record,index){
   ctx.fillStyle="#efe7d5";ctx.textAlign="center";ctx.font="700 17px monospace";ctx.fillText("MIDNIGHT",256,239);
   ctx.font="900 14px Arial";ctx.fillText(String(record.artist||"").slice(0,23),256,264,115);
   ctx.font="600 12px monospace";ctx.fillText("33⅓ RPM",256,286);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(isTouchDevice?2:4,renderer.capabilities.getMaxAnisotropy());return texture;
 }
 
 function buildSelectedTapeDisplay() {
@@ -2390,13 +2390,14 @@ function renderRelatedRecords(movie){
     const shared=(r.genres||[]).filter(tag=>tags.has(normalizeDiscoveryText(tag))).length;
     return {record:r,score:shared*2+(r.rackId===movie.rackId?3:0)};
   }).sort((a,b)=>b.score-a.score||a.record.title.localeCompare(b.record.title)).slice(0,3).forEach(function(item){
-    const link=document.createElement("a");link.href="#";link.className="related-record";link.setAttribute("role","button");link.setAttribute("aria-label","Also explore "+item.record.title+" by "+item.record.artist);
+    const button=document.createElement("button");button.type="button";button.className="related-record";
+    button.setAttribute("aria-label","Also explore "+item.record.title+" by "+item.record.artist);
     const image=document.createElement("img");image.alt="";image.loading="lazy";image.decoding="async";const url=item.record.coverUrl||item.record.posterUrl||"";if(url)image.src=url;
     image.onerror=function(){this.onerror=null;this.removeAttribute("src");};
     const copy=document.createElement("span"),title=document.createElement("strong"),artist=document.createElement("small");
-    title.textContent=item.record.title;artist.textContent=item.record.artist;copy.append(title,artist);link.append(image,copy);
-    link.addEventListener("click",function(event){event.preventDefault();const tape=findTapeInstanceForMovie(item.record);if(tape)openTape(tape);});
-    container.appendChild(link);
+    title.textContent=item.record.title;artist.textContent=item.record.artist;copy.append(title,artist);button.append(image,copy);
+    button.addEventListener("click",function(){const tape=findTapeInstanceForMovie(item.record);if(tape)openTape(tape);});
+    container.appendChild(button);
   });
 }
 function openDiscoverPanel(){
@@ -3054,7 +3055,7 @@ function setup() {
     showStartupError(error);
     return;
   }
-  renderQualityScale = isTouchDevice ? 1.0 : 1.35;
+  renderQualityScale = isTouchDevice ? 1.0 : 1.2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderQualityScale));
   renderer.setSize(window.innerWidth, window.innerHeight);
   canvas.addEventListener("webglcontextlost", function (event) {
@@ -3762,7 +3763,7 @@ function animate() {
     qualitySampleFrames++;
     if (qualitySampleFrames >= 180) {
       const averageFrameMs = qualitySampleTime * 1000 / qualitySampleFrames;
-      const deviceCap = isTouchDevice ? 1.12 : 1.45;
+      const deviceCap = isTouchDevice ? 1.12 : 1.42;
       const deviceFloor = isTouchDevice ? .82 : .90;
       runtimeDiagnostics.averageFrameMs = Number(averageFrameMs.toFixed(2));
       runtimeDiagnostics.fps = averageFrameMs > 0 ? Math.round(1000 / averageFrameMs) : 0;
