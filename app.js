@@ -184,9 +184,28 @@ if (e2eMode) {
     };
   };
   debugApi.getHandsState = function () {
-    return {available:Boolean(firstPersonHands&&leftHandRig&&rightHandRig),visible:Boolean(firstPersonHands&&firstPersonHands.visible),
-      parts:runtimeDiagnostics.firstPersonHandsParts,targetProgress:Number(handTargetProgress.toFixed(3)),
-      browseCount:runtimeDiagnostics.handBrowseCount,focusedTitle:tapeFocus&&tapeFocus.movie?tapeFocus.movie.title:null};
+    return {
+      available: Boolean(firstPersonHands && leftHandRig && rightHandRig && leftHandData && rightHandData),
+      visible: Boolean(firstPersonHands && firstPersonHands.visible),
+      parts: runtimeDiagnostics.firstPersonHandsParts,
+      targetProgress: Number(handTargetProgress.toFixed(3)),
+      gripProgress: Number(handGripProgress.toFixed(3)),
+      holding: Boolean(selectedTapeRecord && selectedTapeRecord.isHeld),
+      heldTitle: selectedTapeRecord && selectedTapeRecord.movie ? selectedTapeRecord.movie.title : null,
+      browseCount: runtimeDiagnostics.handBrowseCount,
+      focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
+    };
+  };
+  debugApi.getRackInteractionState = function () {
+    const record = selectedTapeRecord;
+    return {
+      holding: Boolean(record && record.isHeld),
+      heldTitle: record && record.movie ? record.movie.title : null,
+      sourceSlotHidden: Boolean(record && record.isHeld),
+      returnAnimating: Boolean(selectedTapeAnimation && selectedTapeAnimation.returning),
+      focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null,
+      motionRecords: rackMotionRecords.size
+    };
   };
   debugApi.getDiscoveryState = function () {
     return {open:discoverOpen,resultCount:runtimeDiagnostics.discoveryResults,
@@ -196,7 +215,7 @@ if (e2eMode) {
   debugApi.previewFirstRecordTarget = function () {
     const record = allTapes.find(matchesBrowseSelection);
     if (!record) return null;
-    tapeFocus = record;
+    setTapeFocus(record);
     updateFocusPrompt(record);
     crosshair.classList.add("is-targeting");
     return { title: record.movie.title, artist: record.movie.artist };
@@ -573,8 +592,8 @@ prepareRecordLibrary(recordLibrary);
 const catalogueRackGenres = Object.freeze({
   "rock-indie": "ROCK / ALT",
   "hip-hop-rap": "HIP-HOP",
-  "rnb-soul": "SOUL / JAZZ",
-  "jazz-blues": "SOUL / JAZZ",
+  "rnb-soul": "R&B / SOUL",
+  "jazz-blues": "JAZZ / BLUES",
   "electronic-dance": "ELECTRONIC",
   "pop-new-wave": "POP",
   "reggae-dub": "REGGAE / DUB",
@@ -766,15 +785,18 @@ let selectedTapeDisc = null;
 let selectedTapeAnimation = null;
 let selectedTapeRecord = null;
 let selectedTapeIsFlipped = false;
-let firstPersonHands = null, leftHandRig = null, rightHandRig = null, rightHandFingers = null;
+let firstPersonHands = null, leftHandRig = null, rightHandRig = null;
+let leftHandData = null, rightHandData = null, handGripProgress = 0;
+const rackMotionRecords = new Set();
 let handTargetProgress = 0, handSwipeDirection = 0, handSwipeStartedAt = 0;
 let handBrowseLockUntil = 0, handBrowseLockYaw = 0, handBrowseLockPitch = 0;
 let discoverOpen = false, discoveryReturnFocus = null;
 const anomalyFound = new Set();
 const browseGenreOptions = [
   { label: "ROCK / ALT", pattern: /ROCK|ALT/ },
-  { label: "SOUL / JAZZ", pattern: /SOUL|JAZZ/ },
   { label: "HIP-HOP", pattern: /HIP-HOP/ },
+  { label: "R&B / SOUL", pattern: /R&B|RNB|SOUL/ },
+  { label: "JAZZ / BLUES", pattern: /JAZZ|BLUES/ },
   { label: "ELECTRONIC", pattern: /ELECTRONIC/ },
   { label: "POP", pattern: /POP/ },
   { label: "REGGAE / DUB", pattern: /REGGAE|DUB/ },
@@ -1617,51 +1639,189 @@ function buildEntranceRecordCrates(group, index) {
   }
 }
 
-function createHandRig(side,sleeveMaterial,skinMaterial,fingerGeometry,palmGeometry,forearmGeometry,cuffGeometry,thumbGeometry) {
-  const rig=new THREE.Group();rig.name=side<0?"left-record-browsing-hand":"right-record-browsing-hand";
-  const add=function(g,m,p,r){const mesh=new THREE.Mesh(g,m);mesh.position.set(p[0],p[1],p[2]);if(r)mesh.rotation.set(r[0],r[1],r[2]);mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.renderOrder=90;rig.add(mesh);};
-  add(forearmGeometry,sleeveMaterial,[0,-.015,.18]);add(cuffGeometry,sleeveMaterial,[0,0,-.035]);add(palmGeometry,skinMaterial,[0,0,-.16]);
-  const fingers=new THREE.InstancedMesh(fingerGeometry,skinMaterial,4);fingers.frustumCulled=false;fingers.castShadow=false;fingers.receiveShadow=false;fingers.renderOrder=90;
-  const transform=new THREE.Object3D();
-  for(let i=0;i<4;i++){transform.position.set((i-1.5)*.043,-.006,-.274+Math.abs(i-1.5)*.008);transform.rotation.set(-.06,0,(i-1.5)*-.025);transform.updateMatrix();fingers.setMatrixAt(i,transform.matrix);}
-  fingers.instanceMatrix.needsUpdate=true;rig.add(fingers);add(thumbGeometry,skinMaterial,[-side*.112,-.006,-.205],[0,side*.17,side*-.48]);
-  return {rig:rig,fingers:fingers};
+function createFingerChain(parent, geometrySet, skinMaterial, nailMaterial, x, y, z, spread) {
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+  root.rotation.y = spread;
+  parent.add(root);
+  const proximal = new THREE.Mesh(geometrySet.proximal, skinMaterial);
+  proximal.position.z = -.043;
+  root.add(proximal);
+  const middle = new THREE.Group();
+  middle.position.z = -.086;
+  root.add(middle);
+  const middleBone = new THREE.Mesh(geometrySet.middle, skinMaterial);
+  middleBone.position.z = -.034;
+  middle.add(middleBone);
+  const distal = new THREE.Group();
+  distal.position.z = -.068;
+  middle.add(distal);
+  const fingertip = new THREE.Mesh(geometrySet.tip, skinMaterial);
+  fingertip.position.z = -.024;
+  distal.add(fingertip);
+  const nail = new THREE.Mesh(geometrySet.nail, nailMaterial);
+  nail.position.set(0, .014, -.034);
+  distal.add(nail);
+  return { root: root, middle: middle, distal: distal };
 }
-function buildFirstPersonHands(){
-  const sleeve=new THREE.MeshStandardMaterial({color:0x19384a,roughness:.88,metalness:.02,depthTest:false,depthWrite:false});
-  const skin=new THREE.MeshStandardMaterial({color:0xc28b68,roughness:.82,metalness:0,depthTest:false,depthWrite:false});
-  const finger=new RoundedBoxGeometry(.034,.034,.145,3,.015),palm=new RoundedBoxGeometry(.19,.095,.19,4,.035);
-  const forearm=new RoundedBoxGeometry(.165,.16,.46,4,.045),cuff=new RoundedBoxGeometry(.178,.17,.075,4,.025);
-  const thumb=new RoundedBoxGeometry(.043,.043,.125,4,.019);
-  firstPersonHands=new THREE.Group();firstPersonHands.name="first-person-vinyl-browsing-hands";firstPersonHands.visible=false;
-  const left=createHandRig(-1,sleeve,skin,finger,palm,forearm,cuff,thumb),right=createHandRig(1,sleeve,skin,finger,palm,forearm,cuff,thumb);
-  leftHandRig=left.rig;rightHandRig=right.rig;rightHandFingers=right.fingers;
-  firstPersonHands.add(leftHandRig,rightHandRig);firstPersonHands.userData.parts=10;camera.add(firstPersonHands);runtimeDiagnostics.firstPersonHandsParts=10;
+
+function createHandRig(side, sleeveMaterial, skinMaterial, nailMaterial, palmGeometry, forearmGeometry, cuffGeometry, fingerGeometrySet, knuckleGeometry) {
+  const rig = new THREE.Group();
+  rig.name = side < 0 ? "left-record-browsing-hand" : "right-record-browsing-hand";
+  const add = function (geometry, material, position, rotation) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(position[0], position[1], position[2]);
+    if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 90;
+    rig.add(mesh);
+    return mesh;
+  };
+  add(forearmGeometry, sleeveMaterial, [0, -.015, .18]);
+  add(cuffGeometry, sleeveMaterial, [0, 0, -.035]);
+  add(palmGeometry, skinMaterial, [0, 0, -.16]);
+  const fingers = [];
+  const fingerX = [-.073, -.025, .025, .073];
+  const fingerLengthBias = [1.0, 1.08, 1.02, .88];
+  for (let i = 0; i < 4; i++) {
+    const finger = createFingerChain(
+      rig, fingerGeometrySet, skinMaterial, nailMaterial,
+      fingerX[i], .014, -.235 + Math.abs(i - 1.5) * .006,
+      (i - 1.5) * -.065
+    );
+    finger.lengthBias = fingerLengthBias[i];
+    fingers.push(finger);
+    const knuckle = add(knuckleGeometry, skinMaterial, [fingerX[i], .018, -.235]);
+    knuckle.scale.set(.95, .82, .76);
+  }
+  const thumb = createFingerChain(
+    rig, fingerGeometrySet, skinMaterial, nailMaterial,
+    -side * .092, .002, -.155, side * .72
+  );
+  thumb.root.rotation.set(-.30, side * .78, side * -.62);
+  const cuffSeam = add(new THREE.TorusGeometry(.086, .006, 6, 18), sleeveMaterial, [0, 0, -.067], [Math.PI / 2, 0, 0]);
+  cuffSeam.castShadow = false;
+  let parts = 0;
+  rig.traverse(function (object) { if (object.isMesh) parts++; });
+  return { rig: rig, fingers: fingers, thumb: thumb, parts: parts };
 }
-function updateFirstPersonHands(delta){
-  if(!firstPersonHands||!camera)return;
-  const visible=gameStarted&&tapeModal.hidden&&!activeInfo&&!discoverOpen&&pauseLayer.hidden&&!(renderer&&renderer.xr&&renderer.xr.isPresenting);
-  firstPersonHands.visible=visible;runtimeDiagnostics.firstPersonHandsVisible=visible;if(!visible)return;
-  const desired=tapeFocus?1:0;
-  if(prefersReducedMotion)handTargetProgress=desired;else handTargetProgress+=(desired-handTargetProgress)*(1-Math.exp(-Math.max(0,delta)*11));
-  const reach=THREE.MathUtils.clamp(handTargetProgress,0,1),now=performance.now(),elapsed=now-handSwipeStartedAt;
-  const swipe=!prefersReducedMotion&&elapsed>=0&&elapsed<360?Math.sin(elapsed/360*Math.PI)*handSwipeDirection:0;
-  const speed=playerVelocity?Math.min(1,playerVelocity.length()/4.5):0,step=prefersReducedMotion?0:Math.sin(now*.009)*speed*.018;
-  leftHandRig.position.set(-.46+reach*.12+swipe*.08,-.64+reach*.08+step,-.91-reach*.035);
-  rightHandRig.position.set(.46-reach*.25-swipe*.14,-.64+reach*.18-step,-.91-reach*.12);
-  leftHandRig.rotation.set(-.03+reach*.08,0,.08-reach*.18+swipe*.16);
-  rightHandRig.rotation.set(-.04+reach*.12,0,-.08+reach*.25-swipe*.24);
-  if(rightHandFingers)rightHandFingers.rotation.x=reach*-.18+Math.abs(swipe)*-.07;
+
+function poseHandRig(hand, closure, swipe) {
+  if (!hand) return;
+  const grip = THREE.MathUtils.clamp(closure, 0, 1);
+  hand.fingers.forEach(function (finger, index) {
+    const curl = grip * (finger.lengthBias || 1);
+    finger.root.rotation.x = .035 + curl * .47;
+    finger.middle.rotation.x = curl * .68;
+    finger.distal.rotation.x = curl * .48;
+    finger.root.rotation.z = (index - 1.5) * .018 * (1 - grip) + swipe * (index < 2 ? .035 : -.025);
+  });
+  hand.thumb.root.rotation.x = -.30 + grip * .54;
+  hand.thumb.middle.rotation.x = grip * .60;
+  hand.thumb.distal.rotation.x = grip * .42;
 }
-function browseAdjacentRecord(direction){
-  if(!tapeFocus||!tapeFocus.segment||!tapeFocus.rackId){showToast("AIM AT A RECORD IN A BIN FIRST.");return null;}
-  const peers=(tapeFocus.segment.userData.tapeRecords||[]).filter(r=>r.rackId===tapeFocus.rackId&&matchesBrowseSelection(r)).sort((a,b)=>a.localZ-b.localZ);
-  if(peers.length<2){showToast("NO OTHER MATCHING RECORDS IN THIS BIN.");return null;}
-  const current=peers.indexOf(tapeFocus),step=Number(direction)<0?-1:1,next=peers[(Math.max(0,current)+step+peers.length)%peers.length];
-  tapeFocus=next;handBrowseLockUntil=performance.now()+1800;handBrowseLockYaw=yaw;handBrowseLockPitch=pitch;
-  handSwipeDirection=step;handSwipeStartedAt=performance.now();runtimeDiagnostics.handBrowseCount++;
-  updateFocusPrompt(next);crosshair.classList.add("is-targeting");showToast("THUMBING THROUGH · "+next.movie.title);
-  return {title:next.movie.title,artist:next.movie.artist,rackId:next.rackId,position:peers.indexOf(next)+1,count:peers.length};
+
+function buildFirstPersonHands() {
+  const sleeve = new THREE.MeshStandardMaterial({ color: 0x19384a, roughness: .88, metalness: .02, depthTest: false, depthWrite: false });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc28b68, roughness: .82, metalness: 0, depthTest: false, depthWrite: false });
+  const nails = new THREE.MeshStandardMaterial({ color: 0xd8b6a0, roughness: .68, metalness: 0, depthTest: false, depthWrite: false });
+  const palm = new RoundedBoxGeometry(.19, .095, .19, 4, .035);
+  const forearm = new RoundedBoxGeometry(.165, .16, .46, 4, .045);
+  const cuff = new RoundedBoxGeometry(.178, .17, .075, 4, .025);
+  const knuckle = new THREE.SphereGeometry(.018, 8, 6);
+  const fingerGeometrySet = {
+    proximal: new RoundedBoxGeometry(.032, .030, .086, 3, .010),
+    middle: new RoundedBoxGeometry(.028, .026, .068, 3, .009),
+    tip: new RoundedBoxGeometry(.024, .022, .048, 3, .008),
+    nail: getBoxGeometry(.018, .006, .023)
+  };
+  firstPersonHands = new THREE.Group();
+  firstPersonHands.name = "first-person-vinyl-browsing-hands";
+  firstPersonHands.visible = false;
+  const left = createHandRig(-1, sleeve, skin, nails, palm, forearm, cuff, fingerGeometrySet, knuckle);
+  const right = createHandRig(1, sleeve, skin, nails, palm, forearm, cuff, fingerGeometrySet, knuckle);
+  leftHandData = left;
+  rightHandData = right;
+  leftHandRig = left.rig;
+  rightHandRig = right.rig;
+  firstPersonHands.add(leftHandRig, rightHandRig);
+  firstPersonHands.userData.parts = left.parts + right.parts;
+  camera.add(firstPersonHands);
+  runtimeDiagnostics.firstPersonHandsParts = firstPersonHands.userData.parts;
+}
+
+function updateFirstPersonHands(delta) {
+  if (!firstPersonHands || !camera) return;
+  const isHolding = Boolean(selectedTapeRecord && selectedTapeRecord.isHeld && selectedTapeDisplay && selectedTapeDisplay.visible);
+  const isReturning = Boolean(selectedTapeAnimation && selectedTapeAnimation.returning);
+  const visible = gameStarted && (tapeModal.hidden || isHolding || isReturning) &&
+    !activeInfo && !discoverOpen && pauseLayer.hidden &&
+    !(renderer && renderer.xr && renderer.xr.isPresenting);
+  firstPersonHands.visible = visible;
+  runtimeDiagnostics.firstPersonHandsVisible = visible;
+  if (!visible) return;
+  const desiredReach = tapeFocus && !isHolding ? 1 : 0;
+  if (prefersReducedMotion) handTargetProgress = desiredReach;
+  else handTargetProgress += (desiredReach - handTargetProgress) * (1 - Math.exp(-Math.max(0, delta) * 11));
+  const desiredGrip = isHolding || isReturning ? 1 : 0;
+  if (prefersReducedMotion) handGripProgress = desiredGrip;
+  else handGripProgress += (desiredGrip - handGripProgress) * (1 - Math.exp(-Math.max(0, delta) * 15));
+  const reach = THREE.MathUtils.clamp(handTargetProgress, 0, 1);
+  const grip = THREE.MathUtils.clamp(handGripProgress, 0, 1);
+  const now = performance.now();
+  const elapsed = now - handSwipeStartedAt;
+  const swipe = !prefersReducedMotion && elapsed >= 0 && elapsed < 360 ?
+    Math.sin(elapsed / 360 * Math.PI) * handSwipeDirection : 0;
+  const speed = playerVelocity ? Math.min(1, playerVelocity.length() / 4.5) : 0;
+  const step = prefersReducedMotion ? 0 : Math.sin(now * .009) * speed * .018;
+  leftHandRig.position.set(-.46 + reach * .12 + grip * .045 + swipe * .08, -.64 + reach * .08 + grip * .10 + step, -.91 - reach * .035 - grip * .08);
+  rightHandRig.position.set(.46 - reach * .25 - grip * .12 - swipe * .14, -.64 + reach * .18 + grip * .12 - step, -.91 - reach * .12 - grip * .13);
+  leftHandRig.rotation.set(-.03 + reach * .08 + grip * .10, 0, .08 - reach * .18 + swipe * .16 - grip * .08);
+  rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16, 0, -.08 + reach * .25 - swipe * .24 + grip * .12);
+  poseHandRig(leftHandData, grip * .68 + reach * .10, swipe * .35);
+  poseHandRig(rightHandData, grip * .96 + reach * .14, swipe);
+}
+function browseAdjacentRecord(direction) {
+  if (!tapeFocus || !tapeFocus.segment || !tapeFocus.rackId) {
+    showToast("AIM AT A RECORD IN A BIN FIRST.");
+    return null;
+  }
+  const peers = (tapeFocus.segment.userData.tapeRecords || [])
+    .filter(function (record) { return record.rackId === tapeFocus.rackId && matchesBrowseSelection(record); })
+    .sort(function (a, b) { return a.localZ - b.localZ; });
+  if (peers.length < 2) {
+    showToast("NO OTHER MATCHING RECORDS IN THIS BIN.");
+    return null;
+  }
+  const previous = tapeFocus;
+  const current = peers.indexOf(previous);
+  const step = Number(direction) < 0 ? -1 : 1;
+  const next = peers[(Math.max(0, current) + step + peers.length) % peers.length];
+  setTapeFocus(next);
+  previous.browseShift += -step * .075;
+  previous.browseYaw += step * .075;
+  next.browseShift += step * .10;
+  next.browseYaw += -step * .09;
+  rackMotionRecords.add(previous);
+  rackMotionRecords.add(next);
+  handBrowseLockUntil = performance.now() + 1800;
+  handBrowseLockYaw = yaw;
+  handBrowseLockPitch = pitch;
+  handSwipeDirection = step;
+  handSwipeStartedAt = performance.now();
+  runtimeDiagnostics.handBrowseCount++;
+  updateFocusPrompt(next);
+  crosshair.classList.add("is-targeting");
+  showToast("THUMBING THROUGH · " + next.movie.title);
+  return {
+    title: next.movie.title,
+    artist: next.movie.artist,
+    rackId: next.rackId,
+    position: peers.indexOf(next) + 1,
+    count: peers.length
+  };
 }
 function buildSegment(index, plasterTexture) {
   const group=new THREE.Group();
@@ -1815,20 +1975,29 @@ function buildSegment(index, plasterTexture) {
         localX:side*1.89,localY:1.55,localZ:records.length > 1 ? -1.60+col*spacing : 0,
         frontRotationY:side<0?Math.PI/2:-Math.PI/2,
         rackId:rack.id,rackLabel:rack.label,rackSide:side,
-        segment:group,anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1
+        segment:group,anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1,
+        focusPull:0,browseShift:0,browseYaw:0,isHeld:false
       };
       group.userData.tapeRecords.push(item);allTapes.push(item);
     }
-    ["A–B","C–F","G–L","M–R","S–Z"].forEach(function(label,i){
-      const textureIndex=index*10+i;
-      const texture=makeDividerTexture(label,textureIndex);
-      const dividerMaterial=getSharedStoreMaterial("divider:"+label+":"+(textureIndex%2),function(){
-        return new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+    const dividerLetters = [];
+    for (let dividerIndex = 0; dividerIndex < Math.max(0, records.length - 1); dividerIndex++) {
+      const nextRecord = records[dividerIndex + 1];
+      const label = String(nextRecord.title || "?").trim().charAt(0).toUpperCase() || "?";
+      dividerLetters.push(label);
+      const textureIndex = index * 10 + dividerIndex;
+      const texture = makeDividerTexture(label, textureIndex);
+      const dividerMaterial = getSharedStoreMaterial("divider:" + label + ":" + (textureIndex % 2), function () {
+        return new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
       });
-      const divider=new THREE.Mesh(getPlaneGeometry(.40,.20),dividerMaterial);
-      divider.position.set(side*1.47,1.09,-1.55+i*.78);
-      divider.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(divider);
-    });
+      const divider = new THREE.Mesh(getPlaneGeometry(.30,.18), dividerMaterial);
+      const spacing = records.length > 1 ? 3.20 / (records.length - 1) : 0;
+      const dividerZ = -1.60 + (dividerIndex + .5) * spacing;
+      divider.position.set(side * 1.47, 1.09, dividerZ);
+      divider.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      group.add(divider);
+    }
+    group.userData.rackSections[group.userData.rackSections.length - 1].dividerLetters = dividerLetters;
     if(side>0){
       const pane=new THREE.Mesh(getPlaneGeometry(4.18,1.72),glassMaterial);
       pane.position.set(4.20,2.80,0);pane.rotation.y=-Math.PI/2;group.add(pane);
@@ -1863,7 +2032,8 @@ function buildSegment(index, plasterTexture) {
       const item={
         movie:record,canvas:posterCanvases[movieIndex],movieIndex:movieIndex,isFrontCover:true,side:0,
         localX:-.48+n*.48,localY:1.55,localZ:-1.84,frontRotationY:0,segment:group,
-        anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1
+        anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1,
+        focusPull:0,browseShift:0,browseYaw:0,isHeld:false
       };
       group.userData.tapeRecords.push(item);allTapes.push(item);
     }
@@ -1924,28 +2094,75 @@ function buildSegment(index, plasterTexture) {
 
 function updateTapeMarkerPosition(record) {
   if (!record.markerMesh) return;
-  const x = record.localX + (record.side < 0 ? .03 : -.03);
-  const z = record.segment.position.z + record.localZ;
-  record.markerMesh.position.set(x, record.localY, z);
-  record.markerMesh.rotation.y = record.frontRotationY;
+  const normalX = record.side < 0 ? 1 : (record.side > 0 ? -1 : 0);
+  const x = record.localX + normalX * (.03 + (record.focusPull || 0));
+  const z = record.segment.position.z + record.localZ + (record.browseShift || 0);
+  record.markerMesh.position.set(x, record.isHeld ? -100 : record.localY, z);
+  record.markerMesh.rotation.y = record.frontRotationY + (record.browseYaw || 0);
+  record.markerMesh.visible = !record.isHeld;
 }
 
 function updateTapeRecordMatrices(record, touchedMeshes) {
-  const worldZ = record.segment.position.z + record.localZ;
-  const identity = new THREE.Quaternion();
+  const worldZ = record.segment.position.z + record.localZ + (record.browseShift || 0);
+  const normalX = record.side < 0 ? 1 : (record.side > 0 ? -1 : 0);
+  const pull = record.focusPull || 0;
+  const visibleY = record.isHeld ? -100 : record.localY;
   const unitScale = new THREE.Vector3(1, 1, 1);
-  const bodyPosition = new THREE.Vector3(record.localX, record.localY, worldZ);
-  const bodyQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, record.frontRotationY, 0));
+  const bodyPosition = new THREE.Vector3(record.localX + normalX * pull, visibleY, worldZ);
+  const bodyQuaternion = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(0, record.frontRotationY + (record.browseYaw || 0), 0)
+  );
   const bodyMatrix = new THREE.Matrix4().compose(bodyPosition, bodyQuaternion, unitScale);
   tapeBodyMesh.setMatrixAt(record.bodyInstanceId, bodyMatrix);
 
-  const frontX = record.localX + (record.side < 0 ? .026 : -.026);
-  const frontPosition = new THREE.Vector3(frontX, record.localY, worldZ);
-  const frontQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, record.frontRotationY, 0));
-  const frontMatrix = new THREE.Matrix4().compose(frontPosition, frontQuaternion, unitScale);
+  const frontX = record.localX + normalX * (pull + (normalX ? .026 : 0));
+  const frontPosition = new THREE.Vector3(frontX, visibleY, worldZ);
+  const frontMatrix = new THREE.Matrix4().compose(frontPosition, bodyQuaternion.clone(), unitScale);
   record.frontMesh.setMatrixAt(record.frontInstanceId, frontMatrix);
   touchedMeshes.add(record.frontMesh);
   updateTapeMarkerPosition(record);
+}
+
+function syncTapeRecordMatrix(record) {
+  if (!record || !tapeBodyMesh || !record.frontMesh) return;
+  const touched = new Set();
+  updateTapeRecordMatrices(record, touched);
+  tapeBodyMesh.instanceMatrix.needsUpdate = true;
+  touched.forEach(function (mesh) { mesh.instanceMatrix.needsUpdate = true; });
+}
+
+function updateRackBrowseMotion(delta) {
+  if (!rackMotionRecords.size) return;
+  const response = 1 - Math.exp(-Math.max(0, delta) * 15);
+  Array.from(rackMotionRecords).forEach(function (record) {
+    const targetPull = record === tapeFocus && !record.isHeld ? .075 : 0;
+    const beforePull = record.focusPull || 0;
+    const beforeShift = record.browseShift || 0;
+    const beforeYaw = record.browseYaw || 0;
+    record.focusPull = beforePull + (targetPull - beforePull) * response;
+    const damping = Math.exp(-Math.max(0, delta) * 10.5);
+    record.browseShift = beforeShift * damping;
+    record.browseYaw = beforeYaw * damping;
+    if (Math.abs(record.focusPull - beforePull) > .0005 ||
+        Math.abs(record.browseShift - beforeShift) > .0005 ||
+        Math.abs(record.browseYaw - beforeYaw) > .0005) {
+      syncTapeRecordMatrix(record);
+    }
+    if (Math.abs(record.focusPull - targetPull) < .001 &&
+        Math.abs(record.browseShift) < .002 && Math.abs(record.browseYaw) < .002) {
+      record.focusPull = targetPull;
+      record.browseShift = 0;
+      record.browseYaw = 0;
+      if (targetPull === 0) rackMotionRecords.delete(record);
+    }
+  });
+}
+
+function setTapeFocus(record) {
+  if (tapeFocus === record) return;
+  if (tapeFocus) rackMotionRecords.add(tapeFocus);
+  tapeFocus = record || null;
+  if (tapeFocus) rackMotionRecords.add(tapeFocus);
 }
 
 function updateTapeInstancesForSegment(segment) {
@@ -2152,6 +2369,7 @@ function buildSelectedTapeDisplay() {
 
 function presentTapeInWorld(record) {
   if (!selectedTapeDisplay || !record) return;
+  if (selectedTapeRecord && selectedTapeRecord !== record) finishTapeReturn(selectedTapeRecord);
   selectedTapeRecord = record;
   const movieIndex = record.movieIndex;
   const movie = record.movie;
@@ -2181,16 +2399,20 @@ function presentTapeInWorld(record) {
   );
   const startQuaternion = camera.quaternion.clone().invert().multiply(worldTapeRotation);
   const isSmallViewport = window.innerWidth < 760;
-  const targetPosition = isSmallViewport ? new THREE.Vector3(-.26, .02, -1.95) : new THREE.Vector3(-.38, .02, -1.88);
+  const targetPosition = isSmallViewport ?
+    new THREE.Vector3(-.22, -.10, -1.02) :
+    new THREE.Vector3(-.30, -.10, -1.08);
   const targetQuaternion = new THREE.Quaternion().setFromEuler(
     new THREE.Euler(-.025, -.12, -.035, "YXZ")
   );
   selectedTapeDisplay.visible = true;
   selectedTapeDisplay.position.copy(startPosition);
   selectedTapeDisplay.quaternion.copy(startQuaternion);
-  selectedTapeDisplay.scale.setScalar(.22);
+  selectedTapeDisplay.scale.setScalar(.54);
   selectedTapeIsFlipped = false;
-  const targetScale = isSmallViewport ? .68 : 1.05;
+  const targetScale = .54;
+  record.isHeld = true;
+  syncTapeRecordMatrix(record);
   if (prefersReducedMotion) {
     selectedTapeDisplay.position.copy(targetPosition);
     selectedTapeDisplay.quaternion.copy(targetQuaternion);
@@ -2204,10 +2426,52 @@ function presentTapeInWorld(record) {
       targetPosition: targetPosition,
       startQuaternion: startQuaternion.clone(),
       targetQuaternion: targetQuaternion,
-      startScale: .22,
+      startScale: .54,
       targetScale: targetScale
     };
   }
+}
+
+function finishTapeReturn(record) {
+  if (selectedTapeDisplay) selectedTapeDisplay.visible = false;
+  if (record) {
+    record.isHeld = false;
+    syncTapeRecordMatrix(record);
+  }
+  if (selectedTapeRecord === record) selectedTapeRecord = null;
+  selectedTapeAnimation = null;
+}
+
+function beginTapeReturnAnimation() {
+  const record = selectedTapeRecord;
+  if (!record || !selectedTapeDisplay || !selectedTapeDisplay.visible || prefersReducedMotion) {
+    finishTapeReturn(record);
+    return;
+  }
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld(true);
+  record.segment.updateMatrixWorld(true);
+  const worldPosition = record.segment.localToWorld(
+    new THREE.Vector3(record.localX, record.localY, record.localZ)
+  );
+  const targetPosition = camera.worldToLocal(worldPosition.clone());
+  const worldRotation = record.segment.quaternion.clone().multiply(
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, record.frontRotationY, 0))
+  );
+  const targetQuaternion = camera.quaternion.clone().invert().multiply(worldRotation);
+  selectedTapeAnimation = {
+    startTime: performance.now(),
+    duration: 520,
+    startPosition: selectedTapeDisplay.position.clone(),
+    targetPosition: targetPosition,
+    startQuaternion: selectedTapeDisplay.quaternion.clone(),
+    targetQuaternion: targetQuaternion,
+    startScale: selectedTapeDisplay.scale.x,
+    targetScale: .54,
+    returning: true,
+    record: record
+  };
+  showToast("RETURNING TO ORIGINAL CRATE · " + record.movie.title);
 }
 
 function updateSelectedTapeAnimation() {
@@ -2219,7 +2483,10 @@ function updateSelectedTapeAnimation() {
   selectedTapeDisplay.quaternion.slerpQuaternions(animation.startQuaternion, animation.targetQuaternion, eased);
   const scale = THREE.MathUtils.lerp(animation.startScale, animation.targetScale, eased);
   selectedTapeDisplay.scale.setScalar(scale);
-  if (progress >= 1) selectedTapeAnimation = null;
+  if (progress >= 1) {
+    if (animation.returning) finishTapeReturn(animation.record);
+    else selectedTapeAnimation = null;
+  }
 }
 
 function toggleCoverSide() {
@@ -2256,6 +2523,7 @@ function toggleCoverSide() {
 function openTape(tape) {
   if (!tape || !tape.movie) return;
   if (tapeModal.hidden) tapeReturnFocus = document.activeElement;
+  if (selectedTapeAnimation && selectedTapeAnimation.returning) finishTapeReturn(selectedTapeRecord);
   releaseGameplayInputs();
   const record=tape.movie;
   const cover=document.getElementById("detailCover");
@@ -2418,7 +2686,9 @@ function updateFocusPrompt(record) {
   const movie = record && record.movie ? record.movie : null;
   focusRecordTitle.textContent = movie ? movie.title : "";
   focusRecordArtist.textContent = movie ? movie.artist : "";
-  focusPromptAction.textContent = isTouchDevice ? "USE FLIP ARROWS · TAP BROWSE" : "SCROLL TO FLIP THROUGH BIN · CLICK / E TO TAKE";
+  focusPromptAction.textContent = isTouchDevice ?
+    "USE ARROWS TO THUMB · TAP PICK UP" :
+    "SCROLL TO THUMB THROUGH BIN · CLICK / E TO PICK UP";
   if(touchBrowsePrevious)touchBrowsePrevious.hidden=!movie;
   if(touchBrowseNext)touchBrowseNext.hidden=!movie;
   focusPrompt.hidden = !movie;
@@ -2449,7 +2719,7 @@ function matchesBrowseSelection(record) {
 
 function cycleBrowseGenre() {
   browseGenreIndex = (browseGenreIndex + 1) % browseGenreOptions.length;
-  tapeFocus = null;
+  setTapeFocus(null);
   updateFocusPrompt(null);
   updateBrowseSelectors();
   const count = getBrowseResultCount();
@@ -2459,7 +2729,7 @@ function cycleBrowseGenre() {
 
 function cycleBrowseLetters() {
   browseLetterIndex = (browseLetterIndex + 1) % browseLetterOptions.length;
-  tapeFocus = null;
+  setTapeFocus(null);
   updateFocusPrompt(null);
   updateBrowseSelectors();
   const count = getBrowseResultCount();
@@ -2559,16 +2829,18 @@ function closeTapePanel() {
   tapeReturnFocus = null;
   tapeModal.hidden = true;
   tapeModal.classList.remove("is-opening");
-  if (selectedTapeDisplay) selectedTapeDisplay.visible = false;
+  if (selectedTapeRecord && selectedTapeDisplay && selectedTapeDisplay.visible) {
+    beginTapeReturnAnimation();
+  } else {
+    finishTapeReturn(selectedTapeRecord);
+  }
   crosshair.classList.remove("is-targeting");
-  selectedTapeAnimation = null;
-  selectedTapeRecord = null;
   selectedTapeIsFlipped = false;
   document.getElementById("flipCover").setAttribute("aria-pressed", "false");
   document.getElementById("flipCover").innerHTML = "FLIP RECORD <b>↻</b>";
   document.getElementById("detailCoverFrame").classList.remove("is-flipped");
   focusPrompt.hidden = true;
-  tapeFocus = null;
+  setTapeFocus(null);
   updateFocusPrompt(null);
   restoreDialogFocus(focusTarget);
   if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
@@ -2593,7 +2865,7 @@ function closeInformation() {
   activeInfo = false;
   document.getElementById("informationModal").hidden = true;
   focusPrompt.hidden = true;
-  tapeFocus = null;
+  setTapeFocus(null);
   updateFocusPrompt(null);
   restoreDialogFocus(focusTarget);
   if (gameStarted && !isTouchDevice && tapeModal.hidden && !e2eMode) requestGamePointerLock();
@@ -3634,7 +3906,9 @@ function updatePlayer(delta) {
   if (!Number.isFinite(delta) || delta < 0) delta = 1 / 60;
   delta = THREE.MathUtils.clamp(delta, 0, .05);
   const inVR = renderer.xr.isPresenting;
-  if (!gameStarted || !tapeModal.hidden || activeInfo || discoverOpen || !pauseLayer.hidden || (!isTouchDevice && !pointerLocked && !inVR)) return;
+  if (!gameStarted || !tapeModal.hidden || activeInfo || discoverOpen || !pauseLayer.hidden ||
+      (selectedTapeAnimation && selectedTapeAnimation.returning) ||
+      (!isTouchDevice && !pointerLocked && !inVR)) return;
   if (!Number.isFinite(yaw)) yaw = 0;
   if (!Number.isFinite(pitch)) pitch = -0.065;
   if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
@@ -3744,7 +4018,7 @@ function updateFocus() {
     if(matchesBrowseSelection(record)){next=record;break;}
   }
   if(next!==tapeFocus){
-    tapeFocus=next;
+    setTapeFocus(next);
     updateFocusPrompt(tapeFocus);
     crosshair.classList.toggle("is-targeting",Boolean(tapeFocus));
     if(tapeFocus && tapeFocus.anomaly && survivalMode) {
@@ -3783,6 +4057,7 @@ function animate() {
     }
     updatePlayer(delta);
     updateSelectedTapeAnimation();
+    updateRackBrowseMotion(delta);
     animationFrameCount++;
     if ((animationFrameCount & 1) === 0) updateAmbientDust(delta * 2);
     if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo && !discoverOpen) updateFocus();
