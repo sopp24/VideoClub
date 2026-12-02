@@ -41,6 +41,7 @@ const runtimeDiagnostics = {
   handBrowseGesture: "rest",
   handSupportGrip: 0,
   handGripAdjustment: 0,
+  discExtractionProgress: 0,
   discoveryResults: 0
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
@@ -220,6 +221,7 @@ if (e2eMode) {
       browseGesture: runtimeDiagnostics.handBrowseGesture,
       supportGrip: runtimeDiagnostics.handSupportGrip,
       gripAdjustment: runtimeDiagnostics.handGripAdjustment,
+      discGripProgress: Number(selectedTapeDiscProgress.toFixed(3)),
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
     };
   };
@@ -235,6 +237,15 @@ if (e2eMode) {
       handlingPhase: selectedTapeAnimation ? (selectedTapeAnimation.returning ? "returning" :
         (selectedTapeAnimation.arcHeight ? "lifting" : "turning")) : (record && record.isHeld ? "held" : "rest"),
       handlingLift: selectedTapeAnimation ? Number((selectedTapeAnimation.currentLiftOffset || 0).toFixed(3)) : 0,
+      handlingArcHeight: selectedTapeAnimation ? Number((selectedTapeAnimation.arcHeight || 0).toFixed(3)) : 0,
+      handlingArcLateral: selectedTapeAnimation ? Number((selectedTapeAnimation.arcLateral || 0).toFixed(3)) : 0,
+      discExtracted: selectedTapeDiscExtracted,
+      discExtractionProgress: Number(selectedTapeDiscProgress.toFixed(3)),
+      discPosition: selectedTapeDisc ? {
+        x: Number(selectedTapeDisc.position.x.toFixed(3)),
+        y: Number(selectedTapeDisc.position.y.toFixed(3)),
+        z: Number(selectedTapeDisc.position.z.toFixed(3))
+      } : null,
       displayVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null,
       motionRecords: rackMotionRecords.size,
@@ -371,7 +382,7 @@ if (e2eMode) {
       pauseHidden: pauseLayer.hidden
     };
   };
-  debugApi.testVisibilityLifecycle = function () {
+  debugApi.testVisibilityLifecycle = async function () {
     if (!gameStarted || !renderer || !clock || renderer.xr.isPresenting) {
       return { executed: false, reason: "visibility-test-not-available" };
     }
@@ -382,13 +393,20 @@ if (e2eMode) {
     handleDocumentVisibilityChange(false);
     const resumed = !renderLoopSuspendedForVisibility && !runtimeDiagnostics.renderLoopSuspended;
     const timerRestored = sessionTimerPaused === timerWasPaused;
+    const frameBeforeResume = runtimeDiagnostics.frameCount;
+    // A real tab visibility change spans browser frames. Wait across two RAF
+    // boundaries so the test verifies the WebGL loop restarts, not just its flags.
+    await new Promise(resolve => window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(resolve)));
+    const renderResumed = runtimeDiagnostics.frameCount > frameBeforeResume;
     return {
       executed: true,
       suspended: suspended,
       timerPausedWhileHidden: timerPausedWhileHidden,
       resumed: resumed,
       timerRestored: timerRestored,
-      passed: suspended && timerPausedWhileHidden && resumed && timerRestored
+      renderResumed: renderResumed,
+      passed: suspended && timerPausedWhileHidden && resumed && timerRestored && renderResumed
     };
   };
   debugApi.testShadowFollow = function () {
@@ -821,7 +839,14 @@ let selectedTapeFront = null;
 let selectedTapeBack = null;
 let selectedTapeSpine = null;
 let selectedTapeDisc = null;
+let selectedTapeDiscAnimation = null;
+let selectedTapeDiscExtracted = false;
+let selectedTapeDiscProgress = 0;
 let selectedTapeAnimation = null;
+const selectedTapeDiscHomePosition = new THREE.Vector3(.08, -.012, .006);
+const selectedTapeDiscExtractedPosition = new THREE.Vector3(.31, -.018, .052);
+const selectedTapeDiscHomeRotation = new THREE.Euler(0, 0, 0);
+const selectedTapeDiscExtractedRotation = new THREE.Euler(.06, .18, -.045);
 let selectedTapeRecord = null;
 let selectedTapeIsFlipped = false;
 let firstPersonHands = null, leftHandRig = null, rightHandRig = null;
@@ -1994,6 +2019,7 @@ function updateFirstPersonHands(delta) {
   else handGripProgress += (desiredGrip - handGripProgress) * (1 - Math.exp(-Math.max(0, delta) * 15));
   const reach = THREE.MathUtils.clamp(handTargetProgress, 0, 1);
   const grip = THREE.MathUtils.clamp(handGripProgress, 0, 1);
+  const discGrip = THREE.MathUtils.clamp(selectedTapeDiscProgress, 0, 1);
   const handlingRecord = isHolding || isReturning;
   const now = performance.now();
   const elapsed = now - handSwipeStartedAt;
@@ -2030,8 +2056,8 @@ function updateFirstPersonHands(delta) {
   }
   const follow = isHolding || isReturning ? grip : reach;
   const restLeftX = -.46 + swipe * .08, restRightX = .46 - swipe * .14;
-  const targetLeftX = anchor ? anchor.x - .155 : restLeftX;
-  const targetRightX = anchor ? anchor.x + .155 : restRightX;
+  const targetLeftX = anchor ? anchor.x - .155 + discGrip * .31 : restLeftX;
+  const targetRightX = anchor ? anchor.x + .155 + discGrip * .31 : restRightX;
   // The left palm supports the lower edge; the right hand pinches the side.
   // Their contact points are intentionally offset instead of mirroring each other.
   const targetLeftY = anchor ? anchor.y - (handlingRecord ? .158 : .12) : restY;
@@ -2060,7 +2086,7 @@ function updateFirstPersonHands(delta) {
   poseHandRig(leftHandData, grip * .78 + reach * .10, swipe * .08,
     reach * .10 + browseProgress * .18, handlingRecord ? grip : 0);
   poseHandRig(rightHandData, grip * .82 + reach * .14, swipe,
-    reach * .18 + browseProgress * .82 + grip * .22);
+    reach * .18 + browseProgress * .82 + grip * .22 + discGrip * .18);
 }
 function browseAdjacentRecord(direction) {
   if (!tapeFocus || !tapeFocus.segment || !tapeFocus.rackId) {
@@ -2693,16 +2719,102 @@ function buildSelectedTapeDisplay() {
       roughness: .22, metalness: .16, clearcoat: .72, clearcoatRoughness: .16
     })
   );
-  selectedTapeDisc.position.set(.08, -.012, .006);
+  selectedTapeDisc.position.copy(selectedTapeDiscHomePosition);
+  selectedTapeDisc.rotation.copy(selectedTapeDiscHomeRotation);
   selectedTapeDisc.renderOrder = 22;
   selectedTapeDisplay.add(selectedTapeDisc);
   camera.add(selectedTapeDisplay);
+}
+
+function updateVinylHandlingControls() {
+  const extractButton = document.getElementById("extractVinyl");
+  const flipButton = document.getElementById("flipCover");
+  const discAnimating = Boolean(selectedTapeDiscAnimation);
+  const sleeveMoving = Boolean(selectedTapeAnimation && !selectedTapeAnimation.returning);
+  if (extractButton) {
+    extractButton.disabled = !selectedTapeRecord || sleeveMoving || discAnimating;
+    extractButton.setAttribute("aria-pressed", String(selectedTapeDiscExtracted));
+    extractButton.innerHTML = selectedTapeDiscExtracted ? "RETURN VINYL <b>↩</b>" : "REMOVE VINYL <b>↗</b>";
+  }
+  if (flipButton) flipButton.disabled = selectedTapeDiscExtracted || discAnimating;
+}
+
+function resetSelectedTapeDisc() {
+  selectedTapeDiscAnimation = null;
+  selectedTapeDiscExtracted = false;
+  selectedTapeDiscProgress = 0;
+  runtimeDiagnostics.discExtractionProgress = 0;
+  if (selectedTapeDisc) {
+    selectedTapeDisc.position.copy(selectedTapeDiscHomePosition);
+    selectedTapeDisc.rotation.copy(selectedTapeDiscHomeRotation);
+  }
+  updateVinylHandlingControls();
+}
+
+function toggleVinylExtraction() {
+  if (!selectedTapeDisc || !selectedTapeDisplay || !selectedTapeDisplay.visible || !selectedTapeRecord) return;
+  if (selectedTapeAnimation || selectedTapeDiscAnimation) {
+    showToast("LET THE SLEEVE SETTLE BEFORE MOVING THE VINYL.");
+    return;
+  }
+  const extracting = !selectedTapeDiscExtracted;
+  const targetPosition = (extracting ? selectedTapeDiscExtractedPosition : selectedTapeDiscHomePosition).clone();
+  const targetRotation = (extracting ? selectedTapeDiscExtractedRotation : selectedTapeDiscHomeRotation).clone();
+  if (prefersReducedMotion) {
+    selectedTapeDisc.position.copy(targetPosition);
+    selectedTapeDisc.rotation.copy(targetRotation);
+    selectedTapeDiscExtracted = extracting;
+    selectedTapeDiscProgress = extracting ? 1 : 0;
+    runtimeDiagnostics.discExtractionProgress = selectedTapeDiscProgress;
+    selectedTapeDiscAnimation = null;
+    updateVinylHandlingControls();
+  } else {
+    selectedTapeDiscAnimation = {
+      startTime: performance.now(),
+      duration: 720,
+      startPosition: selectedTapeDisc.position.clone(),
+      targetPosition: targetPosition,
+      startRotation: selectedTapeDisc.rotation.clone(),
+      targetRotation: targetRotation,
+      startProgress: selectedTapeDiscProgress,
+      targetProgress: extracting ? 1 : 0,
+      extracting: extracting
+    };
+    selectedTapeDiscExtracted = extracting;
+    updateVinylHandlingControls();
+  }
+  showToast(extracting ?
+    "LIFT THE VINYL BY ITS OUTER EDGE · KEEP FINGERS OFF THE GROOVES" :
+    "GUIDE THE VINYL BACK INTO ITS PAPER SLEEVE");
+}
+
+function updateSelectedTapeDiscAnimation() {
+  if (!selectedTapeDiscAnimation || !selectedTapeDisc) return;
+  const animation = selectedTapeDiscAnimation;
+  const progress = THREE.MathUtils.clamp(
+    (performance.now() - animation.startTime) / animation.duration, 0, 1
+  );
+  const eased = THREE.MathUtils.smoothstep(progress, 0, 1);
+  selectedTapeDisc.position.lerpVectors(animation.startPosition, animation.targetPosition, eased);
+  selectedTapeDisc.rotation.set(
+    THREE.MathUtils.lerp(animation.startRotation.x, animation.targetRotation.x, eased),
+    THREE.MathUtils.lerp(animation.startRotation.y, animation.targetRotation.y, eased),
+    THREE.MathUtils.lerp(animation.startRotation.z, animation.targetRotation.z, eased)
+  );
+  selectedTapeDiscProgress = THREE.MathUtils.lerp(animation.startProgress, animation.targetProgress, eased);
+  runtimeDiagnostics.discExtractionProgress = Number(selectedTapeDiscProgress.toFixed(3));
+  if (progress >= 1) {
+    selectedTapeDiscProgress = animation.targetProgress;
+    selectedTapeDiscAnimation = null;
+    updateVinylHandlingControls();
+  }
 }
 
 function presentTapeInWorld(record) {
   if (!selectedTapeDisplay || !record) return;
   if (selectedTapeRecord && selectedTapeRecord !== record) finishTapeReturn(selectedTapeRecord);
   selectedTapeRecord = record;
+  resetSelectedTapeDisc();
   const movieIndex = record.movieIndex;
   const movie = record.movie;
   selectedTapeFront.material.map = posterTextures[movieIndex] || posterTextures[0];
@@ -2772,6 +2884,7 @@ function presentTapeInWorld(record) {
       currentLiftOffset: 0
     };
   }
+  updateVinylHandlingControls();
 }
 
 function finishTapeReturn(record) {
@@ -2794,6 +2907,7 @@ function finishTapeReturn(record) {
   }
   if (selectedTapeRecord === record) selectedTapeRecord = null;
   selectedTapeAnimation = null;
+  resetSelectedTapeDisc();
 }
 
 function beginTapeReturnAnimation() {
@@ -2876,12 +2990,17 @@ function updateSelectedTapeAnimation() {
       if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
     } else {
       selectedTapeAnimation = null;
+      updateVinylHandlingControls();
     }
   }
 }
 
 function toggleCoverSide() {
   if (!selectedTapeDisplay || !selectedTapeDisplay.visible) return;
+  if (selectedTapeDiscExtracted || selectedTapeDiscAnimation) {
+    showToast("RETURN THE VINYL TO ITS SLEEVE BEFORE FLIPPING SIDES.");
+    return;
+  }
   const button = document.getElementById("flipCover");
   selectedTapeIsFlipped = !selectedTapeIsFlipped;
   const currentPosition = selectedTapeDisplay.position.clone();
@@ -3217,6 +3336,7 @@ function restoreDialogFocus(target) {
 
 function closeTapePanel() {
   const focusTarget = tapeReturnFocus;
+  resetSelectedTapeDisc();
   tapeReturnFocus = null;
   tapeModal.hidden = true;
   tapeModal.classList.remove("is-opening");
@@ -3991,6 +4111,7 @@ function setup() {
   });
   document.getElementById("touchPause").addEventListener("click", pauseExperience);
   document.getElementById("flipCover").addEventListener("click", toggleCoverSide);
+  document.getElementById("extractVinyl").addEventListener("click", toggleVinylExtraction);
   document.getElementById("genreFilter").addEventListener("click", cycleBrowseGenre);
   document.getElementById("letterFilter").addEventListener("click", cycleBrowseLetters);
   updateBrowseSelectors();
@@ -4449,6 +4570,7 @@ function animate() {
     }
     updatePlayer(delta);
     updateSelectedTapeAnimation();
+    updateSelectedTapeDiscAnimation();
     updateRackBrowseMotion(delta);
     animationFrameCount++;
     if ((animationFrameCount & 1) === 0) updateAmbientDust(delta * 2);
