@@ -419,7 +419,6 @@ let selectedTapeDisc = null;
 let selectedTapeAnimation = null;
 let selectedTapeRecord = null;
 let selectedTapeIsFlipped = false;
-const backCoverTextures = new Map();
 const anomalyFound = new Set();
 const browseGenreOptions = [
   { label: "ROCK / ALT", pattern: /ROCK|ALT/ },
@@ -1532,7 +1531,6 @@ function collectAnomaly(index) {
 }
 
 function makeBackCoverTexture(record, index) {
-  if(backCoverTextures.has(index))return backCoverTextures.get(index);
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
   const ctx=canvas.getContext("2d");const colors=palette[index%palette.length];
   const gradient=ctx.createLinearGradient(0,0,512,512);
@@ -1560,7 +1558,7 @@ function makeBackCoverTexture(record, index) {
   ctx.fillText(String(record.year||"")+"  ·  33⅓ RPM  ·  12-INCH LP",38,475,436);
   for(let n=0;n<34;n++)ctx.fillRect(412+n*1.6,438,1+(n%4===0?2:0),34);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
-  backCoverTextures.set(index,texture);return texture;
+  return texture;
 }
 
 function makeVinylTexture(record,index){
@@ -1600,10 +1598,16 @@ function presentTapeInWorld(record) {
   const movieIndex = record.movieIndex;
   const movie = record.movie;
   selectedTapeFront.material.map = posterTextures[movieIndex] || posterTextures[0];
-  selectedTapeDisc.material.map = makeVinylTexture(movie,movieIndex);
+  const previousDiscTexture = selectedTapeDisc.material.map;
+  const nextDiscTexture = makeVinylTexture(movie,movieIndex);
+  selectedTapeDisc.material.map = nextDiscTexture;
+  if (previousDiscTexture && previousDiscTexture !== nextDiscTexture) previousDiscTexture.dispose();
   selectedTapeDisc.material.needsUpdate = true;
   selectedTapeFront.material.needsUpdate = true;
-  selectedTapeBack.material.map = makeBackCoverTexture(movie, movieIndex);
+  const previousBackTexture = selectedTapeBack.material.map;
+  const nextBackTexture = makeBackCoverTexture(movie, movieIndex);
+  selectedTapeBack.material.map = nextBackTexture;
+  if (previousBackTexture && previousBackTexture !== nextBackTexture) previousBackTexture.dispose();
   selectedTapeBack.material.needsUpdate = true;
   selectedTapeSpine.material.color.setHex(0xd8d2c2);
   selectedTapeSpine.material.needsUpdate = true;

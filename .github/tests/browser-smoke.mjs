@@ -131,6 +131,23 @@ try {
   if (!returnButtonInView) throw new Error("Desktop: RETURN TO BIN remains outside the visible detail panel after scrolling.");
   await returnButton.evaluate(button => button.click());
   await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
+
+  const textureBaseline = (await snapshot(desktopPage)).textures;
+  for (let cycle = 0; cycle < 5; cycle++) {
+    const repeatedRecord = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
+    if (!repeatedRecord) throw new Error("Desktop: repeated record preview could not be opened.");
+    await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
+    await desktopPage.waitForTimeout(90);
+    await desktopPage.locator("#closeTapeBottom").evaluate(button => button.click());
+    await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
+    await desktopPage.waitForTimeout(90);
+  }
+  const texturesAfterBrowsing = (await snapshot(desktopPage)).textures;
+  if (texturesAfterBrowsing > textureBaseline + 2) {
+    throw new Error("Desktop: repeated record browsing accumulated GPU textures: " + JSON.stringify({
+      before: textureBaseline, after: texturesAfterBrowsing
+    }));
+  }
   await desktopPage.locator("#hudInfoButton").click();
   await desktopPage.waitForFunction(() => !document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
   await desktopPage.locator("#closeInfo").click({ noWaitAfter: true });
