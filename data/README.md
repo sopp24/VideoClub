@@ -18,7 +18,7 @@ The first discovery set contains two curated artists for each of the eight displ
 
 ## Runtime design
 
-The GitHub Pages site is static. Do not query MusicBrainz on every animation frame, do not fetch one record at a time while the player walks, and do not make the 3D scene depend on the API being online. The offline sync produces a local JSON snapshot; the later browser integration reads that file. Cover art is loaded lazily only for nearby records or the inspection panel, with a placeholder when unavailable.
+The GitHub Pages site is static. Do not query MusicBrainz on every animation frame, do not fetch one record at a time while the player walks, and do not make the 3D scene depend on the API being online. The offline sync produces a local JSON snapshot; the browser reads that file once before constructing the scene. The 3D cover textures then load progressively through a queue capped at three concurrent image requests (two on touch devices), using the 500px Cover Art Archive thumbnails. The existing per-album texture objects are updated in place, so every instanced jacket, wall display, entrance crate and selected-record model receives the real image without rebuilding the scene. Missing or failed images retain the generated house fallback.
 
 ## Identity and artwork rules
 
@@ -32,4 +32,4 @@ The GitHub Pages site is static. Do not query MusicBrainz on every animation fra
 
 ## Validation
 
-`catalog.schema.json` describes each normalized real release-group record. Run `node scripts/sync-catalog.mjs --self-test` for offline synchronizer regression checks. The browser smoke workflow runs these checks before the Playwright scene tests. The 48-record scene catalogue remains in place during this data phase; replacing it is deferred until the sourced snapshot has been checked and mapped to the scene's existing rack/instance structure.
+`catalog.schema.json` describes each normalized real release-group record. Run `node scripts/sync-catalog.mjs --self-test` for offline synchronizer regression checks. The browser smoke workflow runs these checks before the Playwright scene tests. The scene now consumes the validated 48-record snapshot directly. The eight physical rack IDs map to the existing store browsing groups; R&B and jazz share one top-level genre filter, while reggae/dub and soundtracks have their own filters. Pressing-specific label, format and track-list fields remain absent when the source has only provided release-group metadata.

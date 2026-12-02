@@ -22,7 +22,14 @@ const runtimeDiagnostics = {
   renderLoopSuspended: false,
   lastError: null,
   ambientDustPoints: 0,
-  ambientDustEnabled: false
+  ambientDustEnabled: false,
+  catalogueSource: "loading",
+  catalogueRecords: 0,
+  catalogueArtworkAvailable: 0,
+  catalogueArtworkMissing: 0,
+  realCoverArtLoaded: 0,
+  realCoverArtFailed: 0,
+  coverArtPending: 0
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
 
@@ -77,6 +84,12 @@ function getRuntimeSnapshot() {
     reducedMotion: prefersReducedMotion,
     ambientDustPoints: runtimeDiagnostics.ambientDustPoints,
     ambientDustEnabled: runtimeDiagnostics.ambientDustEnabled,
+    catalogueSource: runtimeDiagnostics.catalogueSource,
+    catalogueRecords: runtimeDiagnostics.catalogueRecords,
+    catalogueArtworkAvailable: runtimeDiagnostics.catalogueArtworkAvailable,
+    realCoverArtLoaded: runtimeDiagnostics.realCoverArtLoaded,
+    realCoverArtFailed: runtimeDiagnostics.realCoverArtFailed,
+    coverArtPending: runtimeDiagnostics.coverArtPending,
     averageFrameMs: runtimeDiagnostics.averageFrameMs,
     fps: runtimeDiagnostics.fps,
     qualityScale: Number(renderQualityScale.toFixed(2)),
@@ -94,6 +107,29 @@ function getRuntimeSnapshot() {
 
 const debugApi = { getSnapshot: getRuntimeSnapshot };
 if (e2eMode) {
+  debugApi.getCatalogueState = function () {
+    const counts = {};
+    recordLibrary.forEach(function (record) {
+      counts[record.rackId || record.genre] = (counts[record.rackId || record.genre] || 0) + 1;
+    });
+    return {
+      source: runtimeDiagnostics.catalogueSource,
+      count: recordLibrary.length,
+      uniqueReleaseGroups: new Set(recordLibrary.map(function (record) { return record.releaseGroupMbid; }).filter(Boolean)).size,
+      artworkAvailable: runtimeDiagnostics.catalogueArtworkAvailable,
+      artworkMissing: runtimeDiagnostics.catalogueArtworkMissing,
+      texturesLoaded: runtimeDiagnostics.realCoverArtLoaded,
+      texturesFailed: runtimeDiagnostics.realCoverArtFailed,
+      pending: runtimeDiagnostics.coverArtPending,
+      rackCounts: counts,
+      firstAlbum: recordLibrary[0] ? {
+        title: recordLibrary[0].title,
+        artist: recordLibrary[0].artist,
+        releaseGroupMbid: recordLibrary[0].releaseGroupMbid || null,
+        coverUrl: recordLibrary[0].coverUrl || null
+      } : null
+    };
+  };
   debugApi.startExperience = function () {
     beginExperience({ skipPointerLock: true });
     return getRuntimeSnapshot();
@@ -405,7 +441,7 @@ function showStartupError(error) {
   }
 }
 
-const recordLibrary = [
+let recordLibrary = [
   { title:"ABBEY ROAD", artist:"THE BEATLES", year:1969, genre:"ROCK / ALT", label:"APPLE RECORDS", sideA:"COME TOGETHER · SOMETHING · MAXWELL'S SILVER HAMMER · OH! DARLING", sideB:"OCTOPUS'S GARDEN · I WANT YOU · HERE COMES THE SUN · BECAUSE", overview:"The Beatles' final recorded studio album is built around a carefully sequenced first side and an extended medley on the second." },
   { title:"BADUIZM", artist:"ERYKAH BADU", year:1997, genre:"SOUL / JAZZ", label:"KEDAR RECORDS", sideA:"RIMSHOT · ON & ON · APPLE TREE · OTHERSIDE OF THE GAME", sideB:"CERTAINLY · 4 LEAF CLOVER · NO LOVE · TYRONE", overview:"A landmark neo-soul debut pairing warm live instrumentation, jazz phrasing and Erykah Badu's unmistakable voice." },
   { title:"BACK TO BLACK", artist:"AMY WINEHOUSE", year:2006, genre:"SOUL / POP", label:"ISLAND RECORDS", sideA:"REHAB · YOU KNOW I'M NO GOOD · ME & MR JONES", sideB:"BACK TO BLACK · LOVE IS A LOSING GAME · TEARS DRY ON THEIR OWN", overview:"A modern soul record shaped by classic girl-group arrangements, deep rhythm sections and candid songwriting." },
@@ -456,15 +492,114 @@ const recordLibrary = [
   { title:"808S & HEARTBREAK", artist:"KANYE WEST", year:2008, genre:"HIP-HOP / ELECTRONIC", label:"ROC-A-FELLA", sideA:"SAY YOU WILL · WELCOME TO HEARTBREAK · HEARTLESS · AMAZING", sideB:"LOVE LOCKDOWN · PARANOID · STREET LIGHTS · SEE YOU IN MY NIGHTMARES", overview:"A stark, electronic-leaning album built around drum machines, Auto-Tune and emotionally direct songwriting." }
 ];
 
-recordLibrary.forEach(function (record, index) {
-  record.format = "12-INCH LP · 33⅓ RPM";
-  record.code = "MR-" + String(index + 1).padStart(3, "0");
-  record.catalogueStatus = "BROWSE COPY · SAMPLE CATALOGUE";
-  record.coverUrl = "";
-  record.coverPosition = "center center";
-  record.staffPick = [0, 5, 10, 20, 36, 44].indexOf(index) !== -1;
-  record.rating = record.staffPick ? "STAFF PICK" : "33⅓ RPM";
+function prepareRecordLibrary(records) {
+  records.forEach(function (record, index) {
+    record.format = record.format || "12-INCH LP · 33⅓ RPM";
+    record.code = record.code || "MR-" + String(index + 1).padStart(3, "0");
+    record.catalogueStatus = record.catalogueStatus || "BROWSE COPY · SAMPLE CATALOGUE";
+    record.coverUrl = record.coverUrl || "";
+    record.posterUrl = record.posterUrl || record.coverUrl;
+    record.coverPosition = record.coverPosition || "center center";
+    if (typeof record.staffPick !== "boolean") {
+      record.staffPick = [0, 5, 10, 20, 36, 44].indexOf(index) !== -1;
+    }
+    record.rating = record.rating || (record.staffPick ? "STAFF PICK" : "33⅓ RPM");
+  });
+  return records;
+}
+prepareRecordLibrary(recordLibrary);
+
+const catalogueRackGenres = Object.freeze({
+  "rock-indie": "ROCK / ALT",
+  "hip-hop-rap": "HIP-HOP",
+  "rnb-soul": "SOUL / JAZZ",
+  "jazz-blues": "SOUL / JAZZ",
+  "electronic-dance": "ELECTRONIC",
+  "pop-new-wave": "POP",
+  "reggae-dub": "REGGAE / DUB",
+  "soundtracks-experimental": "SOUNDTRACKS"
 });
+
+async function loadSourcedCatalogue() {
+  try {
+    const response = await fetch(new URL("./data/catalog.json", import.meta.url), {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error("Catalogue snapshot returned HTTP " + response.status);
+    const snapshot = await response.json();
+    if (!Array.isArray(snapshot) || snapshot.length !== 48) {
+      throw new Error("Expected the validated 48-album catalogue snapshot.");
+    }
+    const seen = new Set();
+    const records = snapshot.map(function (item, index) {
+      if (!item || !/^[a-f0-9-]{36}$/i.test(item.releaseGroupMbid || "") ||
+          !item.title || !item.artist || !catalogueRackGenres[item.rackId]) {
+        throw new Error("Invalid sourced catalogue record at index " + index);
+      }
+      if (seen.has(item.releaseGroupMbid)) throw new Error("Duplicate release-group MBID " + item.releaseGroupMbid);
+      seen.add(item.releaseGroupMbid);
+      const artwork = item.artwork || {};
+      const sourceGenres = Array.isArray(item.genres) ? item.genres : [];
+      const tracks = Array.isArray(item.tracklist) ? item.tracklist : [];
+      const tracksForSide = function (side) {
+        return tracks.filter(function (track) {
+          const trackSide = String(track.side || track.position || "").trim().toUpperCase();
+          return trackSide === side || trackSide.startsWith(side + "-");
+        }).map(function (track) { return track.title; }).filter(Boolean).join(" · ");
+      };
+      const usableCover = artwork.status === "available" ?
+        (artwork.thumbnail500 || artwork.thumbnail250 || "") : "";
+      return {
+        title: String(item.title).trim(),
+        artist: String(item.artist).trim(),
+        year: item.year == null ? null : item.year,
+        genre: catalogueRackGenres[item.rackId],
+        label: item.label || "LABEL NOT LISTED",
+        sideA: tracksForSide("A"),
+        sideB: tracksForSide("B"),
+        overview: sourceGenres.length ?
+          "COMMUNITY STYLE TAGS · " + sourceGenres.slice(0, 6).join(" · ") +
+            ". Pressing-specific details are not part of this release-group entry." :
+          "No community style tags are recorded for this release group. Pressing-specific details are not verified.",
+        format: "ALBUM RELEASE · PRESSING NOT SPECIFIED",
+        code: "MB-" + item.releaseGroupMbid.slice(0, 8).toUpperCase(),
+        catalogueStatus: "SOURCED CATALOGUE · NOT LIVE STOCK",
+        coverUrl: usableCover,
+        posterUrl: usableCover,
+        coverPosition: "center center",
+        staffPick: false,
+        rating: "CATALOGUE ENTRY",
+        releaseGroupMbid: item.releaseGroupMbid,
+        rackId: item.rackId,
+        genres: sourceGenres,
+        artworkStatus: artwork.status || "missing",
+        artworkRightsNote: artwork.rightsNote || "Artwork rights remain with their respective rightsholders.",
+        artworkSourceReleaseUrl: artwork.sourceReleaseUrl || null,
+        catalogueEntityUrl: item.source && item.source.entityUrl ? item.source.entityUrl : null,
+        catalogueProvider: item.source && item.source.provider ? item.source.provider : "MusicBrainz"
+      };
+    });
+    recordLibrary = prepareRecordLibrary(records);
+    runtimeDiagnostics.catalogueSource = "MusicBrainz / Cover Art Archive";
+    runtimeDiagnostics.catalogueRecords = recordLibrary.length;
+    runtimeDiagnostics.catalogueArtworkAvailable = recordLibrary.filter(function (record) {
+      return record.artworkStatus === "available" && Boolean(record.posterUrl);
+    }).length;
+    runtimeDiagnostics.catalogueArtworkMissing = recordLibrary.length - runtimeDiagnostics.catalogueArtworkAvailable;
+    console.info("Midnight Records: sourced catalogue loaded.", {
+      albums: runtimeDiagnostics.catalogueRecords,
+      covers: runtimeDiagnostics.catalogueArtworkAvailable,
+      missingCovers: runtimeDiagnostics.catalogueArtworkMissing
+    });
+    return true;
+  } catch (error) {
+    runtimeDiagnostics.catalogueSource = "embedded fallback";
+    runtimeDiagnostics.catalogueRecords = recordLibrary.length;
+    console.warn("Midnight Records: sourced catalogue unavailable; embedded fallback retained.", error);
+    return false;
+  }
+}
 
 const palette = [
   ["#0e2930", "#d06a46", "#d3b88b"], ["#341c2c", "#b7474e", "#d7a76c"],
@@ -514,10 +649,12 @@ const browseGenreOptions = [
   { label: "HIP-HOP", pattern: /HIP-HOP/ },
   { label: "ELECTRONIC", pattern: /ELECTRONIC/ },
   { label: "POP", pattern: /POP/ },
+  { label: "REGGAE / DUB", pattern: /REGGAE|DUB/ },
+  { label: "SOUNDTRACKS", pattern: /SOUNDTRACK/ },
   { label: "ALL RECORDS", pattern: /.*/ }
 ];
 const browseLetterOptions = ["A-B", "C-F", "G-L", "M-R", "S-Z", "ALL"];
-let browseGenreIndex = 5;
+let browseGenreIndex = browseGenreOptions.length - 1;
 let browseLetterIndex = 5;
 const vrJumpStates = new WeakMap();
 
@@ -1018,8 +1155,66 @@ function makePoster(record, index) {
   lines.slice(0,3).forEach(function(part,i){ctx.fillText(part,256,447+i*31,454);});
   ctx.textAlign="left";ctx.font="600 13px monospace";ctx.fillStyle="rgba(244,239,223,.82)";ctx.fillText(String(record.year)+"  ·  33⅓ RPM  ·  STEREO",30,482);
   for(let n=0;n<1600;n++){ctx.fillStyle="rgba(255,255,255,"+(seeded(index*2000+n,5)*.045)+")";ctx.fillRect(seeded(index*3000+n,1)*512,seeded(index*4000+n,4)*512,1,1);}
+  if (record.artworkStatus === "missing") {
+    ctx.fillStyle = "rgba(12,18,22,.86)";
+    ctx.fillRect(64, 305, 384, 44);
+    ctx.strokeStyle = "#d2b778";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(64, 305, 384, 44);
+    ctx.fillStyle = "#f3eddf";
+    ctx.font = "700 18px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("COVER ART NOT AVAILABLE", 256, 333);
+  }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
   posterCanvases.push(canvas);posterTextures.push(texture);return texture;
+}
+
+function loadRealCoverTextures() {
+  const queue = recordLibrary.map(function (record, index) {
+    return { index: index, url: record.posterUrl };
+  }).filter(function (item) { return typeof item.url === "string" && /^https:\/\//.test(item.url); });
+  runtimeDiagnostics.coverArtPending = queue.length;
+  if (!queue.length) return;
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin("anonymous");
+  const maximumConcurrent = isTouchDevice ? 2 : 3;
+  let nextIndex = 0;
+  let activeLoads = 0;
+  function pump() {
+    while (activeLoads < maximumConcurrent && nextIndex < queue.length) {
+      const item = queue[nextIndex++];
+      activeLoads++;
+      loader.load(item.url, function (loadedTexture) {
+        try {
+          const targetTexture = posterTextures[item.index];
+          if (!targetTexture) throw new Error("Poster texture was not ready for album index " + item.index);
+          // Keep the existing Texture object: every rack, wall poster and the close-up
+          // display already references it. Replacing only its image upgrades all instances.
+          targetTexture.image = loadedTexture.image;
+          targetTexture.colorSpace = THREE.SRGBColorSpace;
+          targetTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          targetTexture.needsUpdate = true;
+          runtimeDiagnostics.realCoverArtLoaded++;
+        } catch (error) {
+          runtimeDiagnostics.realCoverArtFailed++;
+          console.warn("Midnight Records: a cover texture could not be applied; generated fallback retained.", item.url, error);
+        } finally {
+          loadedTexture.dispose();
+          runtimeDiagnostics.coverArtPending = Math.max(0, runtimeDiagnostics.coverArtPending - 1);
+          activeLoads--;
+          pump();
+        }
+      }, undefined, function (error) {
+        runtimeDiagnostics.realCoverArtFailed++;
+        runtimeDiagnostics.coverArtPending = Math.max(0, runtimeDiagnostics.coverArtPending - 1);
+        activeLoads--;
+        console.warn("Midnight Records: cover image unavailable; generated fallback retained.", item.url, error);
+        pump();
+      });
+    }
+  }
+  pump();
 }
 
 function makeAnomalyTexture(anomalyIndex) {
@@ -1265,7 +1460,8 @@ function buildSegment(index, plasterTexture) {
   scannedMaterialTargets.tile.push(binInterior);
   const categories=[
     {label:"ROCK / ALT",match:/ROCK|ALT/},{label:"SOUL / JAZZ",match:/SOUL|JAZZ/},
-    {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/}
+    {label:"HIP-HOP",match:/HIP-HOP/},{label:"ELECTRONIC",match:/ELECTRONIC/},{label:"POP",match:/POP/},
+    {label:"REGGAE / DUB",match:/REGGAE|DUB/},{label:"SOUNDTRACKS",match:/SOUNDTRACK/}
   ];
   const spawnSection = Math.round(camera.position.z / SEGMENT_LENGTH);
   const sectionDistance = Math.abs(index - spawnSection);
@@ -1810,7 +2006,12 @@ function openTape(tape) {
   cover.src=record.coverUrl||tape.canvas.toDataURL("image/png");
   cover.alt = record.title + " album sleeve by " + record.artist;
   cover.style.objectPosition=record.coverPosition||"center center";
-  cover.onerror=function(){this.onerror=null;this.src=tape.canvas.toDataURL("image/png");this.style.objectPosition="center center";};
+  cover.onerror=function(){
+    this.onerror=null;
+    this.src=tape.canvas.toDataURL("image/png");
+    this.style.objectPosition="center center";
+    document.getElementById("detailCoverFrame").classList.remove("has-source-art");
+  };
 
   document.getElementById("detailCoverFrame").classList.toggle("has-source-art",Boolean(record.coverUrl));
   document.getElementById("coverSticker").hidden=!record.staffPick;
@@ -2925,6 +3126,7 @@ function setup() {
   window.addEventListener("resize", onResize);
   updateAnomalyCounter();
   loadPhotogrammetryTextures();
+  loadRealCoverTextures();
   renderer.shadowMap.needsUpdate = true;
   runtimeDiagnostics.ready = true;
   runtimeDiagnostics.lastError = null;
@@ -3300,8 +3502,10 @@ function animate() {
   }
 }
 
-try {
-  setup();
-} catch (error) {
-  showStartupError(error);
-}
+loadSourcedCatalogue().then(function () {
+  try {
+    setup();
+  } catch (error) {
+    showStartupError(error);
+  }
+}).catch(showStartupError);

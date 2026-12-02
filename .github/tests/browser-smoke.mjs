@@ -59,6 +59,33 @@ try {
     throw new Error("Desktop: the interactive canvas is not keyboard/screen-reader discoverable: " + JSON.stringify(canvasA11y));
   }
   if (initial.segmentCount !== 15) throw new Error("Desktop: expected 15 streamed aisle segments, got " + initial.segmentCount);
+  const catalogueState = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getCatalogueState());
+  const expectedRackCounts = {
+    "rock-indie": 6,
+    "hip-hop-rap": 6,
+    "rnb-soul": 6,
+    "jazz-blues": 6,
+    "electronic-dance": 6,
+    "pop-new-wave": 6,
+    "reggae-dub": 6,
+    "soundtracks-experimental": 6
+  };
+  if (catalogueState.source !== "MusicBrainz / Cover Art Archive" ||
+      catalogueState.count !== 48 || catalogueState.uniqueReleaseGroups !== 48 ||
+      catalogueState.artworkAvailable !== 46 || catalogueState.artworkMissing !== 2 ||
+      JSON.stringify(catalogueState.rackCounts) !== JSON.stringify(expectedRackCounts)) {
+    throw new Error("Desktop: sourced release-group catalogue or eight-rack mapping is incomplete: " + JSON.stringify(catalogueState));
+  }
+  await desktopPage.waitForFunction(() => {
+    const state = window.__MIDNIGHT_DEBUG__?.getCatalogueState?.();
+    return Boolean(state && state.texturesLoaded > 0);
+  }, null, { timeout: 30000 }).catch(() => {
+    throw new Error("Desktop: no real Cover Art Archive image was applied to the 3D sleeve textures.");
+  });
+  const hydratedCatalogue = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getCatalogueState());
+  if (!hydratedCatalogue.firstAlbum?.coverUrl?.includes("coverartarchive.org/")) {
+    throw new Error("Desktop: the first sourced album has no official Cover Art Archive front image URL.");
+  }
   const desktopDustProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testAmbientDust());
   if (!desktopDustProbe?.passed || desktopDustProbe.points !== 44) {
     throw new Error("Desktop: subtle ambient dust did not animate as a single low-density field: " + JSON.stringify(desktopDustProbe));
@@ -157,7 +184,7 @@ try {
   const filteredBrowse = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getBrowseState());
   const filteredLabel = await desktopPage.locator("#browseCount").textContent();
   if (filteredBrowse.genre !== "ROCK / ALT" || filteredBrowse.letter !== "A-B" ||
-      filteredBrowse.resultCount !== 1 || filteredLabel !== "1 ALBUM IN THIS VIEW") {
+      filteredBrowse.resultCount !== 3 || filteredLabel !== "3 ALBUMS IN THIS VIEW") {
     throw new Error("Desktop: genre/letter filters and visible result count are out of sync: " +
       JSON.stringify({ state: filteredBrowse, label: filteredLabel }));
   }
@@ -190,6 +217,15 @@ try {
   const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!opened) throw new Error("Desktop: record detail panel could not be opened");
   await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
+  const sourcedDetail = await desktopPage.evaluate(() => ({
+    title: document.querySelector("#detailTitle")?.textContent,
+    coverUrl: document.querySelector("#detailCover")?.getAttribute("src"),
+    sourcedArt: document.querySelector("#detailCoverFrame")?.classList.contains("has-source-art")
+  }));
+  if (sourcedDetail.title !== previewTarget.title ||
+      !sourcedDetail.coverUrl?.includes("coverartarchive.org/") || !sourcedDetail.sourcedArt) {
+    throw new Error("Desktop: inspecting a sourced album did not show its real cover-art URL: " + JSON.stringify(sourcedDetail));
+  }
   const initialDialogFocus = await desktopPage.evaluate(() => document.activeElement?.id);
   if (initialDialogFocus !== "flipCover") {
     throw new Error("Desktop: record dialog did not focus its first visible control: " + initialDialogFocus);
