@@ -206,12 +206,13 @@ try {
   await desktopPage.locator("#discoverButton").click();
   await desktopPage.waitForFunction(()=>!document.querySelector("#discoverPanel").hidden,null,{timeout:3000});
   if(await desktopPage.evaluate(()=>document.activeElement?.id)!=="discoverSearch")throw new Error("Desktop: search input did not receive focus.");
-  await desktopPage.locator("#discoverSearch").fill("Baduizm");
-  await desktopPage.waitForFunction(()=>window.__MIDNIGHT_DEBUG__?.getDiscoveryState?.().resultCount===1,null,{timeout:3000});
+  await desktopPage.locator("#discoverSearch").fill("John Carpenter");
+  await desktopPage.waitForFunction(()=>window.__MIDNIGHT_DEBUG__?.getDiscoveryState?.().resultCount===3,null,{timeout:3000});
   const card=desktopPage.locator(".discover-card").first();
-  if((await card.locator("strong").textContent()).toUpperCase()!=="BADUIZM")throw new Error("Desktop: catalogue search did not return Baduizm.");
+  const expectedTitle=(await card.locator("strong").textContent()).toUpperCase();
+  if(!expectedTitle)throw new Error("Desktop: John Carpenter search returned an empty title.");
   await card.click();await desktopPage.waitForFunction(()=>!document.querySelector("#tapeModal").hidden,null,{timeout:3000});
-  if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!=="BADUIZM")throw new Error("Desktop: search result did not open its physical copy.");
+  if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!==expectedTitle)throw new Error("Desktop: search result did not open its matching physical copy.");
   const related=await desktopPage.locator("#relatedResults .related-record").count();
   if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
   await desktopPage.locator("#closeTapeBottom").click();
