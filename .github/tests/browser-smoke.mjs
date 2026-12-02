@@ -59,6 +59,10 @@ try {
     throw new Error("Desktop: the interactive canvas is not keyboard/screen-reader discoverable: " + JSON.stringify(canvasA11y));
   }
   if (initial.segmentCount !== 15) throw new Error("Desktop: expected 15 streamed aisle segments, got " + initial.segmentCount);
+  const desktopDustProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testAmbientDust());
+  if (!desktopDustProbe?.passed || desktopDustProbe.points !== 44) {
+    throw new Error("Desktop: subtle ambient dust did not animate as a single low-density field: " + JSON.stringify(desktopDustProbe));
+  }
   if (initial.browseResultCount !== 48 || initial.browseGenre !== "ALL RECORDS" || initial.browseLetter !== "ALL") {
     throw new Error("Desktop: default browse state does not expose the full 48-record catalogue: " + JSON.stringify({
       genre: initial.browseGenre, letter: initial.browseLetter, count: initial.browseResultCount
@@ -301,6 +305,10 @@ try {
   if (!mobileInitial.reducedMotion) {
     throw new Error("Mobile: prefers-reduced-motion was not respected by the experience.");
   }
+  const mobileDustProbe = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.testAmbientDust());
+  if (!mobileDustProbe?.passed || mobileDustProbe.points !== 0) {
+    throw new Error("Mobile: ambient dust was not disabled for reduced-motion preference: " + JSON.stringify(mobileDustProbe));
+  }
   await mobilePage.waitForFunction(() => !document.querySelector("#touchControls").hidden, null, { timeout: 5000 });
   const mobileBefore = await snapshot(mobilePage);
   const touchButtons = await mobilePage.locator("#touchControls [data-key], #touchControls #touchRare, #touchControls #touchPause, #touchControls #touchInspect").evaluateAll(buttons =>
@@ -409,7 +417,7 @@ try {
   await degradedContext.close();
 
   if (failures.length) throw new Error(failures.join("\n"));
-  process.stdout.write("PASS: desktop render, contextual record targeting and catalogue counts, accessible dialog focus, gameplay shortcut isolation, reduced motion, visibility lifecycle, collision/jump physics, moving shadows, repeated texture cleanup, mobile multi-touch and degraded external-asset startup.\n");
+  process.stdout.write("PASS: desktop render, ambient dust motion and reduced-motion opt-out, contextual record targeting and catalogue counts, accessible dialog focus, gameplay shortcut isolation, reduced motion, visibility lifecycle, collision/jump physics, moving shadows, repeated texture cleanup, mobile multi-touch and degraded external-asset startup.\n");
 } catch (error) {
   if (desktopPage) {
     await fs.mkdir("test-results", { recursive: true });

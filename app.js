@@ -20,7 +20,9 @@ const runtimeDiagnostics = {
   focusRaycasts: 0,
   lastCollisionBoxesChecked: 0,
   renderLoopSuspended: false,
-  lastError: null
+  lastError: null,
+  ambientDustPoints: 0,
+  ambientDustEnabled: false
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
 
@@ -73,6 +75,8 @@ function getRuntimeSnapshot() {
     browseLetter: currentBrowseLetter(),
     browseResultCount: getBrowseResultCount(),
     reducedMotion: prefersReducedMotion,
+    ambientDustPoints: runtimeDiagnostics.ambientDustPoints,
+    ambientDustEnabled: runtimeDiagnostics.ambientDustEnabled,
     averageFrameMs: runtimeDiagnostics.averageFrameMs,
     fps: runtimeDiagnostics.fps,
     qualityScale: Number(renderQualityScale.toFixed(2)),
@@ -109,6 +113,42 @@ if (e2eMode) {
     updateFocusPrompt(record);
     crosshair.classList.add("is-targeting");
     return { title: record.movie.title, artist: record.movie.artist };
+  };
+  debugApi.testAmbientDust = function () {
+    if (prefersReducedMotion) {
+      return {
+        executed: true,
+        reducedMotion: true,
+        points: ambientDust ? ambientDust.geometry.attributes.position.count : 0,
+        passed: !ambientDust && runtimeDiagnostics.ambientDustPoints === 0
+      };
+    }
+    if (!ambientDust || !ambientDustBasePositions || !ambientDustPhases) {
+      return { executed: false, passed: false, reason: "ambient-dust-not-ready" };
+    }
+    const attribute = ambientDust.geometry.attributes.position;
+    const savedPositions = attribute.array.slice();
+    const savedBasePositions = ambientDustBasePositions.slice();
+    const savedTime = ambientDustTime;
+    ambientDustTime += 1.35;
+    updateAmbientDust(0);
+    const moved = attribute.array.some(function (value, index) {
+      return Math.abs(value - savedPositions[index]) > .00001;
+    });
+    const finite = attribute.array.every(Number.isFinite);
+    const pointCount = attribute.count;
+    attribute.array.set(savedPositions);
+    attribute.needsUpdate = true;
+    ambientDustBasePositions.set(savedBasePositions);
+    ambientDustTime = savedTime;
+    return {
+      executed: true,
+      reducedMotion: false,
+      points: pointCount,
+      moved: moved,
+      finite: finite,
+      passed: pointCount === (isTouchDevice ? 20 : 44) && moved && finite
+    };
   };
   debugApi.testVerticalPhysics = function () {
     if (!gameStarted || !camera) return { executed: false, reason: "game-not-started" };
@@ -662,6 +702,10 @@ function consolidateSegmentMeshes(group, shadowMaterials) {
 let scene;
 let camera;
 let clock;
+let ambientDust = null;
+let ambientDustBasePositions = null;
+let ambientDustPhases = null;
+let ambientDustTime = 0;
 let survivalMode = false;
 let gameStarted = false;
 let tapeFocus = null;
@@ -2261,6 +2305,97 @@ function buildEntranceFeatureWall() {
   return group;
 }
 
+
+function buildAmbientDust() {
+  if (prefersReducedMotion) return;
+  const count = isTouchDevice ? 20 : 44;
+  const positions = new Float32Array(count * 3);
+  ambientDustBasePositions = new Float32Array(count * 3);
+  ambientDustPhases = new Float32Array(count);
+  for (let index = 0; index < count; index++) {
+    const offset = index * 3;
+    const x = (seeded(index, 71) * 2 - 1) * 1.08;
+    const y = .88 + seeded(index, 73) * 2.92;
+    const z = camera.position.z - (4.5 + seeded(index, 79) * 19);
+    positions[offset] = ambientDustBasePositions[offset] = x;
+    positions[offset + 1] = ambientDustBasePositions[offset + 1] = y;
+    positions[offset + 2] = ambientDustBasePositions[offset + 2] = z;
+    ambientDustPhases[index] = seeded(index, 83) * Math.PI * 2;
+  }
+
+  // A tiny procedural soft-dot texture keeps the atmosphere asset-free and batched.
+  const textureSize = 16;
+  const pixels = new Uint8Array(textureSize * textureSize * 4);
+  for (let y = 0; y < textureSize; y++) {
+    for (let x = 0; x < textureSize; x++) {
+      const nx = ((x + .5) / textureSize) * 2 - 1;
+      const ny = ((y + .5) / textureSize) * 2 - 1;
+      const radius = Math.sqrt(nx * nx + ny * ny);
+      const alpha = Math.pow(Math.max(0, 1 - radius), 2.1);
+      const pixel = (y * textureSize + x) * 4;
+      pixels[pixel] = 255;
+      pixels[pixel + 1] = 247;
+      pixels[pixel + 2] = 229;
+      pixels[pixel + 3] = Math.round(alpha * 255);
+    }
+  }
+  const dustTexture = new THREE.DataTexture(pixels, textureSize, textureSize, THREE.RGBAFormat);
+  dustTexture.colorSpace = THREE.SRGBColorSpace;
+  dustTexture.magFilter = THREE.LinearFilter;
+  dustTexture.minFilter = THREE.LinearFilter;
+  dustTexture.generateMipmaps = false;
+  dustTexture.needsUpdate = true;
+
+  const geometry = new THREE.BufferGeometry();
+  const positionAttribute = new THREE.BufferAttribute(positions, 3);
+  positionAttribute.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute("position", positionAttribute);
+  const material = new THREE.PointsMaterial({
+    color: 0xd9c69d,
+    size: isTouchDevice ? .026 : .030,
+    map: dustTexture,
+    transparent: true,
+    opacity: .30,
+    alphaTest: .018,
+    depthWrite: false,
+    sizeAttenuation: true
+  });
+  ambientDust = new THREE.Points(geometry, material);
+  ambientDust.frustumCulled = false;
+  ambientDust.renderOrder = 1;
+  scene.add(ambientDust);
+  runtimeDiagnostics.ambientDustPoints = count;
+  runtimeDiagnostics.ambientDustEnabled = true;
+}
+
+function updateAmbientDust(delta) {
+  if (!ambientDust || !camera || prefersReducedMotion) return;
+  ambientDustTime += Number.isFinite(delta) ? Math.max(0, delta) : 0;
+  const attribute = ambientDust.geometry.attributes.position;
+  const cameraZ = camera.position.z;
+  for (let index = 0; index < ambientDustPhases.length; index++) {
+    const offset = index * 3;
+    const phase = ambientDustPhases[index];
+    const x = ambientDustBasePositions[offset];
+    const y = ambientDustBasePositions[offset + 1];
+    let z = ambientDustBasePositions[offset + 2];
+    if (z > cameraZ - 4.2) {
+      z = cameraZ - 19 - seeded(index, 89) * 8;
+      ambientDustBasePositions[offset + 2] = z;
+    } else if (z < cameraZ - 29) {
+      z = cameraZ - 7 - seeded(index, 97) * 4;
+      ambientDustBasePositions[offset + 2] = z;
+    }
+    attribute.setXYZ(
+      index,
+      x + Math.sin(ambientDustTime * .34 + phase) * .022,
+      y + Math.sin(ambientDustTime * .43 + phase * 1.7) * .028,
+      z + Math.cos(ambientDustTime * .24 + phase) * .014
+    );
+  }
+  attribute.needsUpdate = true;
+}
+
 function drawVisualFallback() {
   if (!visualFallback) return;
   const width = Math.max(1, window.innerWidth);
@@ -2604,6 +2739,7 @@ function setup() {
   buildWallPosterInstances();
   buildInstancedTapes();
   buildTitleLogo();
+  buildAmbientDust();
 
   const anomalyIndices = new Set();
   for (let i = 0; i < 38; i++) anomalyIndices.add(Math.floor(i * (allTapes.length - 1) / 37));
@@ -3099,6 +3235,7 @@ function animate() {
     updatePlayer(delta);
     updateSelectedTapeAnimation();
     animationFrameCount++;
+    if ((animationFrameCount & 1) === 0) updateAmbientDust(delta * 2);
     if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo) updateFocus();
     updateTimers();
     if ((animationFrameCount & 3) === 0) {
