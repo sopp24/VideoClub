@@ -19,6 +19,7 @@ const runtimeDiagnostics = {
   qualityScale: 1,
   focusRaycasts: 0,
   lastCollisionBoxesChecked: 0,
+  renderLoopSuspended: false,
   lastError: null
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
@@ -75,7 +76,9 @@ function getRuntimeSnapshot() {
     focusRaycasts: runtimeDiagnostics.focusRaycasts,
     lastCollisionBoxesChecked: runtimeDiagnostics.lastCollisionBoxesChecked,
     playerVerticalVelocity: Number.isFinite(verticalVelocity) ? Number(verticalVelocity.toFixed(3)) : null,
-    playerJumpHeight: Number.isFinite(jumpHeight) ? Number(jumpHeight.toFixed(3)) : null
+    playerJumpHeight: Number.isFinite(jumpHeight) ? Number(jumpHeight.toFixed(3)) : null,
+    renderLoopSuspended: renderLoopSuspendedForVisibility,
+    sessionTimerPaused: sessionTimerPaused
   };
 }
 
@@ -164,6 +167,26 @@ if (e2eMode) {
       } : null,
       gameStarted: gameStarted,
       pauseHidden: pauseLayer.hidden
+    };
+  };
+  debugApi.testVisibilityLifecycle = function () {
+    if (!gameStarted || !renderer || !clock || renderer.xr.isPresenting) {
+      return { executed: false, reason: "visibility-test-not-available" };
+    }
+    const timerWasPaused = sessionTimerPaused;
+    handleDocumentVisibilityChange(true);
+    const suspended = renderLoopSuspendedForVisibility && runtimeDiagnostics.renderLoopSuspended;
+    const timerPausedWhileHidden = sessionTimerPaused;
+    handleDocumentVisibilityChange(false);
+    const resumed = !renderLoopSuspendedForVisibility && !runtimeDiagnostics.renderLoopSuspended;
+    const timerRestored = sessionTimerPaused === timerWasPaused;
+    return {
+      executed: true,
+      suspended: suspended,
+      timerPausedWhileHidden: timerPausedWhileHidden,
+      resumed: resumed,
+      timerRestored: timerRestored,
+      passed: suspended && timerPausedWhileHidden && resumed && timerRestored
     };
   };
   debugApi.testShadowFollow = function () {
@@ -1875,6 +1898,50 @@ function resumeSessionTimer() {
   sessionTimerPaused = false;
 }
 
+let renderLoopSuspendedForVisibility = false;
+let resumeSessionTimerAfterVisibility = false;
+
+function handleDocumentVisibilityChange(isHidden) {
+  if (!renderer || !clock) return;
+
+  if (isHidden) {
+    // WebXR owns its own presentation lifecycle; do not interrupt a headset session.
+    if (renderer.xr && renderer.xr.isPresenting) return;
+    if (renderLoopSuspendedForVisibility) return;
+
+    clearTouchKeyPointers();
+    Object.keys(keys).forEach(function (code) { keys[code] = false; });
+    playerVelocity.set(0, 0, 0);
+    jumpRequested = false;
+    touchLook = null;
+
+    resumeSessionTimerAfterVisibility = gameStarted && !sessionTimerPaused &&
+      pauseLayer.hidden && tapeModal.hidden && !activeInfo;
+    if (resumeSessionTimerAfterVisibility) pauseSessionTimer();
+
+    renderLoopSuspendedForVisibility = true;
+    runtimeDiagnostics.renderLoopSuspended = true;
+    renderer.setAnimationLoop(null);
+    return;
+  }
+
+  if (!renderLoopSuspendedForVisibility) return;
+  renderLoopSuspendedForVisibility = false;
+  runtimeDiagnostics.renderLoopSuspended = false;
+
+  if (runtimeDiagnostics.ready && !visualFallbackActive &&
+      !(renderer.xr && renderer.xr.isPresenting)) {
+    clock.start();
+    renderer.setAnimationLoop(animate);
+  }
+
+  if (resumeSessionTimerAfterVisibility && gameStarted && sessionTimerPaused &&
+      pauseLayer.hidden && tapeModal.hidden && !activeInfo) {
+    resumeSessionTimer();
+  }
+  resumeSessionTimerAfterVisibility = false;
+}
+
 function updateTimers() {
   elapsedSeconds = sessionAccumulatedSeconds;
   if (gameStarted && !sessionTimerPaused && sessionResumeAt) {
@@ -2182,6 +2249,10 @@ function setup() {
   canvas.addEventListener("webglcontextlost", function (event) {
     event.preventDefault();
     renderer.setAnimationLoop(null);
+    runtimeDiagnostics.ready = false;
+    clearTouchKeyPointers();
+    Object.keys(keys).forEach(function (code) { keys[code] = false; });
+    playerVelocity.set(0, 0, 0);
     const reason = event.statusMessage || "Browser or GPU reset the WebGL context.";
     console.error("Midnight Records: WebGL context lost.", {
       reason: reason,
@@ -2199,9 +2270,15 @@ function setup() {
     visualFallback.hidden = true;
     cameraRecoveryAttempted = false;
     noDrawCallFrames = 0;
+    renderer.shadowMap.needsUpdate = true;
+    runtimeDiagnostics.ready = true;
     showToast("3D GRAPHICS RESTORED");
-    if (renderer && typeof renderer.setAnimationLoop === "function") {
+    if (renderer && typeof renderer.setAnimationLoop === "function" && !document.hidden) {
+      clock.start();
       renderer.setAnimationLoop(animate);
+    } else {
+      renderLoopSuspendedForVisibility = true;
+      runtimeDiagnostics.renderLoopSuspended = true;
     }
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2461,6 +2538,9 @@ function setup() {
     jumpRequested = false;
   };
   window.addEventListener("blur", clearHeldControls);
+  document.addEventListener("visibilitychange", function () {
+    handleDocumentVisibilityChange(document.hidden);
+  });
   document.addEventListener("pointerlockerror", function () {
     if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo) return;
     pauseSessionTimer();

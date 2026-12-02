@@ -80,6 +80,10 @@ try {
 
   const desktopEntry = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!desktopEntry?.gameStarted) throw new Error("Desktop: the experience did not enter gameplay state");
+  const visibilityProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testVisibilityLifecycle());
+  if (!visibilityProbe?.passed) {
+    throw new Error("Desktop: hidden-tab render/timer lifecycle failed: " + JSON.stringify(visibilityProbe));
+  }
   const verticalProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testVerticalPhysics());
   if (!verticalProbe?.passed) {
     throw new Error("Desktop: grounded height, jump apex or landing failed: " + JSON.stringify(verticalProbe));
@@ -110,6 +114,14 @@ try {
       after: afterWalk.camera
     }));
   }
+  const genreBefore = await desktopPage.locator("#genreFilter").textContent();
+  await desktopPage.keyboard.press("q");
+  const genreAfter = await desktopPage.locator("#genreFilter").textContent();
+  if (genreAfter === genreBefore) throw new Error("Desktop: Q did not cycle the genre selector.");
+  const letterBefore = await desktopPage.locator("#letterFilter").textContent();
+  await desktopPage.keyboard.press("z");
+  const letterAfter = await desktopPage.locator("#letterFilter").textContent();
+  if (letterAfter === letterBefore) throw new Error("Desktop: Z did not cycle the alphabetical selector.");
 
   const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!opened) throw new Error("Desktop: record detail panel could not be opened");
@@ -150,7 +162,7 @@ try {
   }
   await desktopPage.locator("#hudInfoButton").click();
   await desktopPage.waitForFunction(() => !document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
-  await desktopPage.locator("#closeInfo").click({ noWaitAfter: true });
+  await desktopPage.keyboard.press("Escape");
   await desktopPage.waitForFunction(() => document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
   await desktopContext.close();
 
@@ -186,14 +198,25 @@ try {
   if (!touchDown?.isTouchDevice || !touchDown.pressed.KeyW || touchDown.activeTouchPointers !== 1) {
     throw new Error("Mobile: forward pointerdown was not captured: " + JSON.stringify(touchDown));
   }
+  const fastWalkButton = mobilePage.locator('#touchControls [data-key="ShiftLeft"]');
+  await fastWalkButton.dispatchEvent("pointerdown", { pointerId: 8, pointerType: "touch", button: 0, buttons: 1 });
+  const multiTouch = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getInputState());
+  if (!multiTouch.pressed.KeyW || !multiTouch.pressed.ShiftLeft || multiTouch.activeTouchPointers !== 2) {
+    throw new Error("Mobile: simultaneous movement and fast-walk pointers were not tracked: " + JSON.stringify(multiTouch));
+  }
   await mobilePage.waitForTimeout(550);
   await mobilePage.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", {
     pointerId: 7, pointerType: "touch", button: 0, buttons: 0, bubbles: true
   })));
   const touchUp = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getInputState());
   const mobileAfter = await snapshot(mobilePage);
-  if (touchUp.pressed.KeyW || touchUp.activeTouchPointers !== 0) {
-    throw new Error("Mobile: released pointer left forward movement stuck: " + JSON.stringify(touchUp));
+  if (touchUp.pressed.KeyW || !touchUp.pressed.ShiftLeft || touchUp.activeTouchPointers !== 1) {
+    throw new Error("Mobile: releasing forward also released another held pointer: " + JSON.stringify(touchUp));
+  }
+  await mobilePage.evaluate(() => window.dispatchEvent(new Event("blur")));
+  const afterBlur = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getInputState());
+  if (afterBlur.pressed.ShiftLeft || afterBlur.activeTouchPointers !== 0) {
+    throw new Error("Mobile: blur left a touch control stuck: " + JSON.stringify(afterBlur));
   }
   if (!(mobileAfter.camera.z < mobileBefore.camera.z - 0.12)) {
     throw new Error("Mobile: touch forward control did not move the player: " + JSON.stringify({
@@ -214,7 +237,7 @@ try {
   await mobileContext.close();
 
   if (failures.length) throw new Error(failures.join("\n"));
-  process.stdout.write("PASS: desktop render, collision volumes, grounded jump/landing, moving shadow rig, pointer-lock movement, record detail, cover flip and mobile held-touch, rare-find, pause/resume controls.\n");
+  process.stdout.write("PASS: desktop render, visibility lifecycle, collision volumes, grounded jump/landing, moving shadow rig, keyboard browse filters, record detail, cover flip, repeated texture cleanup and mobile multi-touch/blur/rare-find/pause-resume controls.\n");
 } catch (error) {
   if (desktopPage) {
     await fs.mkdir("test-results", { recursive: true });
