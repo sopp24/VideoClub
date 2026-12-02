@@ -261,6 +261,14 @@ try {
   if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
   await desktopPage.locator("#closeTapeBottom").evaluate(button => button.click());
   await desktopPage.waitForFunction(()=>document.querySelector("#tapeModal").hidden,null,{timeout:3000});
+  await desktopPage.waitForFunction(() => {
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return rack && rack.returnAnimating && rack.handlingPhase === "returning";
+  }, null, { timeout: 2000 });
+  await desktopPage.waitForFunction(() => {
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return rack && rack.handlingPhase === "returning" && rack.handlingLift > .01;
+  }, null, { timeout: 2000 });
   try {
     await desktopPage.waitForFunction((expectedTitle) => {
       const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
@@ -373,10 +381,17 @@ try {
     return hands && hands.visible && hands.holding && hands.parts >= 40 &&
       rack && rack.holding && rack.sourceSlotHidden;
   }, null, { timeout: 3000 });
+  await desktopPage.waitForFunction(() => {
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return rack && rack.handlingPhase === "lifting" && rack.handlingLift > .02;
+  }, null, { timeout: 2000 });
   const pickupState = await desktopPage.evaluate(() => ({
     hands: window.__MIDNIGHT_DEBUG__.getHandsState(),
     rack: window.__MIDNIGHT_DEBUG__.getRackInteractionState()
   }));
+  if (pickupState.rack.handlingPhase !== "lifting" || pickupState.rack.handlingLift <= .02) {
+    throw new Error("Desktop: the sleeve did not follow its clearance arc while leaving the crate: " + JSON.stringify(pickupState.rack));
+  }
   if (pickupState.hands.heldTitle !== openProbe.title ||
       pickupState.rack.heldTitle !== openProbe.title) {
     throw new Error("Desktop: the physical sleeve held by the hands does not match the selected album: " + JSON.stringify(pickupState));
