@@ -41,13 +41,13 @@ function evenSample(items, count) {
 }
 function rackFor(genres, seed, racks) {
   const values = genres.map(norm);
-  for (const rack of [...racks].sort((a,b) => a.order - b.order)) {
-    const matches = (rack.match || []).map(norm);
-    if (values.some(value => matches.some(match => value === match || value.startsWith(match + ' ') || value.endsWith(' ' + match)))) {
-      return { rackId: rack.id, rackSource: 'musicbrainz-genre' };
-    }
+  const preferred = racks.find(rack => rack.id === seed.rackId);
+  if (!preferred) throw new Error('Unknown preferred rack on seed: ' + seed.rackId);
+  const matches = (preferred.match || []).map(norm);
+  if (values.some(value => matches.some(match => value === match || value.startsWith(match + ' ') || value.endsWith(' ' + match)))) {
+    return { rackId: preferred.id, rackSource: 'musicbrainz-genre' };
   }
-  return { rackId: seed.rackId, rackSource: 'editorial-seed' };
+  return { rackId: preferred.id, rackSource: 'editorial-seed' };
 }
 function yearOf(date) {
   const match = String(date || '').match(/^(\d{4})/);
@@ -55,12 +55,19 @@ function yearOf(date) {
   const year = Number(match[1]);
   return Number.isInteger(year) && year >= 1877 && year <= 2100 ? year : null;
 }
-function albumsOf(groups, count, allowSoundtrack = false) {
+function albumsOf(groups, count, allowSoundtrack = false, artistMbid = null) {
   const albums = groups.filter(x => String(x?.['primary-type'] || '').toLowerCase() === 'album')
     .filter(x => /^[a-f0-9-]{36}$/i.test(x?.id || '') && String(x?.title || '').trim())
     .filter(x => {
       const secondaryTypes = (x?.['secondary-types'] || []).map(norm);
       return secondaryTypes.length === 0 || (allowSoundtrack && secondaryTypes.every(type => type === 'soundtrack'));
+    })
+    .filter(x => {
+      if (!artistMbid) return true;
+      const creditedIds = [...new Set((x?.['artist-credit'] || [])
+        .filter(part => part && typeof part === 'object' && part.artist?.id)
+        .map(part => String(part.artist.id).toLowerCase()))];
+      return creditedIds.length === 0 || (creditedIds.includes(artistMbid.toLowerCase()) && creditedIds.length <= 2);
     })
     .sort((a,b) => String(a['first-release-date'] || '9999').localeCompare(String(b['first-release-date'] || '9999')) || String(a.title).localeCompare(String(b.title)));
   return evenSample(albums, count);
@@ -121,13 +128,22 @@ function selfTest() {
   assert.deepEqual(evenSample([0,1,2,3,4], 3), [0,2,4]);
   assert.equal(yearOf('1982-06-25'), 1982); assert.equal(yearOf('unknown'), null);
   const racks = [{id:'jazz-blues',order:4,match:['jazz','bebop']},{id:'rock-indie',order:1,match:['rock']}];
-  assert.deepEqual(rackFor(['bebop'],{rackId:'rock-indie'},racks),{rackId:'jazz-blues',rackSource:'musicbrainz-genre'});
-  assert.deepEqual(rackFor([],{rackId:'rock-indie'},racks),{rackId:'rock-indie',rackSource:'editorial-seed'});
+  assert.deepEqual(rackFor(['bebop','rock'],{rackId:'rock-indie'},racks),{rackId:'rock-indie',rackSource:'musicbrainz-genre'});
+  assert.deepEqual(rackFor(['bebop'],{rackId:'rock-indie'},racks),{rackId:'rock-indie',rackSource:'editorial-seed'});
+  assert.deepEqual(rackFor(['rock','pop'],{rackId:'jazz-blues'},racks),{rackId:'jazz-blues',rackSource:'editorial-seed'});
   const ids = ['12345678-1234-1234-1234-123456789ab1','12345678-1234-1234-1234-123456789ab2'];
   assert.deepEqual(albumsOf([
     {id:ids[0],title:'Live at the venue','primary-type':'Album','secondary-types':['Live']},
     {id:ids[1],title:'Studio LP','primary-type':'Album','secondary-types':[]}
   ],1).map(x=>x.title),['Studio LP']);
+  assert.deepEqual(albumsOf([
+    {id:ids[0],title:'Large ensemble LP','primary-type':'Album','secondary-types':[],'artist-credit':[
+      {artist:{id:ids[0]}},{artist:{id:ids[1]}},{artist:{id:'87654321-1234-1234-1234-123456789abc'}}
+    ]},
+    {id:ids[1],title:'Focused artist LP','primary-type':'Album','secondary-types':[],'artist-credit':[
+      {artist:{id:ids[0]}}
+    ]}
+  ],1,false,ids[0]).map(x=>x.title),['Focused artist LP']);
   assert.equal(albumsOf([
     {id:ids[0],title:'Original score','primary-type':'Album','secondary-types':['Soundtrack']}
   ],1,true).length,1);
@@ -194,7 +210,7 @@ async function findArtist(seed) {
 async function artistAlbums(mbid, count, allowSoundtrack = false) {
   const params = new URLSearchParams({artist:mbid,type:'album','release-group-status':'website-default',limit:'100',inc:'genres+tags+artist-credits',fmt:'json'});
   const data = await requestJson(MB + '/release-group?' + params,'MusicBrainz');
-  return albumsOf(data['release-groups'] || [],count,allowSoundtrack);
+  return albumsOf(data['release-groups'] || [],count,allowSoundtrack,mbid);
 }
 async function makeRecord(group, seed, stamp, racks) {
   const mbid = String(group.id).toLowerCase(), genres = genresOf(group), rack = rackFor(genres,seed,racks);

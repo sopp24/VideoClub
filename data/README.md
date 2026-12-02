@@ -8,7 +8,7 @@
 
 ## Static catalogue pipeline
 
-Run `node scripts/sync-catalog.mjs --per-rack 6` from the repository root to regenerate `data/catalog.json`. The synchronizer uses the verified MusicBrainz artist MBIDs pinned in `data/catalog-seeds.json`, browses their album release groups, prioritizes primary albums without secondary classifications such as live, compilation or remix, then selects a spread of dates from each eligible discography. The soundtrack rack also accepts releases explicitly tagged as soundtracks. Front-cover metadata is resolved through Cover Art Archive. It validates the complete result before atomically replacing the JSON snapshot.
+Run `node scripts/sync-catalog.mjs --per-rack 6` from the repository root to regenerate `data/catalog.json`. The synchronizer uses the verified MusicBrainz artist MBIDs pinned in `data/catalog-seeds.json`, browses their album release groups, prioritizes primary albums without secondary classifications such as live, compilation or remix, and retains credits led by the seeded artist (with at most one additional credited artist). The soundtrack rack also accepts releases explicitly tagged as soundtracks. It then selects a spread of dates from each eligible discography. Front-cover metadata is resolved through Cover Art Archive. It validates the complete result before atomically replacing the JSON snapshot.
 
 The pipeline uses Node's built-in `fetch`; no API key or browser-side network integration is required. MusicBrainz calls are serialized with a minimum 1.6-second interval, a descriptive User-Agent, timeout handling and exponential backoff on HTTP 429/503 responses. Cover Art Archive 404 responses are recorded as `status: missing`; transient API errors stop the sync rather than silently misclassifying artwork. The offline self-tests cover album-type filtering, soundtrack exceptions, URL normalization and the missing-cover fallback.
 
@@ -24,7 +24,7 @@ The GitHub Pages site is static. Do not query MusicBrainz on every animation fra
 
 - Use the MusicBrainz **release-group MBID** as the stable album identity; individual pressings remain separate release entities when needed.
 - Keep source URL and retrieval timestamp with each item.
-- Preserve the full genre/tag list; map a record to one primary display rack through `data/genre-racks.json`, without throwing away secondary styles. `rackSource` records whether that rack came from MusicBrainz tags or from the editorial seed fallback.
+- Preserve the full genre/tag list; map a record to one primary display rack through `data/genre-racks.json`, without throwing away secondary styles. The artist's curated seed rack takes precedence when broad crossover tags would otherwise send an LP to an unrelated bin; `rackSource` records whether MusicBrainz tags confirmed that preferred rack or the editorial seed supplied it.
 - Do not invent MBIDs, labels, track lists, cover URLs or rights statements. Fields unavailable from a release-group response remain absent or null.
 - Keep provider attribution and a rights note. Do not download or mirror cover image files into the repository unless their licence permits it.
 - Treat missing covers and ambiguous genre assignments as expected states. Ambiguous artist identity is not silently resolved: add a country or disambiguation to the seed.
