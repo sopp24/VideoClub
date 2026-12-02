@@ -213,6 +213,13 @@ try {
   await desktopPage.locator("#discoverSearch").fill("John Carpenter");
   await desktopPage.waitForFunction(()=>window.__MIDNIGHT_DEBUG__?.getDiscoveryState?.().resultCount===3,null,{timeout:3000});
   const card=desktopPage.locator(".discover-card").first();
+  const cardImageBox=await card.locator("img").evaluate(img=>({
+    width:Math.round(img.getBoundingClientRect().width),
+    height:Math.round(img.getBoundingClientRect().height)
+  }));
+  if(cardImageBox.width!==74||cardImageBox.height!==74) {
+    throw new Error("Desktop: catalogue card image did not reserve a fixed square layout box: "+JSON.stringify(cardImageBox));
+  }
   const expectedTitle=(await card.locator("strong").textContent()).toUpperCase();
   if(!expectedTitle)throw new Error("Desktop: John Carpenter search returned an empty title.");
   await card.scrollIntoViewIfNeeded();
