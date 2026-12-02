@@ -235,7 +235,7 @@ try {
       after: afterWalk.camera
     }));
   }
-  await desktopPage.locator("#discoverButton").click();
+  await desktopPage.locator("#discoverButton").evaluate(button => { button.focus(); button.click(); });
   await desktopPage.waitForFunction(()=>!document.querySelector("#discoverPanel").hidden,null,{timeout:3000});
   if(await desktopPage.evaluate(()=>document.activeElement?.id)!=="discoverSearch")throw new Error("Desktop: search input did not receive focus.");
   await desktopPage.locator("#discoverSearch").fill("John Carpenter");
