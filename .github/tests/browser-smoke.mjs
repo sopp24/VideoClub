@@ -49,6 +49,7 @@ try {
   desktopPage = await desktopContext.newPage();
   desktopPage.on("pageerror", error => failures.push("Desktop page error: " + error.message));
   await desktopPage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
+  await desktopPage.bringToFront();
   const initial = await waitForReady(desktopPage, "Desktop");
   const canvasA11y = await desktopPage.locator("#world").evaluate(canvas => ({
     tabIndex: canvas.tabIndex,
@@ -176,10 +177,11 @@ try {
       if (!api || typeof api.getSnapshot !== "function") return false;
       const snapshot = api.getSnapshot();
       return Number.isFinite(snapshot.frameCount) && snapshot.frameCount > previousFrames;
-    }, entryFrameCount, { timeout: 5000 });
+    }, entryFrameCount, { timeout: 8000, polling: 250 });
   } catch (error) {
     const diagnostic = await desktopPage.evaluate(() => ({
       apiType: typeof window.__MIDNIGHT_DEBUG__,
+      focusState: { visibilityState: document.visibilityState, hasFocus: document.hasFocus() },
       handsApiType: typeof window.__MIDNIGHT_DEBUG__?.getHandsState,
       hands: window.__MIDNIGHT_DEBUG__?.getHandsState?.() || null,
       snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
