@@ -231,7 +231,7 @@ try {
   if (!openProbe.opened || openProbe.modalHidden !== false) {
     throw new Error("Desktop: record detail panel did not open synchronously: " + JSON.stringify(openProbe));
   }
-  if (openProbe.title !== previewTarget.title ||
+  if (openProbe.title !== openProbe.opened ||
       !openProbe.coverUrl?.includes("coverartarchive.org/") || !openProbe.sourcedArt) {
     throw new Error("Desktop: inspecting a sourced album did not show its real cover-art URL: " + JSON.stringify(openProbe));
   }
