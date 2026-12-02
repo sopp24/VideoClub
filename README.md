@@ -60,3 +60,8 @@ The 48 album entries are a curated sample catalogue, not a live stock database. 
 ## Real vinyl catalogue foundation
 
 The catalogue migration is staged: the current 48-record scene remains intact while a MusicBrainz/Cover Art Archive data model and rack taxonomy are established. See [`data/README.md`](data/README.md), [`data/catalog.schema.json`](data/catalog.schema.json), and [`data/genre-racks.json`](data/genre-racks.json). The browser regression now reads the contextual prompt in the same browser task as its synthetic target, avoiding a frame-timing race.
+
+
+## Real vinyl catalogue pipeline
+
+The sourced catalogue foundation uses MusicBrainz release-group MBIDs and Cover Art Archive front-cover metadata. Run `node scripts/sync-catalog.mjs --per-rack 6` to rebuild `data/catalog.json`; GitHub Actions also syncs it when the seed or pipeline changes. The first curated seed covers eight racks and targets 48 real albums. Missing covers stay explicitly marked as missing. Metadata and artwork sources, non-commercial API limits, image rights notes and the static-runtime architecture are documented in [`data/README.md`](data/README.md).

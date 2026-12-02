@@ -2,23 +2,34 @@
 
 ## Sources
 
-- **MusicBrainz** is the canonical source for release-group identity, title, artist credit, release year, labels, formats, track lists and community genre/tag metadata. The public web service is free for non-commercial use, requires a meaningful User-Agent and must not be queried more than once per second per application.
-- **Cover Art Archive** is queried by MusicBrainz release-group MBID for front-cover metadata and image variants (250, 500 and original). A missing cover is a normal catalogue state, not a fatal error.
+- **MusicBrainz** is the canonical source for release-group identity, album title, artist credit, earliest release year and community genre/tag metadata. The public web service is free for non-commercial use only, requires a meaningful User-Agent and must not be queried more than once per second per application. Label, country, pressing format and track list belong to individual release records; this first snapshot deliberately does not invent those fields when it has only resolved a release group.
+- **Cover Art Archive** is queried by MusicBrainz release-group MBID for front-cover metadata and image variants (250, 500 and original). A missing front cover is a normal catalogue state, not a fatal error. Its metadata identifies the image and source release, but availability does not grant a blanket image-reuse licence.
 - **Discogs** is not used as the default image source. Its API terms distinguish CC0 metadata from restricted marketplace/user/image data; every image's rights and use case would need separate review.
+
+## Static catalogue pipeline
+
+Run `node scripts/sync-catalog.mjs --per-rack 6` from the repository root to regenerate `data/catalog.json`. The synchronizer resolves the artist names in `data/catalog-seeds.json` through MusicBrainz, browses album release groups, selects a small spread of dates from each artist's discography, and resolves front-cover metadata through Cover Art Archive. It validates the complete result before atomically replacing the JSON snapshot.
+
+The pipeline uses Node's built-in `fetch`; no API key or browser-side network integration is required. MusicBrainz calls are serialized with a minimum 1.1-second interval, a descriptive User-Agent, timeout handling and bounded retries. Cover Art Archive 404 responses are recorded as `status: missing`; transient API errors stop the sync rather than silently misclassifying artwork.
+
+GitHub Actions runs the sync when its seed, schema or synchronizer changes, and can also be started manually. It commits only the generated JSON snapshot. The sync job never runs during gameplay.
+
+The first discovery set contains two curated artists for each of the eight display racks. Six albums per rack are the initial target (48 in total), but the actual number can be lower if MusicBrainz has fewer usable release groups or an artist match is ambiguous. This is a curated starting selection, not the complete MusicBrainz database and not a statement of stock held by a real shop. Increase or change the seeds to expand the selection.
 
 ## Runtime design
 
-The GitHub Pages site is static. Do not query MusicBrainz on every animation frame, do not fetch one record at a time while the player walks, and do not make the 3D scene depend on the API being online. The intended flow is an offline catalogue sync that produces a versioned JSON snapshot, then a lightweight client-side loader that reads that local snapshot. Cover art is loaded lazily only for nearby records or the inspection panel, with a placeholder when unavailable.
+The GitHub Pages site is static. Do not query MusicBrainz on every animation frame, do not fetch one record at a time while the player walks, and do not make the 3D scene depend on the API being online. The offline sync produces a local JSON snapshot; the later browser integration reads that file. Cover art is loaded lazily only for nearby records or the inspection panel, with a placeholder when unavailable.
 
 ## Identity and artwork rules
 
 - Use the MusicBrainz **release-group MBID** as the stable album identity; individual pressings remain separate release entities when needed.
 - Keep source URL and retrieval timestamp with each item.
-- Preserve the full genre/tag list; map a record to one primary display rack through `data/genre-racks.json`, without throwing away secondary styles.
-- Never fabricate an MBID, label, track list, cover URL or rights statement.
-- Cover Art Archive availability does not itself grant a blanket copyright licence. Keep provider/source attribution and a rights note; do not mirror image files into the repository unless their licence permits it.
-- Treat missing covers and ambiguous genre assignments as expected states.
+- Preserve the full genre/tag list; map a record to one primary display rack through `data/genre-racks.json`, without throwing away secondary styles. `rackSource` records whether that rack came from MusicBrainz tags or from the editorial seed fallback.
+- Do not invent MBIDs, labels, track lists, cover URLs or rights statements. Fields unavailable from a release-group response remain absent or null.
+- Keep provider attribution and a rights note. Do not download or mirror cover image files into the repository unless their licence permits it.
+- Treat missing covers and ambiguous genre assignments as expected states. Ambiguous artist identity is not silently resolved: add a country or disambiguation to the seed.
+- **Commercial-use warning:** MusicBrainz explicitly limits free API access to non-commercial use. A commercial deployment must obtain the appropriate permission or choose a source whose terms cover that use. Cover image rights must be assessed separately.
 
 ## Validation
 
-`catalog.schema.json` defines the normalized record shape. The initial 48-record scene catalogue remains in place during this foundation phase; replacing it is deferred until the sourced snapshot has been validated. This avoids breaking the current rack geometry, instanced meshes, collision layout or controls before the new data has been checked.
+`catalog.schema.json` describes each normalized real release-group record. Run `node scripts/sync-catalog.mjs --self-test` for offline synchronizer regression checks. The browser smoke workflow runs these checks before the Playwright scene tests. The 48-record scene catalogue remains in place during this data phase; replacing it is deferred until the sourced snapshot has been checked and mapped to the scene's existing rack/instance structure.

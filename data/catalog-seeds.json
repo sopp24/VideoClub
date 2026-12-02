@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "description": "Curated artist discovery seeds for the first real catalogue snapshot. The final album and release-group metadata is resolved from MusicBrainz at sync time.",
+  "artists": [
+    { "artist": "Radiohead", "rackId": "rock-indie", "fallbackGenre": "alternative rock" },
+    { "artist": "Nirvana", "rackId": "rock-indie", "fallbackGenre": "grunge" },
+    { "artist": "Kendrick Lamar", "rackId": "hip-hop-rap", "fallbackGenre": "hip hop" },
+    { "artist": "Nas", "rackId": "hip-hop-rap", "fallbackGenre": "hip hop" },
+    { "artist": "Sade", "rackId": "rnb-soul", "fallbackGenre": "soul" },
+    { "artist": "D'Angelo", "rackId": "rnb-soul", "fallbackGenre": "neo soul" },
+    { "artist": "Miles Davis", "rackId": "jazz-blues", "fallbackGenre": "jazz" },
+    { "artist": "John Coltrane", "rackId": "jazz-blues", "fallbackGenre": "jazz" },
+    { "artist": "Daft Punk", "rackId": "electronic-dance", "fallbackGenre": "electronic" },
+    { "artist": "Aphex Twin", "rackId": "electronic-dance", "fallbackGenre": "electronic" },
+    { "artist": "Madonna", "rackId": "pop-new-wave", "fallbackGenre": "pop" },
+    { "artist": "Kate Bush", "rackId": "pop-new-wave", "fallbackGenre": "art pop" },
+    { "artist": "Bob Marley & The Wailers", "rackId": "reggae-dub", "fallbackGenre": "reggae" },
+    { "artist": "Jimmy Cliff", "rackId": "reggae-dub", "fallbackGenre": "reggae" },
+    { "artist": "Ennio Morricone", "rackId": "soundtracks-experimental", "fallbackGenre": "soundtrack" },
+    { "artist": "John Carpenter", "rackId": "soundtracks-experimental", "fallbackGenre": "soundtrack" }
+  ]
+}

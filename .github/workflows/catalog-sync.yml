@@ -1,0 +1,46 @@
+name: Sync real vinyl catalogue
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sync-catalog.mjs'
+      - 'data/catalog-seeds.json'
+      - 'data/genre-racks.json'
+      - 'data/catalog.schema.json'
+      - '.github/workflows/catalog-sync.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate synchronizer
+        run: node scripts/sync-catalog.mjs --self-test
+
+      - name: Resolve MusicBrainz albums and Cover Art Archive artwork
+        run: node scripts/sync-catalog.mjs --per-rack 6
+
+      - name: Commit refreshed static catalogue
+        run: |
+          if git diff --quiet -- data/catalog.json; then
+            echo "Catalogue snapshot is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/catalog.json
+          git commit -m "Sync sourced real vinyl catalogue"
+          git push

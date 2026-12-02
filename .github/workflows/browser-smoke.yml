@@ -23,6 +23,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate catalogue synchronizer
+        run: node scripts/sync-catalog.mjs --self-test
+
       - name: Install Playwright
         run: npm install --no-save playwright
 
