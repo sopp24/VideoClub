@@ -303,7 +303,6 @@ const hud = document.getElementById("hud");
 const pauseLayer = document.getElementById("pauseLayer");
 const resumeBtn = document.getElementById("resumeBtn");
 const tapeModal = document.getElementById("tapeModal");
-const closeTape = document.getElementById("closeTape");
 const focusPrompt = document.getElementById("focusPrompt");
 const crosshair = document.getElementById("crosshair");
 const interactionHint = document.getElementById("interactionHint");
@@ -492,6 +491,14 @@ function clearTouchKeyPointers() {
     button.setAttribute("aria-pressed", "false");
   });
   jumpRequested = false;
+}
+
+function releaseGameplayInputs() {
+  clearTouchKeyPointers();
+  Object.keys(keys).forEach(function (code) { keys[code] = false; });
+  playerVelocity.set(0, 0, 0);
+  jumpRequested = false;
+  touchLook = null;
 }
 let renderer;
 let pbrSurfaces = null;
@@ -1729,6 +1736,7 @@ function toggleCoverSide() {
 function openTape(tape) {
   if (!tape || !tape.movie) return;
   if (tapeModal.hidden) tapeReturnFocus = document.activeElement;
+  releaseGameplayInputs();
   const record=tape.movie;
   const cover=document.getElementById("detailCover");
   cover.src=record.coverUrl||tape.canvas.toDataURL("image/png");
@@ -1864,10 +1872,7 @@ function pauseExperience() {
   pauseReturnFocus = document.activeElement;
   pauseSessionTimer();
   if (document.pointerLockElement) document.exitPointerLock();
-  clearTouchKeyPointers();
-  Object.keys(keys).forEach(function (code) { keys[code] = false; });
-  jumpRequested = false;
-  touchLook = null;
+  releaseGameplayInputs();
   focusPrompt.hidden = true;
   pauseLayer.hidden = false;
   restoreDialogFocus(resumeBtn);
@@ -1940,6 +1945,7 @@ function closeTapePanel() {
 function openInformation() {
   if (activeInfo) return;
   informationReturnFocus = document.activeElement;
+  releaseGameplayInputs();
   activeInfo = true;
   const dialog = document.getElementById("informationModal");
   dialog.hidden = false;
@@ -1991,11 +1997,7 @@ function handleDocumentVisibilityChange(isHidden) {
     if (renderer.xr && renderer.xr.isPresenting) return;
     if (renderLoopSuspendedForVisibility) return;
 
-    clearTouchKeyPointers();
-    Object.keys(keys).forEach(function (code) { keys[code] = false; });
-    playerVelocity.set(0, 0, 0);
-    jumpRequested = false;
-    touchLook = null;
+    releaseGameplayInputs();
 
     resumeSessionTimerAfterVisibility = gameStarted && !sessionTimerPaused &&
       pauseLayer.hidden && tapeModal.hidden && !activeInfo;
@@ -2586,7 +2588,6 @@ function setup() {
     if (canvas) canvas.focus();
     requestGamePointerLock();
   });
-  closeTape.addEventListener("click", closeTapePanel);
   tapeModal.addEventListener("click", function (event) { if (event.target === tapeModal) closeTapePanel(); });
   document.getElementById("closeTapeBottom").addEventListener("click", closeTapePanel);
   document.getElementById("infoButton").addEventListener("click", openInformation);
@@ -2606,33 +2607,35 @@ function setup() {
   document.getElementById("vrButton").addEventListener("click", enterVR);
 
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Tab" && (!tapeModal.hidden || activeInfo || !pauseLayer.hidden)) {
+    const dialogOpen = !tapeModal.hidden || activeInfo || !pauseLayer.hidden;
+    if (event.key === "Tab" && dialogOpen) {
       trapDialogFocus(event);
       return;
     }
     if (event.code === "Escape" && activeInfo) { closeInformation(); return; }
     if (event.code === "Escape" && !tapeModal.hidden) { closeTapePanel(); return; }
-    if (event.code === "Space" && gameStarted && tapeModal.hidden && !activeInfo && pauseLayer.hidden) {
+    if (dialogOpen) {
+      if (event.code === "KeyR" && !tapeModal.hidden) {
+        event.preventDefault();
+        toggleCoverSide();
+      }
+      return;
+    }
+    if (event.code === "Space" && gameStarted) {
       if (!event.repeat) jumpRequested = true;
       event.preventDefault();
     }
     keys[event.code] = true;
-    if (event.code === "KeyE" && gameStarted && tapeModal.hidden && !activeInfo) interact();
+    if (event.code === "KeyE" && gameStarted) interact();
     if (event.code === "KeyV" && gameStarted) setSurvivalMode(!survivalMode);
-    if (event.code === "KeyQ" && gameStarted && tapeModal.hidden) cycleBrowseGenre();
-    if (event.code === "KeyZ" && gameStarted && tapeModal.hidden) cycleBrowseLetters();
-    if (event.code === "KeyR" && !tapeModal.hidden) toggleCoverSide();
+    if (event.code === "KeyQ" && gameStarted) cycleBrowseGenre();
+    if (event.code === "KeyZ" && gameStarted) cycleBrowseLetters();
   });
   document.addEventListener("keyup", function (event) {
     keys[event.code] = (activeTouchKeyCounts.get(event.code) || 0) > 0;
     if (event.code === "Space" && !keys.Space) jumpRequested = false;
   });
-  const clearHeldControls = function () {
-    clearTouchKeyPointers();
-    Object.keys(keys).forEach(function (code) { keys[code] = false; });
-    playerVelocity.set(0, 0, 0);
-    jumpRequested = false;
-  };
+  const clearHeldControls = releaseGameplayInputs;
   window.addEventListener("blur", clearHeldControls);
   document.addEventListener("visibilitychange", function () {
     handleDocumentVisibilityChange(document.hidden);

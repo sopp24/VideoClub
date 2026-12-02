@@ -136,19 +136,55 @@ try {
   if (!opened) throw new Error("Desktop: record detail panel could not be opened");
   await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
   const initialDialogFocus = await desktopPage.evaluate(() => document.activeElement?.id);
-  if (initialDialogFocus !== "closeTape") {
-    throw new Error("Desktop: record dialog did not move focus to its close control: " + initialDialogFocus);
+  if (initialDialogFocus !== "flipCover") {
+    throw new Error("Desktop: record dialog did not focus its first visible control: " + initialDialogFocus);
   }
+  const visibleRecordControls = await desktopPage.locator("#tapeModal button").evaluateAll(buttons =>
+    buttons.filter(button => {
+      const style = getComputedStyle(button);
+      const rect = button.getBoundingClientRect();
+      return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+    }).map(button => button.id)
+  );
+  if (visibleRecordControls.join(",") !== "flipCover,closeTapeBottom") {
+    throw new Error("Desktop: record dialog exposes unexpected or hidden controls: " + JSON.stringify(visibleRecordControls));
+  }
+  const modalGenreBefore = await desktopPage.locator("#genreFilter").textContent();
+  const modalLetterBefore = await desktopPage.locator("#letterFilter").textContent();
+  const modalRareBefore = await desktopPage.locator("#survivalToggle").getAttribute("aria-pressed");
+  await desktopPage.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "w", code: "KeyW", bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: "w", code: "KeyW", bubbles: true }));
+  });
+  await desktopPage.keyboard.press("q");
+  await desktopPage.keyboard.press("z");
+  await desktopPage.keyboard.press("v");
+  const modalInputState = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getInputState());
+  if (modalInputState.pressed.KeyW ||
+      (await desktopPage.locator("#genreFilter").textContent()) !== modalGenreBefore ||
+      (await desktopPage.locator("#letterFilter").textContent()) !== modalLetterBefore ||
+      (await desktopPage.locator("#survivalToggle").getAttribute("aria-pressed")) !== modalRareBefore) {
+    throw new Error("Desktop: gameplay shortcuts were still active behind the record dialog: " + JSON.stringify(modalInputState));
+  }
+  await desktopPage.keyboard.press("r");
+  let flippedState = await snapshot(desktopPage);
+  if (!flippedState.selectedTapeIsFlipped ||
+      (await desktopPage.locator("#flipCover").getAttribute("aria-pressed")) !== "true") {
+    throw new Error("Desktop: R did not flip the selected record while its dialog was open.");
+  }
+  await desktopPage.keyboard.press("r");
+  flippedState = await snapshot(desktopPage);
+  if (flippedState.selectedTapeIsFlipped) throw new Error("Desktop: R did not restore the A-side.");
   await desktopPage.keyboard.press("Tab");
   let dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
-  if (dialogTabFocus !== "flipCover") throw new Error("Desktop: Tab did not move through record dialog controls: " + dialogTabFocus);
+  if (dialogTabFocus !== "closeTapeBottom") throw new Error("Desktop: Tab did not move to RETURN TO BIN: " + dialogTabFocus);
   await desktopPage.keyboard.press("Tab");
   dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
-  if (dialogTabFocus !== "closeTapeBottom") throw new Error("Desktop: record dialog focus sequence skipped RETURN TO BIN: " + dialogTabFocus);
-  await desktopPage.keyboard.press("Tab");
-  dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
-  if (dialogTabFocus !== "closeTape") throw new Error("Desktop: record dialog focus escaped instead of wrapping: " + dialogTabFocus);
+  if (dialogTabFocus !== "flipCover") throw new Error("Desktop: record dialog focus did not wrap to its first visible control: " + dialogTabFocus);
   await desktopPage.locator("#flipCover").evaluate(button => button.click());
+  const pressedAfterClick = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
+  if (pressedAfterClick !== "true") throw new Error("Desktop: visible cover flip action did not update its accessible state.");
+  
   const flippedState = await snapshot(desktopPage);
   const pressed = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
   if (!flippedState.selectedTapeVisible || !flippedState.selectedTapeIsFlipped || pressed !== "true") {
@@ -194,6 +230,14 @@ try {
   await desktopPage.keyboard.press("Tab");
   infoFocus = await desktopPage.evaluate(() => document.activeElement?.id);
   if (infoFocus !== "closeInfo") throw new Error("Desktop: information dialog did not wrap forward Tab: " + infoFocus);
+  await desktopPage.keyboard.press("q");
+  await desktopPage.keyboard.press("z");
+  await desktopPage.keyboard.press("v");
+  const infoGenreAfterShortcuts = await desktopPage.locator("#genreFilter").textContent();
+  const infoLetterAfterShortcuts = await desktopPage.locator("#letterFilter").textContent();
+  if (infoGenreAfterShortcuts !== modalGenreBefore || infoLetterAfterShortcuts !== modalLetterBefore) {
+    throw new Error("Desktop: browse selectors changed while the information dialog was active.");
+  }
   await desktopPage.keyboard.press("Escape");
   await desktopPage.waitForFunction(() => document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
   const restoredInfoFocus = await desktopPage.evaluate(() => document.activeElement?.id);
@@ -270,6 +314,11 @@ try {
   const reducedMotionRecordState = await snapshot(mobilePage);
   if (reducedMotionRecordState.selectedTapeAnimating) {
     throw new Error("Mobile: reduced-motion preference still triggered the 3D sleeve animation.");
+  }
+  await mobilePage.locator("#flipCover").click();
+  const instantFlip = await snapshot(mobilePage);
+  if (instantFlip.selectedTapeAnimating || !instantFlip.selectedTapeIsFlipped) {
+    throw new Error("Mobile: cover flip did not immediately respect reduced motion.");
   }
   await mobilePage.locator("#closeTapeBottom").click();
   await mobilePage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });

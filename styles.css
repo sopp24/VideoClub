@@ -249,7 +249,7 @@
 .detail-spec>span{font-size:7px}
 .detail-spec strong{font-size:8px}
 .detail-spec--lists strong{font-size:7px}
-#tapeModal .modal-close{display:none!important}
+
 @media(max-width:700px){
   .tape-modal{padding:10px;background:rgba(0,0,0,.72)}
   .tape-detail{
@@ -406,7 +406,7 @@
 }
 .detail-spec--lists{grid-template-columns:43px minmax(0,1fr)}
 .detail-spec--lists strong{color:#c3ceca;font-size:6.5px}
-#tapeModal .modal-close{display:none!important}
+
 #tapeModal.is-opening .detail-cover-frame{
   animation:tapeCaseSlide .52s cubic-bezier(.16,.84,.24,1) both;
 }
@@ -912,7 +912,7 @@
   font:400 15px var(--pixel);letter-spacing:.05em;cursor:pointer;
 }
 .detail-footer button b{margin-left:9px;color:#e67b67;font-size:17px}
-#tapeModal .modal-close{display:none}
+
 #tapeModal.is-opening .detail-cover-frame{animation:tapeCaseSlide .52s cubic-bezier(.16,.84,.24,1) both}
 #tapeModal.is-opening .detail-copy{animation:tapeInfoIn .46s .08s cubic-bezier(.16,.84,.24,1) both}
 @keyframes tapeCaseSlide{
@@ -1052,7 +1052,7 @@
   text-shadow:0 0 7px rgba(170,213,255,.72);
 }
 .detail-footer-actions button b{margin-left:7px;color:#e67b67;font-size:17px}
-#tapeModal .modal-close{display:none!important}
+
 #tapeModal.is-opening .detail-copy{animation:tapeInfoIn .46s .08s cubic-bezier(.16,.84,.24,1) both}
 @media(max-width:1150px){
   .detail-copy{left:53%;top:32%;width:43vw;max-width:520px}
@@ -1298,7 +1298,7 @@ html,body,#experience{background:#263e50}
   border-color:#e4ca8e;color:#ffe8b7;text-shadow:0 0 7px rgba(230,204,143,.6)
 }
 .detail-footer-actions button b{margin-left:8px;color:#d9ba78;font-size:16px}
-#tapeModal .modal-close{display:none!important}
+
 @keyframes tapeInfoIn{from{opacity:0;transform:translate3d(20px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 
 /* Information, pause and touch affordances share the record-shop palette. */
