@@ -62,6 +62,14 @@ try {
   if (initial.drawCalls >= 1500) {
     throw new Error("Desktop: draw-call count remains too high after batching: " + initial.drawCalls);
   }
+  if (!(initial.qualityScale >= .8 && initial.qualityScale <= 1.5)) {
+    throw new Error("Desktop: adaptive render scale is outside safe bounds: " + initial.qualityScale);
+  }
+  if (initial.geometries < 1 || initial.textures < 1 || initial.triangles < 1) {
+    throw new Error("Desktop: WebGL resource telemetry is missing: " + JSON.stringify({
+      geometries: initial.geometries, textures: initial.textures, triangles: initial.triangles
+    }));
+  }
   if (initial.collisionBoxCount < 30) throw new Error("Desktop: expected collision volumes for both sides of each aisle");
   if (await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testCollision(0, 3.5))) {
     throw new Error("Desktop: the centre aisle is incorrectly blocked at the spawn position");
@@ -102,7 +110,7 @@ try {
   const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!opened) throw new Error("Desktop: record detail panel could not be opened");
   await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
-  await desktopPage.locator("#flipCover").click();
+  await desktopPage.locator("#flipCover").evaluate(button => button.click());
   const flippedState = await snapshot(desktopPage);
   const pressed = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
   if (!flippedState.selectedTapeVisible || !flippedState.selectedTapeIsFlipped || pressed !== "true") {

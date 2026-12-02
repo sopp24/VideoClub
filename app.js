@@ -7,7 +7,20 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import * as BufferGeometryUtils from "three/addons/utils/BufferGeometryUtils.js";
 
 const pageStartTime = performance.now();
-const runtimeDiagnostics = { ready: false, frameCount: 0, drawCalls: 0, lastError: null };
+const runtimeDiagnostics = {
+  ready: false,
+  frameCount: 0,
+  drawCalls: 0,
+  triangles: 0,
+  geometries: 0,
+  textures: 0,
+  averageFrameMs: null,
+  fps: null,
+  qualityScale: 1,
+  focusRaycasts: 0,
+  lastCollisionBoxesChecked: 0,
+  lastError: null
+};
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
 
 function getRuntimeSnapshot() {
@@ -43,6 +56,14 @@ function getRuntimeSnapshot() {
     }, 0),
     selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
     selectedTapeIsFlipped: selectedTapeIsFlipped,
+    averageFrameMs: runtimeDiagnostics.averageFrameMs,
+    fps: runtimeDiagnostics.fps,
+    qualityScale: Number(renderQualityScale.toFixed(2)),
+    triangles: runtimeDiagnostics.triangles,
+    geometries: runtimeDiagnostics.geometries,
+    textures: runtimeDiagnostics.textures,
+    focusRaycasts: runtimeDiagnostics.focusRaycasts,
+    lastCollisionBoxesChecked: runtimeDiagnostics.lastCollisionBoxesChecked,
     playerVerticalVelocity: Number.isFinite(verticalVelocity) ? Number(verticalVelocity.toFixed(3)) : null,
     playerJumpHeight: Number.isFinite(jumpHeight) ? Number(jumpHeight.toFixed(3)) : null
   };
@@ -322,6 +343,14 @@ const SEGMENT_LENGTH = 4.4;
 const allTapes = [];
 const tapeMeshes = [];
 const tapeInstancedGroups = new Map();
+const focusRaycaster = new THREE.Raycaster();
+const focusNdc = new THREE.Vector2(0, 0);
+const focusHits = [];
+const playerWorldUp = new THREE.Vector3(0, 1, 0);
+const moveDirection = new THREE.Vector3();
+const moveRight = new THREE.Vector3();
+const moveInput = new THREE.Vector3();
+const moveTargetVelocity = new THREE.Vector3();
 const wallPosterInstancedMeshes = [];
 const anomalyMeshes = [];
 let tapeBodyMesh = null;
@@ -501,6 +530,7 @@ let verticalVelocity = 0;
 let jumpHeight = 0;
 const playerVelocity = new THREE.Vector3();
 const PLAYER_RADIUS = .24;
+const PROCEDURAL_SURFACE_SIZE = isTouchDevice ? 384 : 512;
 const PLAYER_STANDING_HEIGHT = 1.62;
 const PLAYER_CROUCH_HEIGHT = 1.02;
 const PLAYER_JUMP_IMPULSE = 5.1;
@@ -525,6 +555,8 @@ let elapsedSeconds = 0;
 let sessionAccumulatedSeconds = 0;
 let sessionResumeAt = 0;
 let sessionTimerPaused = true;
+let lastTimerDisplaySecond = -1;
+let lastStreamingSection = null;
 let activeInfo = false;
 
 function seeded(index, salt) {
@@ -1227,6 +1259,19 @@ function buildSegment(index, plasterTexture) {
     }
   });
 
+  // Cache a broad-phase collision AABB once. Per-frame movement can skip every
+  // segment and crate that is nowhere near the player's current Z/X coordinates.
+  if (group.userData.collisionBoxes.length) {
+    const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    group.userData.collisionBoxes.forEach(function (box) {
+      bounds.minX = Math.min(bounds.minX, box.minX);
+      bounds.maxX = Math.max(bounds.maxX, box.maxX);
+      bounds.minZ = Math.min(bounds.minZ, box.minZ);
+      bounds.maxZ = Math.max(bounds.maxZ, box.maxZ);
+    });
+    group.userData.collisionBounds = bounds;
+  }
+
   // Hundreds of fixed rack pieces share a small material palette; consolidate them
   // once at load time instead of submitting every plank, bracket and frame per frame.
   consolidateSegmentMeshes(group, shadowMaterials);
@@ -1744,11 +1789,14 @@ function updateTimers() {
   if (gameStarted && !sessionTimerPaused && sessionResumeAt) {
     elapsedSeconds += Math.max(0, (performance.now() - sessionResumeAt) / 1000);
   }
-  const formatted = formatTime(elapsedSeconds);
+  const displaySecond = Math.floor(elapsedSeconds);
+  if (displaySecond === lastTimerDisplaySecond) return;
+  lastTimerDisplaySecond = displaySecond;
+  const formatted = formatTime(displaySecond);
   const sessionNode = document.getElementById("sessionTimer");
   const entryNode = document.getElementById("entryTimer");
   if (sessionNode) sessionNode.textContent = formatted;
-  if (entryNode) entryNode.textContent = formatTime((performance.now() - pageStartTime) / 1000);
+  if (entryNode) entryNode.textContent = formatTime(Math.floor((performance.now() - pageStartTime) / 1000));
 }
 
 function setSurvivalMode(next) {
@@ -2077,10 +2125,10 @@ function setup() {
   scene = new THREE.Scene();
   setupReflectionEnvironment();
   pbrSurfaces = {
-    plaster: makePbrSurfaceMaps("plaster", 512, 17),
-    wood: makePbrSurfaceMaps("wood", 512, 29),
-    steel: makePbrSurfaceMaps("steel", 512, 41),
-    tile: makePbrSurfaceMaps("tile", 512, 53)
+    plaster: makePbrSurfaceMaps("plaster", PROCEDURAL_SURFACE_SIZE, 17),
+    wood: makePbrSurfaceMaps("wood", PROCEDURAL_SURFACE_SIZE, 29),
+    steel: makePbrSurfaceMaps("steel", PROCEDURAL_SURFACE_SIZE, 41),
+    tile: makePbrSurfaceMaps("tile", PROCEDURAL_SURFACE_SIZE, 53)
   };
   scene.background = new THREE.Color(0x263e50);
   scene.fog = new THREE.FogExp2(0x93aeb3, .0034);
@@ -2445,6 +2493,8 @@ function onResize() {
 function updateStreaming() {
   const z = camera.position.z;
   const playerSection = Math.round(z / SEGMENT_LENGTH);
+  if (playerSection === lastStreamingSection) return;
+  lastStreamingSection = playerSection;
   let minZ = Math.min.apply(null, segmentGroups.map(function (g) { return g.position.z; }));
   let maxZ = Math.max.apply(null, segmentGroups.map(function (g) { return g.position.z; }));
   let segmentMoved = false;
@@ -2498,18 +2548,29 @@ function updateStreaming() {
 
 function playerCollides(x, z) {
   const radius = PLAYER_RADIUS;
+  let testedBoxes = 0;
   for (const segment of segmentGroups) {
-    const boxes = segment.userData.collisionBoxes || [];
-    if (!boxes.length) continue;
+    const boxes = segment.userData.collisionBoxes;
+    const bounds = segment.userData.collisionBounds;
+    if (!boxes || !boxes.length || !bounds) continue;
     const localZ = z - segment.position.z;
+    if (localZ < bounds.minZ - radius || localZ > bounds.maxZ + radius ||
+        x < bounds.minX - radius || x > bounds.maxX + radius) continue;
     for (const box of boxes) {
+      if (localZ < box.minZ - radius || localZ > box.maxZ + radius ||
+          x < box.minX - radius || x > box.maxX + radius) continue;
+      testedBoxes++;
       const nearestX = THREE.MathUtils.clamp(x, box.minX, box.maxX);
       const nearestZ = THREE.MathUtils.clamp(localZ, box.minZ, box.maxZ);
       const dx = x - nearestX;
       const dz = localZ - nearestZ;
-      if (dx * dx + dz * dz < radius * radius) return true;
+      if (dx * dx + dz * dz < radius * radius) {
+        runtimeDiagnostics.lastCollisionBoxesChecked = testedBoxes;
+        return true;
+      }
     }
   }
+  runtimeDiagnostics.lastCollisionBoxesChecked = testedBoxes;
   return false;
 }
 
@@ -2555,20 +2616,20 @@ function updatePlayer(delta) {
   }
   const running = Boolean(keys.ShiftLeft || keys.ShiftRight);
   const speed = running ? 5.2 : 2.65;
-  const direction = new THREE.Vector3();
   if (inVR) {
-    renderer.xr.getCamera(camera).getWorldDirection(direction);
-    direction.y = 0;
-    direction.normalize();
+    renderer.xr.getCamera(camera).getWorldDirection(moveDirection);
+    moveDirection.y = 0;
+    moveDirection.normalize();
   } else {
-    direction.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    moveDirection.set(-Math.sin(yaw), 0, -Math.cos(yaw));
   }
-  const right = direction.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
-  const moveInput = direction.multiplyScalar(forward).add(right.multiplyScalar(strafe));
+  moveRight.crossVectors(moveDirection, playerWorldUp).normalize();
+  moveInput.copy(moveDirection).multiplyScalar(forward).addScaledVector(moveRight, strafe);
   if (moveInput.lengthSq() > 1) moveInput.normalize();
-  const targetVelocity = moveInput.multiplyScalar(speed);
-  const acceleration = moveInput.lengthSq() > 0 ? 11.5 : 8.5;
-  playerVelocity.lerp(targetVelocity, 1 - Math.exp(-acceleration * delta));
+  const hasMoveInput = moveInput.lengthSq() > 0;
+  moveTargetVelocity.copy(moveInput).multiplyScalar(speed);
+  const acceleration = hasMoveInput ? 11.5 : 8.5;
+  playerVelocity.lerp(moveTargetVelocity, 1 - Math.exp(-acceleration * delta));
 
   // Resolve each horizontal axis separately so the player naturally slides along crate corners.
   const proposedX = THREE.MathUtils.clamp(camera.position.x + playerVelocity.x * delta, -1.17, 1.17);
@@ -2609,12 +2670,13 @@ function updatePlayer(delta) {
 
 function updateFocus() {
   if(!gameStarted||!tapeModal.hidden||activeInfo||!pauseLayer.hidden)return;
-  const raycaster=new THREE.Raycaster();
   const activeCamera=renderer.xr.isPresenting?renderer.xr.getCamera(camera):camera;
   const rayCamera=activeCamera.isArrayCamera&&activeCamera.cameras.length?activeCamera.cameras[0]:activeCamera;
-  raycaster.setFromCamera(new THREE.Vector2(0,0),rayCamera);
-  raycaster.far=4.2;
-  const hits=raycaster.intersectObjects(tapeMeshes,false);
+  focusRaycaster.setFromCamera(focusNdc,rayCamera);
+  focusRaycaster.far=4.2;
+  focusHits.length=0;
+  runtimeDiagnostics.focusRaycasts++;
+  const hits=focusRaycaster.intersectObjects(tapeMeshes,false,focusHits);
   let next=null;
   for(const hit of hits){
     const record=hit.object.userData.items[hit.instanceId];
@@ -2637,16 +2699,23 @@ function animate() {
     const delta = Math.min(safeRawDelta, .04);
     qualitySampleTime += safeRawDelta;
     qualitySampleFrames++;
-    if (qualitySampleFrames >= 120) {
+    if (qualitySampleFrames >= 180) {
       const averageFrameMs = qualitySampleTime * 1000 / qualitySampleFrames;
-      const deviceCap = isTouchDevice ? 1.12 : 1.5;
-      if (averageFrameMs > 25 && renderQualityScale > (isTouchDevice ? .9 : 1.0)) {
-        renderQualityScale = Math.max(isTouchDevice ? .9 : 1.0, renderQualityScale - .10);
-        resizeRenderPipeline();
-      } else if (averageFrameMs < 16.5 && renderQualityScale < deviceCap) {
-        renderQualityScale = Math.min(deviceCap, renderQualityScale + .04);
+      const deviceCap = isTouchDevice ? 1.12 : 1.45;
+      const deviceFloor = isTouchDevice ? .82 : .90;
+      runtimeDiagnostics.averageFrameMs = Number(averageFrameMs.toFixed(2));
+      runtimeDiagnostics.fps = averageFrameMs > 0 ? Math.round(1000 / averageFrameMs) : 0;
+      let nextQuality = renderQualityScale;
+      if (averageFrameMs > 22 && renderQualityScale > deviceFloor) {
+        nextQuality = Math.max(deviceFloor, renderQualityScale - .08);
+      } else if (averageFrameMs < 15.8 && renderQualityScale < deviceCap) {
+        nextQuality = Math.min(deviceCap, renderQualityScale + .025);
+      }
+      if (Math.abs(nextQuality - renderQualityScale) >= .005) {
+        renderQualityScale = nextQuality;
         resizeRenderPipeline();
       }
+      runtimeDiagnostics.qualityScale = Number(renderQualityScale.toFixed(2));
       qualitySampleFrames = 0;
       qualitySampleTime = 0;
     }
@@ -2655,14 +2724,23 @@ function animate() {
     animationFrameCount++;
     if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo) updateFocus();
     updateTimers();
-    segmentGroups.forEach(function (group, index) {
-      const light = group.userData.ceilingLight;
-      if (light) light.intensity = group.userData.baseLightIntensity * (0.985 + Math.sin(performance.now() * .002 + index * 1.7) * .015);
-    });
+    if ((animationFrameCount & 3) === 0) {
+      const flickerTime = performance.now() * .002;
+      segmentGroups.forEach(function (group, index) {
+        const light = group.userData.ceilingLight;
+        if (light && light.visible) {
+          light.intensity = group.userData.baseLightIntensity *
+            (0.985 + Math.sin(flickerTime + index * 1.7) * .015);
+        }
+      });
+    }
     renderer.info.reset();
     renderer.render(scene, camera);
     runtimeDiagnostics.frameCount++;
     runtimeDiagnostics.drawCalls = renderer.info.render.calls;
+    runtimeDiagnostics.triangles = renderer.info.render.triangles;
+    runtimeDiagnostics.geometries = renderer.info.memory.geometries;
+    runtimeDiagnostics.textures = renderer.info.memory.textures;
 
     // A blank, background-only frame is almost always a camera/scene visibility problem.
     // Recover the initial view once, then surface a useful diagnostic rather than leaving a
