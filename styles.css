@@ -249,8 +249,7 @@
 .detail-spec>span{font-size:7px}
 .detail-spec strong{font-size:8px}
 .detail-spec--lists strong{font-size:7px}
-#tapeModal .modal-close,
-#tapeModal .detail-footer{display:none!important}
+#tapeModal .modal-close{display:none!important}
 @media(max-width:700px){
   .tape-modal{padding:10px;background:rgba(0,0,0,.72)}
   .tape-detail{
@@ -407,8 +406,7 @@
 }
 .detail-spec--lists{grid-template-columns:43px minmax(0,1fr)}
 .detail-spec--lists strong{color:#c3ceca;font-size:6.5px}
-#tapeModal .modal-close,
-#tapeModal .detail-footer{display:none!important}
+#tapeModal .modal-close{display:none!important}
 #tapeModal.is-opening .detail-cover-frame{
   animation:tapeCaseSlide .52s cubic-bezier(.16,.84,.24,1) both;
 }
