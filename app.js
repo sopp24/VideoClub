@@ -150,6 +150,14 @@ if (e2eMode) {
   };
   debugApi.getPhysicalRackLayout = function () {
     return {
+      dimensions: {
+        jacketWidthMeters: LP_JACKET_SIZE,
+        jacketHeightMeters: LP_JACKET_SIZE,
+        jacketThicknessMeters: LP_JACKET_THICKNESS,
+        copiesPerTitle: LP_STOCK_COPIES_PER_TITLE,
+        physicalCopiesPerCrate: 6 * LP_STOCK_COPIES_PER_TITLE,
+        slotPitchMeters: LP_STOCK_SLOT_PITCH
+      },
       definitions: physicalRackDefinitions.map(function (rack) {
         return { id: rack.id, label: rack.label, shortLabel: rack.shortLabel, order: rack.order };
       }),
@@ -162,6 +170,7 @@ if (e2eMode) {
               rackId: rack.rackId,
               label: rack.label,
               albumCount: rack.albumCount,
+              physicalCopyCount: rack.physicalCopyCount || 0,
               albumIds: rack.albumIds.slice(),
               albumTitles: rack.albumTitles.slice(),
               dividerLetters: (rack.dividerLetters || []).slice(),
@@ -215,7 +224,8 @@ if (e2eMode) {
       anyAnimation: Boolean(selectedTapeAnimation),
       displayVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null,
-      motionRecords: rackMotionRecords.size
+      motionRecords: rackMotionRecords.size,
+      lastReturnedRecord: lastRackReturn ? Object.assign({}, lastRackReturn) : null
     };
   };
   debugApi.getDiscoveryState = function () {
@@ -768,8 +778,13 @@ const spineTextures = [];
 const boxGeometryCache = new Map();
 const planeGeometryCache = new Map();
 const cylinderGeometryCache = new Map();
-const tapeBodyGeometry = getBoxGeometry(.72, .78, .045);
-const tapeFrontGeometry = getPlaneGeometry(.70, .76);
+const LP_JACKET_SIZE = .315;
+const LP_JACKET_THICKNESS = .007;
+const LP_STOCK_COPIES_PER_TITLE = 2;
+const LP_STOCK_SLOT_PITCH = .347;
+const LP_STOCK_START_Z = -1.906;
+const tapeBodyGeometry = getBoxGeometry(LP_JACKET_SIZE, LP_JACKET_SIZE, LP_JACKET_THICKNESS);
+const tapeFrontGeometry = getPlaneGeometry(.309, .309);
 const tapeBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x1b201d, roughness: .82, metalness: .025 });
 const shelfLabelTextures = new Map();
 const SEGMENT_LENGTH = 4.4;
@@ -798,6 +813,9 @@ let selectedTapeRecord = null;
 let selectedTapeIsFlipped = false;
 let firstPersonHands = null, leftHandRig = null, rightHandRig = null;
 let leftHandData = null, rightHandData = null, handGripProgress = 0;
+let lastRackReturn = null;
+const handFocusWorld = new THREE.Vector3();
+const handFocusLocal = new THREE.Vector3();
 const rackMotionRecords = new Set();
 let handTargetProgress = 0, handSwipeDirection = 0, handSwipeStartedAt = 0;
 let handBrowseLockUntil = 0, handBrowseLockYaw = 0, handBrowseLockPitch = 0;
@@ -1688,11 +1706,11 @@ function buildEntranceRecordCrates(group, index) {
     for (let i = 0; i < 3; i++) {
       const coverX = side * (1.16 + i * .50);
       const recordIndex = (i * 11 + (side > 0 ? 17 : 3)) % posterTextures.length;
-      const frame = new THREE.Mesh(getBoxGeometry(.48, .78, .055), sleeveFrames);
-      frame.position.set(coverX, 1.39, 1.33);
+      const frame = new THREE.Mesh(getBoxGeometry(.35, .35, .012), sleeveFrames);
+      frame.position.set(coverX, 1.37, 1.33);
       group.add(frame);
       const cover = new THREE.Mesh(
-        getPlaneGeometry(.445, .745),
+        getPlaneGeometry(.332, .332),
         new THREE.MeshBasicMaterial({ map: posterTextures[recordIndex], side: THREE.DoubleSide })
       );
       cover.position.set(coverX, 1.39, 1.365);
@@ -1859,9 +1877,9 @@ function poseHandRig(hand, closure, swipe) {
 }
 
 function buildFirstPersonHands() {
-  const sleeve = new THREE.MeshStandardMaterial({ color: 0x19384a, roughness: .88, metalness: .02, depthTest: false, depthWrite: false });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xc28b68, roughness: .82, metalness: 0, depthTest: false, depthWrite: false });
-  const nails = new THREE.MeshStandardMaterial({ color: 0xd8b6a0, roughness: .68, metalness: 0, depthTest: false, depthWrite: false });
+  const sleeve = new THREE.MeshStandardMaterial({ color: 0x19384a, roughness: .88, metalness: .02, depthTest: true, depthWrite: true });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc28b68, roughness: .82, metalness: 0, depthTest: true, depthWrite: true });
+  const nails = new THREE.MeshStandardMaterial({ color: 0xd8b6a0, roughness: .68, metalness: 0, depthTest: true, depthWrite: true });
   const palm = new RoundedBoxGeometry(.19, .095, .19, 4, .035);
   const forearm = new RoundedBoxGeometry(.165, .16, .46, 4, .045);
   const cuff = new RoundedBoxGeometry(.178, .17, .075, 4, .025);
@@ -1901,7 +1919,14 @@ function updateFirstPersonHands(delta) {
   const desiredReach = tapeFocus && !isHolding ? 1 : 0;
   if (prefersReducedMotion) handTargetProgress = desiredReach;
   else handTargetProgress += (desiredReach - handTargetProgress) * (1 - Math.exp(-Math.max(0, delta) * 11));
-  const desiredGrip = isHolding || isReturning ? 1 : 0;
+  let desiredGrip = isHolding || isReturning ? 1 : 0;
+  if (isHolding && selectedTapeAnimation && !selectedTapeAnimation.returning) {
+    const progress = THREE.MathUtils.clamp((performance.now() - selectedTapeAnimation.startTime) / 360, 0, 1);
+    desiredGrip = THREE.MathUtils.smoothstep(progress, 0, 1);
+  } else if (isReturning && selectedTapeAnimation) {
+    const progress = THREE.MathUtils.clamp((performance.now() - selectedTapeAnimation.startTime) / selectedTapeAnimation.duration, 0, 1);
+    desiredGrip = 1 - THREE.MathUtils.smoothstep(progress, .52, 1);
+  }
   if (prefersReducedMotion) handGripProgress = desiredGrip;
   else handGripProgress += (desiredGrip - handGripProgress) * (1 - Math.exp(-Math.max(0, delta) * 15));
   const reach = THREE.MathUtils.clamp(handTargetProgress, 0, 1);
@@ -1912,8 +1937,39 @@ function updateFirstPersonHands(delta) {
     Math.sin(elapsed / 360 * Math.PI) * handSwipeDirection : 0;
   const speed = playerVelocity ? Math.min(1, playerVelocity.length() / 4.5) : 0;
   const step = prefersReducedMotion ? 0 : Math.sin(now * .009) * speed * .018;
-  leftHandRig.position.set(-.46 + reach * .12 + grip * .045 + swipe * .08, -.64 + reach * .08 + grip * .10 + step, -.91 - reach * .035 - grip * .08);
-  rightHandRig.position.set(.46 - reach * .25 - grip * .12 - swipe * .14, -.64 + reach * .18 + grip * .12 - step, -.91 - reach * .12 - grip * .13);
+  const restY = -.64 + step, restZ = -.91;
+  let anchor = null;
+  if ((isHolding || isReturning) && selectedTapeDisplay && selectedTapeDisplay.visible) {
+    anchor = selectedTapeDisplay.position;
+  } else if (tapeFocus && tapeFocus.segment && reach > .01) {
+    camera.updateMatrixWorld(true);
+    tapeFocus.segment.updateMatrixWorld(true);
+    const normalX = tapeFocus.side < 0 ? 1 : (tapeFocus.side > 0 ? -1 : 0);
+    handFocusWorld.set(
+      tapeFocus.localX + normalX * (.004 + (tapeFocus.focusPull || 0)),
+      tapeFocus.localY,
+      tapeFocus.segment.position.z + tapeFocus.localZ + (tapeFocus.browseShift || 0)
+    );
+    tapeFocus.segment.localToWorld(handFocusWorld);
+    handFocusLocal.copy(camera.worldToLocal(handFocusWorld.clone()));
+    anchor = handFocusLocal;
+  }
+  const follow = isHolding || isReturning ? grip : reach;
+  const restLeftX = -.46 + swipe * .08, restRightX = .46 - swipe * .14;
+  const targetLeftX = anchor ? anchor.x - .155 : restLeftX;
+  const targetRightX = anchor ? anchor.x + .155 : restRightX;
+  const targetY = anchor ? anchor.y - .12 : restY;
+  const targetZ = anchor ? anchor.z + .405 : restZ;
+  leftHandRig.position.set(
+    THREE.MathUtils.lerp(restLeftX, targetLeftX, follow),
+    THREE.MathUtils.lerp(restY + reach * .08, targetY, follow),
+    THREE.MathUtils.lerp(restZ - reach * .035, targetZ, follow)
+  );
+  rightHandRig.position.set(
+    THREE.MathUtils.lerp(restRightX, targetRightX, follow),
+    THREE.MathUtils.lerp(restY + reach * .18, targetY, follow),
+    THREE.MathUtils.lerp(restZ - reach * .12, targetZ, follow)
+  );
   leftHandRig.rotation.set(-.03 + reach * .08 + grip * .10, 0, .08 - reach * .18 + swipe * .16 - grip * .08);
   rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16, 0, -.08 + reach * .25 - swipe * .24 + grip * .12);
   poseHandRig(leftHandData, grip * .68 + reach * .10, swipe * .35);
@@ -1936,10 +1992,10 @@ function browseAdjacentRecord(direction) {
   const step = Number(direction) < 0 ? -1 : 1;
   const next = peers[(Math.max(0, current) + step + peers.length) % peers.length];
   setTapeFocus(next);
-  previous.browseShift += -step * .075;
-  previous.browseYaw += step * .075;
-  next.browseShift += step * .10;
-  next.browseYaw += -step * .09;
+  previous.browseShift += -step * .018;
+  previous.browseYaw += step * .055;
+  next.browseShift += step * .024;
+  next.browseYaw += -step * .065;
   rackMotionRecords.add(previous);
   rackMotionRecords.add(next);
   handBrowseLockUntil = performance.now() + 1800;
@@ -2014,12 +2070,14 @@ function buildSegment(index, plasterTexture) {
     const rowIndex = (Math.abs(index) * 2 + sideOffset) % physicalRackDefinitions.length;
     const rack = physicalRackDefinitions[rowIndex];
     const records = (rows[rowIndex] || []).slice(0, 6);
+    const physicalRecords = records.concat(records);
     const headerSign = addRackHeaderSign(group, rack, rackX);
     group.userData.rackSections.push({
       side: side,
       rackId: rack.id,
       label: rack.label,
       albumCount: records.length,
+      physicalCopyCount: physicalRecords.length,
       albumIds: records.map(function (record) { return record.releaseGroupMbid || record.code || record.title; }),
       albumTitles: records.map(function (record) { return record.title; }),
       hasHeaderSign: Boolean(headerSign)
@@ -2077,12 +2135,12 @@ function buildSegment(index, plasterTexture) {
     });
     addRoundedBox(group,[1.88,.11,4.34],[rackX,.42,0],binInterior,false,.035);
     addRoundedBox(group,[1.88,.07,4.34],[rackX,.50,0],binWood,false,.022);
-    addRoundedBox(group,[.08,.82,4.34],[side*1.42,.84,0],binWood,false,.025);
-    addRoundedBox(group,[.08,.82,4.34],[side*3.26,.84,0],binWood,false,.025);
-    addRoundedBox(group,[1.88,.82,.08],[rackX,.84,-2.14],binWood,false,.026);
-    addRoundedBox(group,[1.88,.82,.08],[rackX,.84,2.14],binWood,false,.026);
-    addRoundedBox(group,[.06,.08,4.30],[side*1.42,1.27,0],warmWood,false,.018);
-    addRoundedBox(group,[.06,.08,4.30],[side*3.26,1.27,0],warmWood,false,.018);
+    addRoundedBox(group,[.08,.24,4.34],[side*1.42,.66,0],binWood,false,.025);
+    addRoundedBox(group,[.08,.24,4.34],[side*3.26,.66,0],binWood,false,.025);
+    addRoundedBox(group,[1.88,.24,.08],[rackX,.66,-2.14],binWood,false,.026);
+    addRoundedBox(group,[1.88,.24,.08],[rackX,.66,2.14],binWood,false,.026);
+    addRoundedBox(group,[.06,.06,4.30],[side*1.42,.82,0],warmWood,false,.018);
+    addRoundedBox(group,[.06,.06,4.30],[side*3.26,.82,0],warmWood,false,.018);
     for(const z of [-1.76,0,1.76]){
       for(const xOffset of [-.80,.80])addRoundedBox(group,[.075,.44,.075],[side*(2.34+xOffset),.20,z],blueMetal,false,.018);
       addRoundedBox(group,[1.72,.055,.06],[rackX,.10,z],blueMetal,false,.015);
@@ -2102,29 +2160,51 @@ function buildSegment(index, plasterTexture) {
       foot.castShadow = false;
     }
     for(const z of [-1.92,1.92]) addRoundedBox(group,[.12,.34,.055],[side*1.36,.86,z],bracketMaterial,false,.018);
-    for(let col=0;col<records.length;col++){
-      const record=records[col];
-      const movieIndex=recordLibrary.indexOf(record);
-      const spacing = records.length > 1 ? 3.20 / (records.length - 1) : 0;
-      const item={
-        movie:record,canvas:posterCanvases[movieIndex],movieIndex:movieIndex,isFrontCover:true,side:side,
-        localX:side*1.89,localY:1.55,localZ:records.length > 1 ? -1.60+col*spacing : 0,
-        frontRotationY:side<0?Math.PI/2:-Math.PI/2,
-        rackId:rack.id,rackLabel:rack.label,rackSide:side,
-        segment:group,anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1,
-        focusPull:0,browseShift:0,browseYaw:0,isHeld:false
+    const stockSpacing = LP_STOCK_SLOT_PITCH;
+    for (let col = 0; col < physicalRecords.length; col++) {
+      const record = physicalRecords[col];
+      const movieIndex = recordLibrary.indexOf(record);
+      const item = {
+        movie: record,
+        canvas: posterCanvases[movieIndex],
+        movieIndex: movieIndex,
+        isFrontCover: true,
+        side: side,
+        localX: side * 1.89,
+        localY: .72,
+        localZ: LP_STOCK_START_Z + col * stockSpacing,
+        frontRotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2,
+        rackId: rack.id,
+        rackLabel: rack.label,
+        rackSide: side,
+        slotIndex: col,
+        stockCopyIndex: col >= records.length ? 1 : 0,
+        rackLean: side * -.035,
+        segment: group,
+        anomaly: false,
+        anomalyIndex: -1,
+        markerMesh: null,
+        frontMesh: null,
+        frontInstanceId: -1,
+        bodyInstanceId: -1,
+        focusPull: 0,
+        browseShift: 0,
+        browseYaw: 0,
+        isHeld: false
       };
-      group.userData.tapeRecords.push(item);allTapes.push(item);
+      group.userData.tapeRecords.push(item);
+      allTapes.push(item);
     }
-    const dividerLetters = [];
-    for (let dividerIndex = 0; dividerIndex < Math.max(0, records.length - 1); dividerIndex++) {
-      const nextRecord = records[dividerIndex + 1];
-      const label = String(nextRecord.title || "?").trim().charAt(0).toUpperCase() || "?";
-      dividerLetters.push(label);
+    const dividerLetters = records.slice(1).map(function (record) {
+      return String(record.title || "?").trim().charAt(0).toUpperCase() || "?";
+    });
+    for (let dividerIndex = 0; dividerIndex < physicalRecords.length - 1; dividerIndex++) {
+      const currentInitial = String(physicalRecords[dividerIndex].title || "?").trim().charAt(0).toUpperCase();
+      const label = String(physicalRecords[dividerIndex + 1].title || "?").trim().charAt(0).toUpperCase() || "?";
+      if (currentInitial === label) continue;
       const divider = new THREE.Mesh(getRackDividerGeometry(label), getRackDividerMaterial());
-      const spacing = records.length > 1 ? 3.20 / (records.length - 1) : 0;
-      const dividerZ = -1.60 + (dividerIndex + .5) * spacing;
-      divider.position.set(side * 1.47, 1.09, dividerZ);
+      const dividerZ = LP_STOCK_START_Z + (dividerIndex + .5) * stockSpacing;
+      divider.position.set(side * 1.47, .99, dividerZ);
       divider.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       group.add(divider);
     }
@@ -2162,7 +2242,7 @@ function buildSegment(index, plasterTexture) {
       const movieIndex=recordLibrary.indexOf(record);
       const item={
         movie:record,canvas:posterCanvases[movieIndex],movieIndex:movieIndex,isFrontCover:true,side:0,
-        localX:-.48+n*.48,localY:1.55,localZ:-1.84,frontRotationY:0,segment:group,
+        localX:-.35+n*.35,localY:.72,localZ:-1.84,frontRotationY:0,segment:group,
         anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1,
         focusPull:0,browseShift:0,browseYaw:0,isHeld:false
       };
@@ -2226,7 +2306,7 @@ function buildSegment(index, plasterTexture) {
 function updateTapeMarkerPosition(record) {
   if (!record.markerMesh) return;
   const normalX = record.side < 0 ? 1 : (record.side > 0 ? -1 : 0);
-  const x = record.localX + normalX * (.03 + (record.focusPull || 0));
+  const x = record.localX + normalX * (.004 + (record.focusPull || 0));
   const z = record.segment.position.z + record.localZ + (record.browseShift || 0);
   record.markerMesh.position.set(x, record.isHeld ? -100 : record.localY, z);
   record.markerMesh.rotation.y = record.frontRotationY + (record.browseYaw || 0);
@@ -2241,12 +2321,12 @@ function updateTapeRecordMatrices(record, touchedMeshes) {
   const unitScale = new THREE.Vector3(1, 1, 1);
   const bodyPosition = new THREE.Vector3(record.localX + normalX * pull, visibleY, worldZ);
   const bodyQuaternion = new THREE.Quaternion().setFromEuler(
-    new THREE.Euler(0, record.frontRotationY + (record.browseYaw || 0), 0)
+    new THREE.Euler(record.rackLean || 0, record.frontRotationY + (record.browseYaw || 0), 0)
   );
   const bodyMatrix = new THREE.Matrix4().compose(bodyPosition, bodyQuaternion, unitScale);
   tapeBodyMesh.setMatrixAt(record.bodyInstanceId, bodyMatrix);
 
-  const frontX = record.localX + normalX * (pull + (normalX ? .026 : 0));
+  const frontX = record.localX + normalX * (pull + (normalX ? .004 : 0));
   const frontPosition = new THREE.Vector3(frontX, visibleY, worldZ);
   const frontMatrix = new THREE.Matrix4().compose(frontPosition, bodyQuaternion.clone(), unitScale);
   record.frontMesh.setMatrixAt(record.frontInstanceId, frontMatrix);
@@ -2485,16 +2565,49 @@ function makeVinylTexture(record,index){
 
 function buildSelectedTapeDisplay() {
   selectedTapeDisplay=new THREE.Group();selectedTapeDisplay.visible=false;
-  const jacketBody=new THREE.Mesh(getBoxGeometry(1.34,1.34,.075),new THREE.MeshStandardMaterial({color:0x242b2b,roughness:.84,metalness:.008,normalMap:pbrSurfaces.wood.normalMap,roughnessMap:pbrSurfaces.wood.roughnessMap,normalScale:new THREE.Vector2(.09,.09)}));
+  const jacketBody = new THREE.Mesh(
+    getBoxGeometry(LP_JACKET_SIZE, LP_JACKET_SIZE, .008),
+    new THREE.MeshStandardMaterial({
+      color: 0x242b2b, roughness: .84, metalness: .008,
+      normalMap: pbrSurfaces.wood.normalMap,
+      roughnessMap: pbrSurfaces.wood.roughnessMap,
+      normalScale: new THREE.Vector2(.09, .09)
+    })
+  );
   selectedTapeDisplay.add(jacketBody);
-  selectedTapeFront=new THREE.Mesh(getPlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:posterTextures[0],roughness:.78,metalness:0,side:THREE.DoubleSide}));
-  selectedTapeFront.position.z=.04;selectedTapeFront.renderOrder=20;selectedTapeDisplay.add(selectedTapeFront);
-  selectedTapeBack=new THREE.Mesh(getPlaneGeometry(1.31,1.31),new THREE.MeshStandardMaterial({map:makeBackCoverTexture(recordLibrary[0],0),roughness:.82,metalness:0,side:THREE.DoubleSide}));
-  selectedTapeBack.position.z=-.04;selectedTapeBack.rotation.y=Math.PI;selectedTapeBack.renderOrder=20;selectedTapeDisplay.add(selectedTapeBack);
-  selectedTapeSpine=new THREE.Mesh(getPlaneGeometry(.075,1.29),new THREE.MeshStandardMaterial({color:0xd9d3c3,roughness:.85}));
-  selectedTapeSpine.position.set(-.674,0,0);selectedTapeSpine.rotation.y=-Math.PI/2;selectedTapeSpine.renderOrder=21;selectedTapeDisplay.add(selectedTapeSpine);
-  selectedTapeDisc=new THREE.Mesh(new THREE.CircleGeometry(.60,128),new THREE.MeshPhysicalMaterial({map:makeVinylTexture(recordLibrary[0],0),transparent:true,side:THREE.DoubleSide,roughness:.22,metalness:.16,clearcoat:.72,clearcoatRoughness:.16}));
-  selectedTapeDisc.position.set(.66,-.02,.08);selectedTapeDisc.renderOrder=22;selectedTapeDisplay.add(selectedTapeDisc);
+  selectedTapeFront = new THREE.Mesh(
+    getPlaneGeometry(.309, .309),
+    new THREE.MeshStandardMaterial({ map: posterTextures[0], roughness: .78, metalness: 0, side: THREE.DoubleSide })
+  );
+  selectedTapeFront.position.z = .0045;
+  selectedTapeFront.renderOrder = 20;
+  selectedTapeDisplay.add(selectedTapeFront);
+  selectedTapeBack = new THREE.Mesh(
+    getPlaneGeometry(.309, .309),
+    new THREE.MeshStandardMaterial({ map: makeBackCoverTexture(recordLibrary[0], 0), roughness: .82, metalness: 0, side: THREE.DoubleSide })
+  );
+  selectedTapeBack.position.z = -.0045;
+  selectedTapeBack.rotation.y = Math.PI;
+  selectedTapeBack.renderOrder = 20;
+  selectedTapeDisplay.add(selectedTapeBack);
+  selectedTapeSpine = new THREE.Mesh(
+    getPlaneGeometry(.010, .309),
+    new THREE.MeshStandardMaterial({ color: 0xd9d3c3, roughness: .85 })
+  );
+  selectedTapeSpine.position.set(-.158, 0, 0);
+  selectedTapeSpine.rotation.y = -Math.PI / 2;
+  selectedTapeSpine.renderOrder = 21;
+  selectedTapeDisplay.add(selectedTapeSpine);
+  selectedTapeDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(.148, 96),
+    new THREE.MeshPhysicalMaterial({
+      map: makeVinylTexture(recordLibrary[0], 0), transparent: true, side: THREE.DoubleSide,
+      roughness: .22, metalness: .16, clearcoat: .72, clearcoatRoughness: .16
+    })
+  );
+  selectedTapeDisc.position.set(.153, -.012, .006);
+  selectedTapeDisc.renderOrder = 22;
+  selectedTapeDisplay.add(selectedTapeDisc);
   camera.add(selectedTapeDisplay);
 }
 
@@ -2521,27 +2634,34 @@ function presentTapeInWorld(record) {
   scene.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
   record.segment.updateMatrixWorld(true);
+  const normalX = record.side < 0 ? 1 : (record.side > 0 ? -1 : 0);
   const worldPosition = record.segment.localToWorld(
-    new THREE.Vector3(record.localX, record.localY, record.localZ)
+    new THREE.Vector3(
+      record.localX + normalX * (record.focusPull || 0),
+      record.localY,
+      record.localZ + (record.browseShift || 0)
+    )
   );
   const startPosition = camera.worldToLocal(worldPosition.clone());
   const worldTapeRotation = record.segment.quaternion.clone().multiply(
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, record.frontRotationY, 0))
+    new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(record.rackLean || 0, record.frontRotationY + (record.browseYaw || 0), 0)
+    )
   );
   const startQuaternion = camera.quaternion.clone().invert().multiply(worldTapeRotation);
   const isSmallViewport = window.innerWidth < 760;
   const targetPosition = isSmallViewport ?
-    new THREE.Vector3(-.22, -.10, -1.02) :
-    new THREE.Vector3(-.30, -.10, -1.08);
+    new THREE.Vector3(-.12, -.12, -.70) :
+    new THREE.Vector3(-.22, -.12, -.78);
   const targetQuaternion = new THREE.Quaternion().setFromEuler(
     new THREE.Euler(-.025, -.12, -.035, "YXZ")
   );
   selectedTapeDisplay.visible = true;
   selectedTapeDisplay.position.copy(startPosition);
   selectedTapeDisplay.quaternion.copy(startQuaternion);
-  selectedTapeDisplay.scale.setScalar(.54);
+  selectedTapeDisplay.scale.setScalar(1);
   selectedTapeIsFlipped = false;
-  const targetScale = .54;
+  const targetScale = 1;
   record.isHeld = true;
   syncTapeRecordMatrix(record);
   if (prefersReducedMotion) {
@@ -2568,6 +2688,14 @@ function finishTapeReturn(record) {
   if (record) {
     record.isHeld = false;
     syncTapeRecordMatrix(record);
+    lastRackReturn = {
+      title: record.movie.title,
+      rackId: record.rackId || "new-arrivals",
+      segmentIndex: record.segment.userData.segmentIndex,
+      slotIndex: Number.isInteger(record.slotIndex) ? record.slotIndex : null,
+      stockCopyIndex: Number.isInteger(record.stockCopyIndex) ? record.stockCopyIndex : null,
+      restored: !record.isHeld
+    };
   }
   if (selectedTapeRecord === record) selectedTapeRecord = null;
   selectedTapeAnimation = null;
@@ -2582,12 +2710,19 @@ function beginTapeReturnAnimation() {
   scene.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
   record.segment.updateMatrixWorld(true);
+  const normalX = record.side < 0 ? 1 : (record.side > 0 ? -1 : 0);
   const worldPosition = record.segment.localToWorld(
-    new THREE.Vector3(record.localX, record.localY, record.localZ)
+    new THREE.Vector3(
+      record.localX + normalX * (record.focusPull || 0),
+      record.localY,
+      record.localZ + (record.browseShift || 0)
+    )
   );
   const targetPosition = camera.worldToLocal(worldPosition.clone());
   const worldRotation = record.segment.quaternion.clone().multiply(
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, record.frontRotationY, 0))
+    new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(record.rackLean || 0, record.frontRotationY + (record.browseYaw || 0), 0)
+    )
   );
   const targetQuaternion = camera.quaternion.clone().invert().multiply(worldRotation);
   selectedTapeAnimation = {
@@ -2598,7 +2733,7 @@ function beginTapeReturnAnimation() {
     startQuaternion: selectedTapeDisplay.quaternion.clone(),
     targetQuaternion: targetQuaternion,
     startScale: selectedTapeDisplay.scale.x,
-    targetScale: .54,
+    targetScale: 1,
     returning: true,
     record: record
   };

@@ -68,17 +68,19 @@ try {
     "rock-indie", "hip-hop-rap", "rnb-soul", "jazz-blues",
     "electronic-dance", "pop-new-wave", "reggae-dub", "soundtracks-experimental"
   ];
-  if (physicalRackLayout.definitions.length !== 8 || firstEightRacks.length !== 8 ||
+  if (physicalRackLayout.dimensions?.jacketWidthMeters !== .315 ||
+      physicalRackLayout.dimensions?.copiesPerTitle !== 2 ||
+      physicalRackLayout.definitions.length !== 8 || firstEightRacks.length !== 8 ||
       firstEightRacks.some((rack, index) =>
         rack.rackId !== expectedPhysicalRackOrder[index] ||
-        rack.albumCount !== 6 || new Set(rack.albumIds).size !== 6 || !rack.hasHeaderSign ||
+        rack.albumCount !== 6 || rack.physicalCopyCount !== 12 || new Set(rack.albumIds).size !== 6 || !rack.hasHeaderSign ||
         rack.dividerLetters?.length !== 5 ||
         rack.dividerLetters.some((letter, dividerIndex) =>
           letter !== rack.albumTitles[dividerIndex + 1]?.trim().charAt(0).toUpperCase()))) {
     throw new Error("Desktop: the physical aisle does not expose eight correctly stocked, signed six-album racks: " +
       JSON.stringify({ definitions: physicalRackLayout.definitions, firstEightRacks: firstEightRacks }));
   }
-  if (initial.physicalRackSections !== 30 || initial.physicalRackSigns !== 30 || initial.tapeCount !== 186) {
+  if (initial.physicalRackSections !== 30 || initial.physicalRackSigns !== 30 || initial.tapeCount !== 366) {
     throw new Error("Desktop: physical rack count, end-cap signage or six-slot instancing is inconsistent: " +
       JSON.stringify({ rackSections: initial.physicalRackSections, rackSigns: initial.physicalRackSigns, tapes: initial.tapeCount }));
   }
@@ -262,7 +264,10 @@ try {
     await desktopPage.waitForFunction(() => {
       const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
       const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
-      return rack && !rack.holding && !rack.returnAnimating && snapshot && !snapshot.selectedTapeVisible;
+      return rack && !rack.holding && !rack.returnAnimating && snapshot && !snapshot.selectedTapeVisible &&
+        rack.lastReturnedRecord?.title === expectedTitle &&
+        rack.lastReturnedRecord?.restored === true &&
+        Number.isInteger(rack.lastReturnedRecord?.slotIndex);
     }, null, { timeout: 3000 });
   } catch (error) {
     const returnDiagnostic = await desktopPage.evaluate(() => ({

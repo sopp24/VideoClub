@@ -98,3 +98,10 @@ The catalogue remains a curated sample of 48 sourced release groups across eight
 ### Low draw-call articulated hands
 
 The first-person hand model keeps a separate articulated transform chain for each of four fingers and the opposing thumb. Bone segments, nails and knuckles are rendered as five instanced batches per hand, while the forearm, cuff, palm and wrist seam remain distinct. This keeps the physical finger pose while avoiding dozens of independent draw calls when the hands enter view.
+
+
+## Phase 2 — true-scale LP stock and physical handling
+
+The physical crate stock uses a 315 mm square 12-inch jacket with a 7 mm body. Each six-release genre family contains two independently grabbable copies of each album, arranged in two alphabetic runs so every copy has its own addressable slot. The 4.34 m crate uses a 347 mm pitch, lowered timber walls and visible jacket tops. The 48 unique catalogue releases remain unchanged; repeated sleeves represent physical store stock.
+
+The inspection object uses the same true-scale jacket and a separate 296 mm vinyl disc partly visible from its sleeve. First-person hands now follow the world-space position of the focused copy, close around the held record, and release as the record returns. Opaque hand materials use depth testing so the LP can naturally occlude fingers behind it. The return lifecycle records the exact aisle, rack and slot restored.
