@@ -39,6 +39,8 @@ const runtimeDiagnostics = {
   handBrowseCount: 0,
   handBrowseProgress: 0,
   handBrowseGesture: "rest",
+  handSupportGrip: 0,
+  handGripAdjustment: 0,
   discoveryResults: 0
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
@@ -216,6 +218,8 @@ if (e2eMode) {
       browseCount: runtimeDiagnostics.handBrowseCount,
       browseProgress: runtimeDiagnostics.handBrowseProgress,
       browseGesture: runtimeDiagnostics.handBrowseGesture,
+      supportGrip: runtimeDiagnostics.handSupportGrip,
+      gripAdjustment: runtimeDiagnostics.handGripAdjustment,
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
     };
   };
@@ -1906,24 +1910,26 @@ function updateHandFingerInstances(hand) {
   hand.knuckleMesh.instanceMatrix.needsUpdate = true;
 }
 
-function poseHandRig(hand, closure, swipe, precisionPinch) {
+function poseHandRig(hand, closure, swipe, precisionPinch, supportBias) {
   if (!hand) return;
   const grip = THREE.MathUtils.clamp(closure, 0, 1);
   const pinch = THREE.MathUtils.clamp(precisionPinch || 0, 0, 1);
+  const support = THREE.MathUtils.clamp(supportBias || 0, 0, 1);
   hand.fingers.forEach(function (finger, index) {
     const curl = grip * (finger.lengthBias || 1);
-    // The index finger and thumb meet first; the remaining fingers curl softly
-    // to support the jacket without turning the whole hand into a closed fist.
+    // The index and thumb guide the pinch. On the supporting hand, the
+    // middle/ring/little fingers curl a little farther under the jacket edge.
     const fingertipControl = pinch * (index === 1 ? 1 : (index === 2 ? .34 : .18));
-    finger.root.rotation.x = .035 + curl * .47 + fingertipControl * .24;
-    finger.middle.rotation.x = curl * .68 + fingertipControl * .42;
-    finger.distal.rotation.x = curl * .48 + fingertipControl * .32;
+    const underEdgeCurl = support * [ .08, .12, .20, .24 ][index];
+    finger.root.rotation.x = .035 + curl * .47 + fingertipControl * .24 + underEdgeCurl * .16;
+    finger.middle.rotation.x = curl * .68 + fingertipControl * .42 + underEdgeCurl * .48;
+    finger.distal.rotation.x = curl * .48 + fingertipControl * .32 + underEdgeCurl * .34;
     finger.root.rotation.z = (index - 1.5) * .018 * (1 - grip) +
       swipe * (index < 2 ? .035 : -.025) + fingertipControl * (index === 1 ? .035 : -.012);
   });
-  hand.thumb.root.rotation.x = -.30 + grip * .54 + pinch * .42;
-  hand.thumb.middle.rotation.x = grip * .60 + pinch * .34;
-  hand.thumb.distal.rotation.x = grip * .42 + pinch * .22;
+  hand.thumb.root.rotation.x = -.30 + grip * .54 + pinch * .42 + support * .10;
+  hand.thumb.middle.rotation.x = grip * .60 + pinch * .34 + support * .08;
+  hand.thumb.distal.rotation.x = grip * .42 + pinch * .22 + support * .06;
   updateHandFingerInstances(hand);
 }
 
@@ -1969,6 +1975,8 @@ function updateFirstPersonHands(delta) {
   if (!visible) {
     runtimeDiagnostics.handBrowseProgress = 0;
     runtimeDiagnostics.handBrowseGesture = "rest";
+    runtimeDiagnostics.handSupportGrip = 0;
+    runtimeDiagnostics.handGripAdjustment = 0;
     return;
   }
   const desiredReach = tapeFocus && !isHolding ? 1 : 0;
@@ -1986,14 +1994,21 @@ function updateFirstPersonHands(delta) {
   else handGripProgress += (desiredGrip - handGripProgress) * (1 - Math.exp(-Math.max(0, delta) * 15));
   const reach = THREE.MathUtils.clamp(handTargetProgress, 0, 1);
   const grip = THREE.MathUtils.clamp(handGripProgress, 0, 1);
+  const handlingRecord = isHolding || isReturning;
   const now = performance.now();
   const elapsed = now - handSwipeStartedAt;
   const browseProgress = !prefersReducedMotion && elapsed >= 0 && elapsed < 360 ?
     Math.sin(elapsed / 360 * Math.PI) : 0;
   const swipe = browseProgress * handSwipeDirection;
   runtimeDiagnostics.handBrowseProgress = Number(browseProgress.toFixed(3));
-  runtimeDiagnostics.handBrowseGesture = isHolding || isReturning ? "grip" :
+  runtimeDiagnostics.handBrowseGesture = handlingRecord ? "grip" :
     (browseProgress > .015 ? "pinch-flick" : (reach > .05 ? "ready" : "rest"));
+  // A low-amplitude, slow grip correction keeps the paper sleeve feeling held
+  // rather than frozen. It is local to the hands and disabled for reduced motion.
+  const gripAdjustment = !prefersReducedMotion && isHolding && !selectedTapeAnimation ?
+    Math.sin(now * .00145) * .002 : 0;
+  runtimeDiagnostics.handSupportGrip = Number((handlingRecord ? grip : 0).toFixed(3));
+  runtimeDiagnostics.handGripAdjustment = Number(gripAdjustment.toFixed(4));
   const speed = playerVelocity ? Math.min(1, playerVelocity.length() / 4.5) : 0;
   const step = prefersReducedMotion ? 0 : Math.sin(now * .009) * speed * .018;
   const restY = -.64 + step, restZ = -.91;
@@ -2017,30 +2032,35 @@ function updateFirstPersonHands(delta) {
   const restLeftX = -.46 + swipe * .08, restRightX = .46 - swipe * .14;
   const targetLeftX = anchor ? anchor.x - .155 : restLeftX;
   const targetRightX = anchor ? anchor.x + .155 : restRightX;
-  const targetY = anchor ? anchor.y - .12 : restY;
-  const targetZ = anchor ? anchor.z + .405 : restZ;
+  // The left palm supports the lower edge; the right hand pinches the side.
+  // Their contact points are intentionally offset instead of mirroring each other.
+  const targetLeftY = anchor ? anchor.y - (handlingRecord ? .158 : .12) : restY;
+  const targetRightY = anchor ? anchor.y - (handlingRecord ? .096 : .12) : restY;
+  const targetLeftZ = anchor ? anchor.z + (handlingRecord ? .382 : .405) : restZ;
+  const targetRightZ = anchor ? anchor.z + .405 : restZ;
   leftHandRig.position.set(
     THREE.MathUtils.lerp(restLeftX, targetLeftX, follow),
-    THREE.MathUtils.lerp(restY + reach * .08, targetY, follow),
-    THREE.MathUtils.lerp(restZ - reach * .035, targetZ, follow)
+    THREE.MathUtils.lerp(restY + reach * .08, targetLeftY, follow) + gripAdjustment,
+    THREE.MathUtils.lerp(restZ - reach * .035, targetLeftZ, follow)
   );
   rightHandRig.position.set(
-    THREE.MathUtils.lerp(restRightX, targetRightX, follow),
-    THREE.MathUtils.lerp(restY + reach * .18, targetY, follow),
-    THREE.MathUtils.lerp(restZ - reach * .12, targetZ, follow)
+    THREE.MathUtils.lerp(restRightX, targetRightX, follow) - gripAdjustment * .35,
+    THREE.MathUtils.lerp(restY + reach * .18, targetRightY, follow),
+    THREE.MathUtils.lerp(restZ - reach * .12, targetRightZ, follow)
   );
   // The left hand steadies the row while the right hand performs the short,
   // lateral pinch-and-flick that separates one paper sleeve from the next.
   leftHandRig.position.z += browseProgress * .008;
   rightHandRig.position.x += swipe * .028;
   rightHandRig.position.z -= browseProgress * .018;
-  leftHandRig.rotation.set(-.03 + reach * .08 + grip * .10, 0,
+  leftHandRig.rotation.set(-.03 + reach * .08 + grip * .10 + (handlingRecord ? .10 : 0), 0,
     .08 - reach * .18 - browseProgress * .035 - grip * .08);
-  rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16, 0,
+  rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16 - (handlingRecord ? .025 : 0), 0,
     -.08 + reach * .25 - swipe * .32 + grip * .12);
-  poseHandRig(leftHandData, grip * .68 + reach * .10, swipe * .08, reach * .10 + browseProgress * .18);
-  poseHandRig(rightHandData, grip * .96 + reach * .14, swipe,
-    reach * .18 + browseProgress * .82);
+  poseHandRig(leftHandData, grip * .78 + reach * .10, swipe * .08,
+    reach * .10 + browseProgress * .18, handlingRecord ? grip : 0);
+  poseHandRig(rightHandData, grip * .82 + reach * .14, swipe,
+    reach * .18 + browseProgress * .82 + grip * .22);
 }
 function browseAdjacentRecord(direction) {
   if (!tapeFocus || !tapeFocus.segment || !tapeFocus.rackId) {
@@ -2835,7 +2855,9 @@ function updateSelectedTapeAnimation() {
   if (!selectedTapeAnimation || !selectedTapeDisplay) return;
   const animation = selectedTapeAnimation;
   const progress = THREE.MathUtils.clamp((performance.now() - animation.startTime) / animation.duration, 0, 1);
-  const eased = 1 - Math.pow(1 - progress, 3);
+  // Smoothstep starts and stops with zero velocity, avoiding the slight snap of
+  // a cubic ease-out when a sleeve first leaves the crowded rack.
+  const eased = THREE.MathUtils.smoothstep(progress, 0, 1);
   selectedTapeDisplay.position.lerpVectors(animation.startPosition, animation.targetPosition, eased);
   // A real sleeve clears the tops of neighbouring jackets before it turns into
   // the inspection position. The return path uses a smaller arc to lower it
