@@ -98,6 +98,7 @@ try {
   if (catalogueState.source !== "MusicBrainz / Cover Art Archive" ||
       catalogueState.count !== 48 || catalogueState.uniqueReleaseGroups !== 48 ||
       catalogueState.artworkAvailable !== 46 || catalogueState.artworkMissing !== 2 ||
+      !Number.isInteger(catalogueState.texturesTimedOut) ||
       JSON.stringify(catalogueState.rackCounts) !== JSON.stringify(expectedRackCounts)) {
     throw new Error("Desktop: sourced release-group catalogue or eight-rack mapping is incomplete: " + JSON.stringify(catalogueState));
   }

@@ -29,6 +29,7 @@ const runtimeDiagnostics = {
   catalogueArtworkMissing: 0,
   realCoverArtLoaded: 0,
   realCoverArtFailed: 0,
+  coverArtTimedOut: 0,
   coverArtPending: 0,
   physicalRackCount: 0,
   physicalRackSections: 0,
@@ -138,6 +139,7 @@ if (e2eMode) {
       artworkMissing: runtimeDiagnostics.catalogueArtworkMissing,
       texturesLoaded: runtimeDiagnostics.realCoverArtLoaded,
       texturesFailed: runtimeDiagnostics.realCoverArtFailed,
+      texturesTimedOut: runtimeDiagnostics.coverArtTimedOut,
       pending: runtimeDiagnostics.coverArtPending,
       rackCounts: counts,
       firstAlbum: recordLibrary[0] ? {
@@ -1356,47 +1358,83 @@ function loadRealCoverTextures() {
   }).filter(function (item) { return typeof item.url === "string" && /^https:\/\//.test(item.url); });
   runtimeDiagnostics.coverArtPending = queue.length;
   if (!queue.length) return;
+
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin("anonymous");
   const maximumConcurrent = isTouchDevice ? 2 : 3;
+  const requestTimeoutMs = isTouchDevice ? 18000 : 14000;
   let nextIndex = 0;
   let activeLoads = 0;
+
   function pump() {
     while (activeLoads < maximumConcurrent && nextIndex < queue.length) {
       const item = queue[nextIndex++];
+      const request = { settled: false, timeoutId: null };
       activeLoads++;
-      loader.load(item.url, function (loadedTexture) {
-        try {
-          const targetTexture = posterTextures[item.index];
-          if (!targetTexture) throw new Error("Poster texture was not ready for album index " + item.index);
-          // Keep the existing Texture object: every rack, wall poster and the close-up
-          // display already references it. Replacing only its image upgrades all instances.
-          targetTexture.image = loadedTexture.image;
-          targetTexture.colorSpace = THREE.SRGBColorSpace;
-          targetTexture.anisotropy = Math.min(isTouchDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
-          targetTexture.needsUpdate = true;
-          runtimeDiagnostics.realCoverArtLoaded++;
-        } catch (error) {
-          runtimeDiagnostics.realCoverArtFailed++;
-          console.warn("Midnight Records: a cover texture could not be applied; generated fallback retained.", item.url, error);
-        } finally {
-          loadedTexture.dispose();
-          runtimeDiagnostics.coverArtPending = Math.max(0, runtimeDiagnostics.coverArtPending - 1);
-          activeLoads--;
-          pump();
-        }
-      }, undefined, function (error) {
-        runtimeDiagnostics.realCoverArtFailed++;
+
+      function settleRequest() {
+        if (request.settled) return false;
+        request.settled = true;
+        if (request.timeoutId !== null) window.clearTimeout(request.timeoutId);
         runtimeDiagnostics.coverArtPending = Math.max(0, runtimeDiagnostics.coverArtPending - 1);
-        activeLoads--;
-        console.warn("Midnight Records: cover image unavailable; generated fallback retained.", item.url, error);
+        activeLoads = Math.max(0, activeLoads - 1);
+        return true;
+      }
+
+      function failRequest(error, timedOut) {
+        if (!settleRequest()) return;
+        runtimeDiagnostics.realCoverArtFailed++;
+        if (timedOut) runtimeDiagnostics.coverArtTimedOut++;
+        console.warn(
+          timedOut ?
+            "Midnight Records: cover request timed out; generated fallback retained." :
+            "Midnight Records: cover image unavailable; generated fallback retained.",
+          item.url,
+          error
+        );
         pump();
-      });
+      }
+
+      // Never let one stalled remote image occupy a queue slot indefinitely.
+      // A late success is disposed and ignored after the timeout has settled it.
+      request.timeoutId = window.setTimeout(function () {
+        failRequest(new Error("Cover image request exceeded " + requestTimeoutMs + " ms."), true);
+      }, requestTimeoutMs);
+
+      try {
+        loader.load(item.url, function (loadedTexture) {
+          if (!settleRequest()) {
+            loadedTexture.dispose();
+            return;
+          }
+          try {
+            const targetTexture = posterTextures[item.index];
+            if (!targetTexture) throw new Error("Poster texture was not ready for album index " + item.index);
+            // Keep the shared Texture object so every rack, wall poster and the close-up
+            // display upgrades together without rebuilding geometry or instances.
+            targetTexture.image = loadedTexture.image;
+            targetTexture.colorSpace = THREE.SRGBColorSpace;
+            targetTexture.anisotropy = Math.min(isTouchDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
+            targetTexture.needsUpdate = true;
+            runtimeDiagnostics.realCoverArtLoaded++;
+          } catch (error) {
+            runtimeDiagnostics.realCoverArtFailed++;
+            console.warn("Midnight Records: a cover texture could not be applied; generated fallback retained.", item.url, error);
+          } finally {
+            loadedTexture.dispose();
+            pump();
+          }
+        }, undefined, function (error) {
+          failRequest(error, false);
+        });
+      } catch (error) {
+        failRequest(error, false);
+      }
     }
   }
+
   pump();
 }
-
 function makeAnomalyTexture(anomalyIndex) {
   const canvas=document.createElement("canvas");canvas.width=256;canvas.height=256;
   const ctx=canvas.getContext("2d");

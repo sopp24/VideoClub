@@ -105,3 +105,8 @@ The first-person hand model keeps a separate articulated transform chain for eac
 The physical crate stock uses a 315 mm square 12-inch jacket with a 7 mm body. Each six-release genre family contains two independently grabbable copies of each album, arranged in two alphabetic runs so every copy has its own addressable slot. The 4.34 m crate uses a 347 mm pitch, lowered timber walls and visible jacket tops. The 48 unique catalogue releases remain unchanged; repeated sleeves represent physical store stock.
 
 The inspection object uses the same true-scale jacket and a separate 296 mm vinyl disc partly visible from its sleeve. First-person hands now follow the world-space position of the focused copy, close around the held record, and release as the record returns. Opaque hand materials use depth testing so the LP can naturally occlude fingers behind it. The return lifecycle records the exact aisle, rack and slot restored.
+
+
+## Phase 3A — cover loading safety
+
+Remote cover requests remain progressive and concurrency-limited (two on touch devices, three on desktop). Each request now has a bounded timeout: 18 seconds on touch devices and 14 seconds on desktop. A request can settle only once, so a late success after timeout is disposed rather than replacing a fallback unexpectedly or decrementing counters twice. Failed and timed-out requests retain their generated cover art, release their queue slot, and allow the remaining catalogue to continue loading. Timeout totals are exposed in the catalogue diagnostics.
