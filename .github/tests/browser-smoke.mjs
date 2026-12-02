@@ -262,14 +262,14 @@ try {
   await desktopPage.locator("#closeTapeBottom").evaluate(button => button.click());
   await desktopPage.waitForFunction(()=>document.querySelector("#tapeModal").hidden,null,{timeout:3000});
   try {
-    await desktopPage.waitForFunction(() => {
+    await desktopPage.waitForFunction((expectedTitle) => {
       const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
       const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
       return rack && !rack.holding && !rack.returnAnimating && snapshot && !snapshot.selectedTapeVisible &&
-        rack.lastReturnedRecord?.title === expectedTitle &&
+        rack.lastReturnedRecord?.title?.toUpperCase() === expectedTitle &&
         rack.lastReturnedRecord?.restored === true &&
         Number.isInteger(rack.lastReturnedRecord?.slotIndex);
-    }, null, { timeout: 3000 });
+    }, expectedTitle, { timeout: 3000 });
   } catch (error) {
     const returnDiagnostic = await desktopPage.evaluate(() => ({
       rack: window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.() || null,
