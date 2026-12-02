@@ -116,7 +116,16 @@ try {
   if (!flippedState.selectedTapeVisible || !flippedState.selectedTapeIsFlipped || pressed !== "true") {
     throw new Error("Desktop: the selected 3D sleeve did not flip in the foreground");
   }
-  await desktopPage.locator("#closeTapeBottom").click({ noWaitAfter: true });
+  const returnButton = desktopPage.locator("#closeTapeBottom");
+  await returnButton.evaluate(button => button.scrollIntoView({ block: "center", inline: "nearest" }));
+  const returnButtonInView = await returnButton.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return rect.width > 0 && rect.height > 0 && style.display !== "none" &&
+      style.visibility !== "hidden" && rect.bottom > 0 && rect.top < window.innerHeight;
+  });
+  if (!returnButtonInView) throw new Error("Desktop: RETURN TO BIN remains outside the visible detail panel after scrolling.");
+  await returnButton.evaluate(button => button.click());
   await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
   await desktopPage.locator("#hudInfoButton").click();
   await desktopPage.waitForFunction(() => !document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
