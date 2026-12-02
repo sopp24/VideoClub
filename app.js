@@ -32,7 +32,11 @@ const runtimeDiagnostics = {
   coverArtPending: 0,
   physicalRackCount: 0,
   physicalRackSections: 0,
-  physicalRackSigns: 0
+  physicalRackSigns: 0,
+  firstPersonHandsParts: 0,
+  firstPersonHandsVisible: false,
+  handBrowseCount: 0,
+  discoveryResults: 0
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
 
@@ -111,7 +115,11 @@ function getRuntimeSnapshot() {
     playerVerticalVelocity: Number.isFinite(verticalVelocity) ? Number(verticalVelocity.toFixed(3)) : null,
     playerJumpHeight: Number.isFinite(jumpHeight) ? Number(jumpHeight.toFixed(3)) : null,
     renderLoopSuspended: renderLoopSuspendedForVisibility,
-    sessionTimerPaused: sessionTimerPaused
+    sessionTimerPaused: sessionTimerPaused,
+    firstPersonHandsVisible: Boolean(firstPersonHands && firstPersonHands.visible),
+    firstPersonHandsParts: runtimeDiagnostics.firstPersonHandsParts,
+    handBrowseCount: runtimeDiagnostics.handBrowseCount,
+    discoverOpen: discoverOpen
   };
 }
 
@@ -175,6 +183,16 @@ if (e2eMode) {
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
     };
   };
+  debugApi.getHandsState = function () {
+    return {available:Boolean(firstPersonHands&&leftHandRig&&rightHandRig),visible:Boolean(firstPersonHands&&firstPersonHands.visible),
+      parts:runtimeDiagnostics.firstPersonHandsParts,targetProgress:Number(handTargetProgress.toFixed(3)),
+      browseCount:runtimeDiagnostics.handBrowseCount,focusedTitle:tapeFocus&&tapeFocus.movie?tapeFocus.movie.title:null};
+  };
+  debugApi.getDiscoveryState = function () {
+    return {open:discoverOpen,resultCount:runtimeDiagnostics.discoveryResults,
+      visibleCards:discoverResults?discoverResults.querySelectorAll(".discover-card").length:0};
+  };
+  debugApi.browseAdjacentRecord = function(direction){return browseAdjacentRecord(direction);};
   debugApi.previewFirstRecordTarget = function () {
     const record = allTapes.find(matchesBrowseSelection);
     if (!record) return null;
@@ -404,6 +422,7 @@ if (e2eMode) {
   };
   debugApi.openFirstRecord = function () {
     if (!gameStarted || !camera || tapeModal.hidden === false) return false;
+    if(tapeFocus&&matchesBrowseSelection(tapeFocus)){openTape(tapeFocus);return tapeFocus.movie.title;}
     let selected = null;
     let bestScore = Infinity;
     allTapes.forEach(function (record) {
@@ -437,6 +456,15 @@ const focusRecordTitle = document.getElementById("focusRecordTitle");
 const focusRecordArtist = document.getElementById("focusRecordArtist");
 const focusPromptAction = document.getElementById("focusPromptAction");
 const browseCount = document.getElementById("browseCount");
+const discoverButton = document.getElementById("discoverButton");
+const discoverPanel = document.getElementById("discoverPanel");
+const discoverSearch = document.getElementById("discoverSearch");
+const discoverRack = document.getElementById("discoverRack");
+const discoverSort = document.getElementById("discoverSort");
+const discoverResults = document.getElementById("discoverResults");
+const discoverResultCount = document.getElementById("discoverResultCount");
+const touchBrowsePrevious = document.getElementById("touchBrowsePrevious");
+const touchBrowseNext = document.getElementById("touchBrowseNext");
 const crosshair = document.getElementById("crosshair");
 const interactionHint = document.getElementById("interactionHint");
 const toast = document.getElementById("toast");
@@ -738,6 +766,10 @@ let selectedTapeDisc = null;
 let selectedTapeAnimation = null;
 let selectedTapeRecord = null;
 let selectedTapeIsFlipped = false;
+let firstPersonHands = null, leftHandRig = null, rightHandRig = null, rightHandFingers = null;
+let handTargetProgress = 0, handSwipeDirection = 0, handSwipeStartedAt = 0;
+let handBrowseLockUntil = 0, handBrowseLockYaw = 0, handBrowseLockPitch = 0;
+let discoverOpen = false, discoveryReturnFocus = null;
 const anomalyFound = new Set();
 const browseGenreOptions = [
   { label: "ROCK / ALT", pattern: /ROCK|ALT/ },
@@ -1585,6 +1617,52 @@ function buildEntranceRecordCrates(group, index) {
   }
 }
 
+function createHandRig(side,sleeveMaterial,skinMaterial,fingerGeometry,palmGeometry,forearmGeometry,cuffGeometry,thumbGeometry) {
+  const rig=new THREE.Group();rig.name=side<0?"left-record-browsing-hand":"right-record-browsing-hand";
+  const add=function(g,m,p,r){const mesh=new THREE.Mesh(g,m);mesh.position.set(p[0],p[1],p[2]);if(r)mesh.rotation.set(r[0],r[1],r[2]);mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.renderOrder=90;rig.add(mesh);};
+  add(forearmGeometry,sleeveMaterial,[0,-.015,.18]);add(cuffGeometry,sleeveMaterial,[0,0,-.035]);add(palmGeometry,skinMaterial,[0,0,-.16]);
+  const fingers=new THREE.InstancedMesh(fingerGeometry,skinMaterial,4);fingers.frustumCulled=false;fingers.castShadow=false;fingers.receiveShadow=false;fingers.renderOrder=90;
+  const transform=new THREE.Object3D();
+  for(let i=0;i<4;i++){transform.position.set((i-1.5)*.043,-.006,-.274+Math.abs(i-1.5)*.008);transform.rotation.set(-.06,0,(i-1.5)*-.025);transform.updateMatrix();fingers.setMatrixAt(i,transform.matrix);}
+  fingers.instanceMatrix.needsUpdate=true;rig.add(fingers);add(thumbGeometry,skinMaterial,[-side*.112,-.006,-.205],[0,side*.17,side*-.48]);
+  return {rig:rig,fingers:fingers};
+}
+function buildFirstPersonHands(){
+  const sleeve=new THREE.MeshStandardMaterial({color:0x19384a,roughness:.88,metalness:.02,depthTest:false,depthWrite:false});
+  const skin=new THREE.MeshStandardMaterial({color:0xc28b68,roughness:.82,metalness:0,depthTest:false,depthWrite:false});
+  const finger=new RoundedBoxGeometry(.034,.034,.145,3,.015),palm=new RoundedBoxGeometry(.19,.095,.19,4,.035);
+  const forearm=new RoundedBoxGeometry(.165,.16,.46,4,.045),cuff=new RoundedBoxGeometry(.178,.17,.075,4,.025);
+  const thumb=new RoundedBoxGeometry(.043,.043,.125,4,.019);
+  firstPersonHands=new THREE.Group();firstPersonHands.name="first-person-vinyl-browsing-hands";firstPersonHands.visible=false;
+  const left=createHandRig(-1,sleeve,skin,finger,palm,forearm,cuff,thumb),right=createHandRig(1,sleeve,skin,finger,palm,forearm,cuff,thumb);
+  leftHandRig=left.rig;rightHandRig=right.rig;rightHandFingers=right.fingers;
+  firstPersonHands.add(leftHandRig,rightHandRig);firstPersonHands.userData.parts=10;camera.add(firstPersonHands);runtimeDiagnostics.firstPersonHandsParts=10;
+}
+function updateFirstPersonHands(delta){
+  if(!firstPersonHands||!camera)return;
+  const visible=gameStarted&&tapeModal.hidden&&!activeInfo&&!discoverOpen&&pauseLayer.hidden&&!(renderer&&renderer.xr&&renderer.xr.isPresenting);
+  firstPersonHands.visible=visible;runtimeDiagnostics.firstPersonHandsVisible=visible;if(!visible)return;
+  const desired=tapeFocus?1:0;
+  if(prefersReducedMotion)handTargetProgress=desired;else handTargetProgress+=(desired-handTargetProgress)*(1-Math.exp(-Math.max(0,delta)*11));
+  const reach=THREE.MathUtils.clamp(handTargetProgress,0,1),now=performance.now(),elapsed=now-handSwipeStartedAt;
+  const swipe=!prefersReducedMotion&&elapsed>=0&&elapsed<360?Math.sin(elapsed/360*Math.PI)*handSwipeDirection:0;
+  const speed=playerVelocity?Math.min(1,playerVelocity.length()/4.5):0,step=prefersReducedMotion?0:Math.sin(now*.009)*speed*.018;
+  leftHandRig.position.set(-.46+reach*.12+swipe*.08,-.64+reach*.08+step,-.91-reach*.035);
+  rightHandRig.position.set(.46-reach*.25-swipe*.14,-.64+reach*.18-step,-.91-reach*.12);
+  leftHandRig.rotation.set(-.03+reach*.08,0,.08-reach*.18+swipe*.16);
+  rightHandRig.rotation.set(-.04+reach*.12,0,-.08+reach*.25-swipe*.24);
+  if(rightHandFingers)rightHandFingers.rotation.x=reach*-.18+Math.abs(swipe)*-.07;
+}
+function browseAdjacentRecord(direction){
+  if(!tapeFocus||!tapeFocus.segment||!tapeFocus.rackId){showToast("AIM AT A RECORD IN A BIN FIRST.");return null;}
+  const peers=(tapeFocus.segment.userData.tapeRecords||[]).filter(r=>r.rackId===tapeFocus.rackId&&matchesBrowseSelection(r)).sort((a,b)=>a.localZ-b.localZ);
+  if(peers.length<2){showToast("NO OTHER MATCHING RECORDS IN THIS BIN.");return null;}
+  const current=peers.indexOf(tapeFocus),step=Number(direction)<0?-1:1,next=peers[(Math.max(0,current)+step+peers.length)%peers.length];
+  tapeFocus=next;handBrowseLockUntil=performance.now()+1800;handBrowseLockYaw=yaw;handBrowseLockPitch=pitch;
+  handSwipeDirection=step;handSwipeStartedAt=performance.now();runtimeDiagnostics.handBrowseCount++;
+  updateFocusPrompt(next);crosshair.classList.add("is-targeting");showToast("THUMBING THROUGH · "+next.movie.title);
+  return {title:next.movie.title,artist:next.movie.artist,rackId:next.rackId,position:peers.indexOf(next)+1,count:peers.length};
+}
 function buildSegment(index, plasterTexture) {
   const group=new THREE.Group();
   group.position.z=index*SEGMENT_LENGTH;
@@ -2202,6 +2280,7 @@ function openTape(tape) {
   document.getElementById("detailRuntime").textContent=record.format||"12-INCH LP · 33⅓ RPM";
   document.getElementById("detailGenre").textContent=String(record.genre||"—").toUpperCase();
   document.getElementById("detailDirector").textContent=String(record.artist||"—").toUpperCase();
+  renderRelatedRecords(record);
   document.getElementById("detailCast").textContent=String(record.label||"INDEPENDENT PRESSING").toUpperCase();
   document.getElementById("detailLists").textContent=record.sideA||"SIDE A NOT LISTED";
   document.getElementById("detailListsRow").hidden=false;
@@ -2268,11 +2347,79 @@ function updateBrowseSelectors() {
   if (!count) showToast("NO ALBUMS MATCH BOTH FILTERS · CHANGE SECTION.");
 }
 
+function normalizeDiscoveryText(value){
+  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+}
+function findTapeInstanceForMovie(movie){
+  if(!movie)return null;let found=null,best=Infinity;
+  allTapes.forEach(function(tape){
+    if(!tape.movie||tape.movie.releaseGroupMbid!==movie.releaseGroupMbid||(movie.rackId&&tape.rackId!==movie.rackId))return;
+    const score=Math.abs(tape.segment.position.z+tape.localZ-camera.position.z)+Math.abs(tape.localX-camera.position.x)*.65;
+    if(score<best){best=score;found=tape;}
+  });return found;
+}
+function makeDiscoverCard(record){
+  const button=document.createElement("button");button.type="button";button.className="discover-card";button.dataset.releaseGroupMbid=record.releaseGroupMbid||"";
+  button.setAttribute("aria-label","Open "+record.title+" by "+record.artist);
+  const cover=document.createElement("img");cover.alt="";cover.loading="lazy";cover.decoding="async";const url=record.coverUrl||record.posterUrl||"";if(url)cover.src=url;
+  cover.onerror=function(){this.onerror=null;this.classList.add("is-missing");this.removeAttribute("src");};
+  const copy=document.createElement("span");copy.className="discover-card-copy";
+  const title=document.createElement("strong");title.textContent=record.title;const artist=document.createElement("small");artist.textContent=record.artist;
+  const meta=document.createElement("em");meta.textContent=[record.year||"YEAR UNKNOWN",record.genre||"GENRE UNKNOWN"].join(" · ");
+  copy.append(title,artist,meta);button.append(cover,copy);button.addEventListener("click",function(){selectDiscoverRecord(record);});return button;
+}
+function updateDiscoverResults(){
+  if(!discoverResults)return;const query=normalizeDiscoveryText(discoverSearch?discoverSearch.value:""),rack=discoverRack?discoverRack.value:"all",sort=discoverSort?discoverSort.value:"title";
+  const results=recordLibrary.filter(function(record){
+    if(rack!=="all"&&record.rackId!==rack)return false;if(!query)return true;
+    return normalizeDiscoveryText([record.title,record.artist,record.genre,record.year,record.rackId,...(Array.isArray(record.genres)?record.genres:[])].join(" ")).includes(query);
+  });
+  results.sort(function(a,b){
+    if(sort==="artist")return a.artist.localeCompare(b.artist)||a.title.localeCompare(b.title);
+    if(sort==="year-desc")return (b.year||0)-(a.year||0)||a.title.localeCompare(b.title);
+    if(sort==="year-asc")return (a.year||9999)-(b.year||9999)||a.title.localeCompare(b.title);return a.title.localeCompare(b.title);
+  });
+  discoverResults.replaceChildren();if(results.length)results.forEach(r=>discoverResults.appendChild(makeDiscoverCard(r)));
+  else{const empty=document.createElement("p");empty.className="discover-empty";empty.textContent="NO RECORDS MATCH. TRY ANOTHER ARTIST, TITLE OR STYLE.";discoverResults.appendChild(empty);}
+  runtimeDiagnostics.discoveryResults=results.length;discoverResultCount.textContent=results.length+" / "+recordLibrary.length+" RECORDS";
+}
+function renderRelatedRecords(movie){
+  const container=document.getElementById("relatedResults");if(!container)return;container.replaceChildren();
+  const tags=new Set((movie.genres||[]).map(normalizeDiscoveryText));
+  recordLibrary.filter(r=>r.releaseGroupMbid!==movie.releaseGroupMbid).map(function(r){
+    const shared=(r.genres||[]).filter(tag=>tags.has(normalizeDiscoveryText(tag))).length;
+    return {record:r,score:shared*2+(r.rackId===movie.rackId?3:0)};
+  }).sort((a,b)=>b.score-a.score||a.record.title.localeCompare(b.record.title)).slice(0,3).forEach(function(item){
+    const link=document.createElement("a");link.href="#";link.className="related-record";link.setAttribute("role","button");link.setAttribute("aria-label","Also explore "+item.record.title+" by "+item.record.artist);
+    const image=document.createElement("img");image.alt="";image.loading="lazy";image.decoding="async";const url=item.record.coverUrl||item.record.posterUrl||"";if(url)image.src=url;
+    image.onerror=function(){this.onerror=null;this.removeAttribute("src");};
+    const copy=document.createElement("span"),title=document.createElement("strong"),artist=document.createElement("small");
+    title.textContent=item.record.title;artist.textContent=item.record.artist;copy.append(title,artist);link.append(image,copy);
+    link.addEventListener("click",function(event){event.preventDefault();const tape=findTapeInstanceForMovie(item.record);if(tape)openTape(tape);});
+    container.appendChild(link);
+  });
+}
+function openDiscoverPanel(){
+  if(discoverOpen||activeInfo||!tapeModal.hidden||!pauseLayer.hidden)return;
+  discoveryReturnFocus=document.activeElement;releaseGameplayInputs();discoverOpen=true;discoverPanel.hidden=false;updateDiscoverResults();
+  focusDialog(discoverPanel);discoverSearch.focus();if(document.pointerLockElement)document.exitPointerLock();
+}
+function closeDiscoverPanel(){
+  if(!discoverOpen)return;const target=discoveryReturnFocus;discoveryReturnFocus=null;discoverOpen=false;discoverPanel.hidden=true;
+  restoreDialogFocus(target||discoverButton);if(gameStarted&&!isTouchDevice&&!e2eMode&&tapeModal.hidden&&!activeInfo)requestGamePointerLock();
+}
+function selectDiscoverRecord(movie){
+  const tape=findTapeInstanceForMovie(movie);if(!tape){showToast("THIS RECORD IS NOT PRESENT IN THE CURRENT DISPLAY.");return;}
+  discoverOpen=false;discoverPanel.hidden=true;discoveryReturnFocus=null;restoreDialogFocus(discoverButton);openTape(tape);
+}
+
 function updateFocusPrompt(record) {
   const movie = record && record.movie ? record.movie : null;
   focusRecordTitle.textContent = movie ? movie.title : "";
   focusRecordArtist.textContent = movie ? movie.artist : "";
-  focusPromptAction.textContent = isTouchDevice ? "TAP BROWSE" : "CLICK / E TO INSPECT";
+  focusPromptAction.textContent = isTouchDevice ? "USE FLIP ARROWS · TAP BROWSE" : "SCROLL TO FLIP THROUGH BIN · CLICK / E TO TAKE";
+  if(touchBrowsePrevious)touchBrowsePrevious.hidden=!movie;
+  if(touchBrowseNext)touchBrowseNext.hidden=!movie;
   focusPrompt.hidden = !movie;
   if (movie) {
     interactionHint.textContent = "Selected " + movie.title + " by " + movie.artist + ". " +
@@ -2329,7 +2476,7 @@ function requestGamePointerLock() {
   const handleFailure = function (error) {
     console.warn("Midnight Records: pointer lock could not be acquired.", error);
     pauseSessionTimer();
-    if (tapeModal.hidden && !activeInfo) {
+    if (tapeModal.hidden && !activeInfo && !discoverOpen) {
       pauseReturnFocus = canvas;
       pauseLayer.hidden = false;
       restoreDialogFocus(resumeBtn);
@@ -2379,8 +2526,9 @@ function focusDialog(dialog) {
 function trapDialogFocus(event) {
   if (event.key !== "Tab") return;
   const dialog = !tapeModal.hidden ? tapeModal :
-    (activeInfo ? document.getElementById("informationModal") :
-      (!pauseLayer.hidden ? pauseLayer : null));
+    (discoverOpen ? discoverPanel :
+      (activeInfo ? document.getElementById("informationModal") :
+        (!pauseLayer.hidden ? pauseLayer : null)));
   if (!dialog) return;
   const focusable = getDialogFocusableElements(dialog);
   if (!focusable.length) {
@@ -2968,6 +3116,7 @@ function setup() {
   camera.rotation.order = "YXZ";
   camera.rotation.set(pitch, yaw, 0, "YXZ");
   scene.add(camera);
+  buildFirstPersonHands();
 
   scene.add(new THREE.AmbientLight(0xc8d4d0, .22));
   const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .58);
@@ -3182,15 +3331,24 @@ function setup() {
   updateBrowseSelectors();
   document.getElementById("touchInspect").addEventListener("click", interact);
   document.getElementById("vrButton").addEventListener("click", enterVR);
+  discoverButton.addEventListener("click", openDiscoverPanel);
+  document.getElementById("closeDiscover").addEventListener("click", closeDiscoverPanel);
+  discoverSearch.addEventListener("input", updateDiscoverResults);
+  discoverRack.addEventListener("change", updateDiscoverResults);
+  discoverSort.addEventListener("change", updateDiscoverResults);
+  document.getElementById("clearDiscover").addEventListener("click",function(){discoverSearch.value="";discoverRack.value="all";discoverSort.value="title";updateDiscoverResults();discoverSearch.focus();});
+  touchBrowsePrevious.addEventListener("click",function(){browseAdjacentRecord(-1);});
+  touchBrowseNext.addEventListener("click",function(){browseAdjacentRecord(1);});
 
   document.addEventListener("keydown", function (event) {
-    const dialogOpen = !tapeModal.hidden || activeInfo || !pauseLayer.hidden;
+    const dialogOpen = !tapeModal.hidden || activeInfo || discoverOpen || !pauseLayer.hidden;
     if (event.key === "Tab" && dialogOpen) {
       trapDialogFocus(event);
       return;
     }
     if (event.code === "Escape" && activeInfo) { closeInformation(); return; }
     if (event.code === "Escape" && !tapeModal.hidden) { closeTapePanel(); return; }
+    if (event.code === "Escape" && discoverOpen) { closeDiscoverPanel(); return; }
     if (dialogOpen) {
       if (event.code === "KeyR" && !tapeModal.hidden) {
         event.preventDefault();
@@ -3205,6 +3363,7 @@ function setup() {
     keys[event.code] = true;
     if (event.code === "KeyE" && gameStarted) interact();
     if (event.code === "KeyV" && gameStarted) setSurvivalMode(!survivalMode);
+    if (event.code === "KeyF" && gameStarted) openDiscoverPanel();
     if (event.code === "KeyQ" && gameStarted) cycleBrowseGenre();
     if (event.code === "KeyZ" && gameStarted) cycleBrowseLetters();
   });
@@ -3232,7 +3391,7 @@ function setup() {
       playerVelocity.set(0, 0, 0);
       jumpRequested = false;
     }
-    if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo) return;
+    if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo || discoverOpen) return;
     if (pointerLocked) {
       pauseLayer.hidden = true;
       pauseReturnFocus = canvas;
@@ -3258,6 +3417,10 @@ function setup() {
     if (pointerLocked && tapeFocus) interact();
     else if (!isTouchDevice && !pointerLocked) requestGamePointerLock();
   });
+  canvas.addEventListener("wheel",function(event){
+    if(isTouchDevice||!gameStarted||!tapeModal.hidden||discoverOpen||activeInfo||!pauseLayer.hidden||!tapeFocus)return;
+    event.preventDefault();browseAdjacentRecord(event.deltaY>0?1:-1);
+  },{passive:false});
   canvas.addEventListener("pointerdown", function (event) {
     if (!isTouchDevice || !gameStarted) return;
     touchLook = { x: event.clientX, y: event.clientY, id: event.pointerId };
@@ -3470,7 +3633,7 @@ function updatePlayer(delta) {
   if (!Number.isFinite(delta) || delta < 0) delta = 1 / 60;
   delta = THREE.MathUtils.clamp(delta, 0, .05);
   const inVR = renderer.xr.isPresenting;
-  if (!gameStarted || !tapeModal.hidden || activeInfo || !pauseLayer.hidden || (!isTouchDevice && !pointerLocked && !inVR)) return;
+  if (!gameStarted || !tapeModal.hidden || activeInfo || discoverOpen || !pauseLayer.hidden || (!isTouchDevice && !pointerLocked && !inVR)) return;
   if (!Number.isFinite(yaw)) yaw = 0;
   if (!Number.isFinite(pitch)) pitch = -0.065;
   if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
@@ -3561,7 +3724,12 @@ function updatePlayer(delta) {
 }
 
 function updateFocus() {
-  if(!gameStarted||!tapeModal.hidden||activeInfo||!pauseLayer.hidden)return;
+  if(!gameStarted||!tapeModal.hidden||activeInfo||discoverOpen||!pauseLayer.hidden)return;
+  if(handBrowseLockUntil>performance.now()){
+    const changed=Math.abs(yaw-handBrowseLockYaw)>.075||Math.abs(pitch-handBrowseLockPitch)>.075;
+    if(!changed&&tapeFocus)return;
+  }
+  handBrowseLockUntil=0;
   const activeCamera=renderer.xr.isPresenting?renderer.xr.getCamera(camera):camera;
   const rayCamera=activeCamera.isArrayCamera&&activeCamera.cameras.length?activeCamera.cameras[0]:activeCamera;
   focusRaycaster.setFromCamera(focusNdc,rayCamera);
@@ -3616,7 +3784,8 @@ function animate() {
     updateSelectedTapeAnimation();
     animationFrameCount++;
     if ((animationFrameCount & 1) === 0) updateAmbientDust(delta * 2);
-    if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo) updateFocus();
+    if (gameStarted && animationFrameCount % 4 === 0 && !activeInfo && !discoverOpen) updateFocus();
+    updateFirstPersonHands(delta);
     updateTimers();
     if ((animationFrameCount & 3) === 0) {
       const flickerTime = performance.now() * .002;

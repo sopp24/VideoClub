@@ -159,6 +159,16 @@ try {
 
   const desktopEntry = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!desktopEntry?.gameStarted) throw new Error("Desktop: the experience did not enter gameplay state");
+  await desktopPage.waitForFunction(()=>window.__MIDNIGHT_DEBUG__?.getHandsState?.().visible===true,null,{timeout:5000});
+  const handState=await desktopPage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
+  if(!handState.available||!handState.visible||handState.parts<8)throw new Error("Desktop: first-person hands were not rendered: "+JSON.stringify(handState));
+  const wheelProbe=await desktopPage.evaluate(()=>{
+    const target=window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget();
+    document.querySelector("#world").dispatchEvent(new WheelEvent("wheel",{deltaY:120,bubbles:true,cancelable:true}));
+    return {target,state:window.__MIDNIGHT_DEBUG__.getHandsState()};
+  });
+  if(!wheelProbe.target||wheelProbe.state.browseCount!==1||!wheelProbe.state.focusedTitle||wheelProbe.state.focusedTitle===wheelProbe.target.title)
+    throw new Error("Desktop: wheel did not thumb through a neighbouring record: "+JSON.stringify(wheelProbe));
   const visibilityProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testVisibilityLifecycle());
   if (!visibilityProbe?.passed) {
     throw new Error("Desktop: hidden-tab render/timer lifecycle failed: " + JSON.stringify(visibilityProbe));
@@ -193,6 +203,21 @@ try {
       after: afterWalk.camera
     }));
   }
+  await desktopPage.locator("#discoverButton").click();
+  await desktopPage.waitForFunction(()=>!document.querySelector("#discoverPanel").hidden,null,{timeout:3000});
+  if(await desktopPage.evaluate(()=>document.activeElement?.id)!=="discoverSearch")throw new Error("Desktop: search input did not receive focus.");
+  await desktopPage.locator("#discoverSearch").fill("Baduizm");
+  await desktopPage.waitForFunction(()=>window.__MIDNIGHT_DEBUG__?.getDiscoveryState?.().resultCount===1,null,{timeout:3000});
+  const card=desktopPage.locator(".discover-card").first();
+  if((await card.locator("strong").textContent()).toUpperCase()!=="BADUIZM")throw new Error("Desktop: catalogue search did not return Baduizm.");
+  await card.click();await desktopPage.waitForFunction(()=>!document.querySelector("#tapeModal").hidden,null,{timeout:3000});
+  if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!=="BADUIZM")throw new Error("Desktop: search result did not open its physical copy.");
+  const related=await desktopPage.locator("#relatedResults .related-record").count();
+  if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
+  await desktopPage.locator("#closeTapeBottom").click();
+  await desktopPage.waitForFunction(()=>document.querySelector("#tapeModal").hidden,null,{timeout:3000});
+  if(!(await desktopPage.locator("#discoverPanel").isHidden()))throw new Error("Desktop: catalogue panel remained open.");
+
   const genreBefore = await desktopPage.locator("#genreFilter").textContent();
   await desktopPage.keyboard.press("q");
   const genreAfter = await desktopPage.locator("#genreFilter").textContent();
@@ -299,8 +324,10 @@ try {
   let dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
   if (dialogTabFocus !== "closeTapeBottom") throw new Error("Desktop: Tab did not move to RETURN TO BIN: " + dialogTabFocus);
   await desktopPage.keyboard.press("Tab");
-  dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
-  if (dialogTabFocus !== "flipCover") throw new Error("Desktop: record dialog focus did not wrap to its first visible control: " + dialogTabFocus);
+  const relatedFocus=await desktopPage.evaluate(()=>({className:document.activeElement?.className,tagName:document.activeElement?.tagName}));
+  if(relatedFocus.className!=="related-record"||relatedFocus.tagName!=="A")throw new Error("Desktop: related albums are not keyboard reachable: "+JSON.stringify(relatedFocus));
+  for(let step=0;step<3;step++){await desktopPage.keyboard.press("Tab");dialogTabFocus=await desktopPage.evaluate(()=>document.activeElement?.id);if(dialogTabFocus==="flipCover")break;}
+  if(dialogTabFocus!=="flipCover")throw new Error("Desktop: dialog focus did not wrap after related suggestions: "+dialogTabFocus);
   await desktopPage.locator("#flipCover").evaluate(button => button.click());
   const pressedAfterClick = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
   if (pressedAfterClick !== "true") throw new Error("Desktop: visible cover flip action did not update its accessible state.");
@@ -384,6 +411,8 @@ try {
   if (mobileInitial.segmentCount !== 15) throw new Error("Mobile: unexpected streamed segment count");
   const mobileEntry = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!mobileEntry?.gameStarted) throw new Error("Mobile: the experience did not enter gameplay state");
+  const mobileHands=await mobilePage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
+  if(!mobileHands.available||!mobileHands.visible||mobileHands.parts<8)throw new Error("Mobile: first-person hands unavailable: "+JSON.stringify(mobileHands));
   if (!mobileInitial.reducedMotion) {
     throw new Error("Mobile: prefers-reduced-motion was not respected by the experience.");
   }
@@ -441,9 +470,11 @@ try {
   const mobileTarget = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget());
   if (!mobileTarget) throw new Error("Mobile: no record was available to preview under the browse filters.");
   const mobilePromptAction = await mobilePage.locator("#focusPromptAction").textContent();
-  if (mobilePromptAction !== "TAP BROWSE") {
-    throw new Error("Mobile: contextual reticle did not show a touch-specific browse action: " + mobilePromptAction);
-  }
+  if(mobilePromptAction!=="USE FLIP ARROWS · TAP BROWSE")throw new Error("Mobile: touch browsing hint missing: "+mobilePromptAction);
+  if(await mobilePage.locator("#touchBrowsePrevious").isHidden()||await mobilePage.locator("#touchBrowseNext").isHidden())throw new Error("Mobile: flip arrows were not exposed.");
+  await mobilePage.locator("#touchBrowseNext").click();
+  const mobileBrowseState=await mobilePage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
+  if(mobileBrowseState.browseCount!==1||mobileBrowseState.focusedTitle===mobileTarget.title)throw new Error("Mobile: flip arrow did not choose adjacent sleeve: "+JSON.stringify(mobileBrowseState));
   const mobileRecord = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!mobileRecord) throw new Error("Mobile: reduced-motion record preview could not be opened.");
   await mobilePage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });

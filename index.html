@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://dl.polyhaven.org" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=20261202-1255-real-vinyl-artwork">
+  <link rel="stylesheet" href="./styles.css?v=20261202-1340-hands-catalogue-discovery">
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
   <script type="importmap">
@@ -25,7 +25,7 @@
 </head>
 <body>
   <main id="experience">
-    <p id="worldHelp" class="visually-hidden">Interactive record shop. Use W, A, S and D to walk, Shift to move faster, Space to jump, E to select a record, Q to change genre, Z to change the alphabetical range, and Escape to pause or close a panel.</p>
+    <p id="worldHelp" class="visually-hidden">Interactive record shop. Use W, A, S and D to walk, Shift to move faster, Space to jump, scroll over a targeted rack to thumb through sleeves, E or click to pick a record, F to search the catalogue, Q to change genre, Z to change the alphabetical range, and Escape to pause or close a panel.</p>
     <canvas id="world" tabindex="0" aria-label="Interactive 3D vinyl record store" aria-describedby="worldHelp"></canvas>
     <canvas id="visualFallback" hidden aria-hidden="true"></canvas>
     
@@ -41,8 +41,8 @@
       </div>
       <div class="entry-controls" aria-label="Controls">
         <span><kbd>MOUSE</kbd> LOOK</span><span><kbd>W A S D</kbd> WALK</span><span><kbd>SHIFT</kbd> MOVE FAST</span>
-        <span><kbd>CLICK</kbd> BROWSE RECORD</span><span><kbd>Q</kbd> CHANGE GENRE</span><span><kbd>Z</kbd> LETTER RANGE</span>
-        <span><kbd>E</kbd> SELECT</span><span><kbd>ESC</kbd> PAUSE</span>
+        <span><kbd>SCROLL</kbd> FLIP THROUGH BIN</span><span><kbd>CLICK / E</kbd> PICK WITH HANDS</span>
+        <span><kbd>F</kbd> FIND A RECORD</span><span><kbd>Q</kbd> CHANGE GENRE</span><span><kbd>Z</kbd> LETTER RANGE</span><span><kbd>ESC</kbd> PAUSE</span>
       </div>
       <div class="entry-footer">AN INDEPENDENT RECORD SHOP EXPERIENCE</div>
     </section>
@@ -53,6 +53,7 @@
           <div class="play-selectors">
             <button id="genreFilter" type="button" aria-label="Change genre section" aria-keyshortcuts="Q">‹ ALL RECORDS</button>
             <button id="letterFilter" type="button" aria-label="Change alphabetical section" aria-keyshortcuts="Z">ALL ›</button>
+            <button id="discoverButton" class="discover-trigger" type="button" aria-haspopup="dialog" aria-controls="discoverPanel" aria-keyshortcuts="F">FIND A RECORD <b>⌕</b></button>
           </div>
           <small id="browseCount" class="browse-count" aria-live="polite" aria-atomic="true">48 ALBUMS IN THIS VIEW</small>
         </div>
@@ -73,6 +74,28 @@
       </div>
       <div id="anomalyCounter" class="anomaly-counter" hidden>RARE FINDS <strong>0 / 38</strong></div>
     </div>
+    <section id="discoverPanel" class="discover-panel" hidden role="dialog" aria-modal="true" aria-labelledby="discoverTitle" tabindex="-1">
+      <div class="discover-shell">
+        <header class="discover-header">
+          <div><div class="detail-kicker"><span>THE MIDNIGHT CATALOGUE</span><i>48 RELEASE GROUPS · 8 STYLES</i></div>
+            <h2 id="discoverTitle">FIND YOUR NEXT RECORD.</h2><p>Search titles, artists and community genre tags. Choose a record to pull it from the nearest physical bin.</p></div>
+          <button id="closeDiscover" class="modal-close" type="button" aria-label="Close record search">×</button>
+        </header>
+        <div class="discover-tools">
+          <label class="discover-search-label" for="discoverSearch">SEARCH THE CRATES<input id="discoverSearch" type="search" autocomplete="off" placeholder="Album, artist, genre or year…"></label>
+          <label for="discoverRack">STYLE<select id="discoverRack">
+            <option value="all">ALL EIGHT RACKS</option><option value="rock-indie">ROCK / INDIE / PUNK</option>
+            <option value="hip-hop-rap">HIP-HOP / RAP</option><option value="rnb-soul">R&B / SOUL</option>
+            <option value="jazz-blues">JAZZ / BLUES</option><option value="electronic-dance">ELECTRONIC / HOUSE / TECHNO</option>
+            <option value="pop-new-wave">POP / NEW WAVE</option><option value="reggae-dub">REGGAE / DUB</option><option value="soundtracks-experimental">SOUNDTRACKS / EXPERIMENTAL</option>
+          </select></label>
+          <label for="discoverSort">SORT BY<select id="discoverSort"><option value="title">ALBUM TITLE</option><option value="artist">ARTIST</option><option value="year-desc">NEWEST FIRST</option><option value="year-asc">OLDEST FIRST</option></select></label>
+        </div>
+        <div class="discover-results-meta"><span id="discoverResultCount" aria-live="polite" aria-atomic="true">48 / 48 RECORDS</span><button id="clearDiscover" type="button">RESET FILTERS ↺</button></div>
+        <div id="discoverResults" class="discover-results" role="list" aria-label="Matching vinyl albums"></div>
+        <p class="discover-footnote">COVER ART BY ITS RESPECTIVE RIGHTHOLDERS · METADATA ATTRIBUTED TO MUSICBRAINZ</p>
+      </div>
+    </section>
     <section id="pauseLayer" class="pause-layer" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle" tabindex="-1">
       <div class="pause-card">
         <span class="pause-kicker">THE SHOP IS STILL OPEN</span>
@@ -127,6 +150,10 @@
               <button id="closeTapeBottom" type="button">RETURN TO BIN <b>↩</b></button>
             </div>
           </div>
+          <section class="related-records" aria-labelledby="relatedTitle">
+            <div class="related-heading"><span id="relatedTitle">YOU MAY ALSO LIKE</span><small>SIMILAR STYLE / ARTIST DISCOVERY</small></div>
+            <div id="relatedResults" class="related-results"></div>
+          </section>
         </div>
       </div>
     </section>
@@ -135,16 +162,16 @@
       <div class="info-card">
         <div class="detail-kicker"><span>INFORMATION · MIDNIGHT RECORDS</span><i>VINYL SHOP / 2026</i></div>
         <h2 id="infoTitle">DIG DEEP.<br><em>FIND A RECORD.</em></h2>
-        <p class="info-intro">A little record shop after hours. Walk between the crates, pull a sleeve, turn it over and rediscover the pleasure of browsing without an algorithm.</p>
+        <p class="info-intro">A little record shop after hours. Walk between the crates, reach into the bins with first-person hands, thumb through the sleeves, pull one out and turn it over.</p>
         <p>The store is inspired by the lived-in atmosphere of independent record shops: pale blue plaster walls, album sleeves displayed above the bins, hand-written dividers, blue steel racks, glass storefronts, gold record plaques and fluorescent ceiling lights.</p>
         <p>The catalogue contains 48 sourced album release groups from MusicBrainz, with 46 front covers provided by Cover Art Archive. Two missing covers use a clearly marked house placeholder. This is a curated discovery catalogue, not a live stock, pricing or sales system.</p>
         <p>Album metadata is attributed to MusicBrainz; cover images remain the property of their respective rightsholders. Their availability does not imply a reuse licence. Pressing-specific details are only shown when verified.</p>
         <p>The physical browsing bins are arranged into eight dedicated sections: rock, hip-hop, R&B, jazz, electronic, pop, reggae and soundtracks. Each crate contains its own six-album selection and a visible section sign.</p>
         <div class="info-controls">
           <div><kbd>MOUSE</kbd><span>LOOK AROUND</span></div><div><kbd>W A S D</kbd><span>WALK</span></div>
-          <div><kbd>SHIFT</kbd><span>MOVE FAST</span></div><div><kbd>Q</kbd><span>CHANGE GENRE</span></div>
-          <div><kbd>Z</kbd><span>LETTER RANGE</span></div><div><kbd>E</kbd><span>SELECT RECORD</span></div>
-          <div><kbd>CLICK</kbd><span>BROWSE RECORD</span></div><div><kbd>ESC</kbd><span>PAUSE</span></div>
+          <div><kbd>SHIFT</kbd><span>MOVE FAST</span></div><div><kbd>SCROLL</kbd><span>FLIP THROUGH A BIN</span></div>
+          <div><kbd>E / CLICK</kbd><span>PICK WITH HANDS</span></div><div><kbd>F</kbd><span>SEARCH THE CATALOGUE</span></div>
+          <div><kbd>Q</kbd><span>CHANGE GENRE</span></div><div><kbd>Z</kbd><span>LETTER RANGE</span></div><div><kbd>ESC</kbd><span>PAUSE / CLOSE</span></div>
         </div>
         <div class="info-tools">
           <button id="survivalToggle" class="survival-button" type="button" aria-pressed="false"><span class="survival-light"></span> RARE PRESSING HUNT <b>OFF</b></button>
@@ -161,8 +188,9 @@
       </div>
       <div class="touch-actions">
         <button type="button" data-key="ShiftLeft" aria-label="Hold to move faster" aria-pressed="false">FAST WALK</button>
-        <button id="touchRare" type="button" aria-pressed="false">RARE FINDS</button>
-        <button id="touchPause" type="button">PAUSE</button>
+        <button id="touchBrowsePrevious" type="button" hidden aria-label="Flip to the previous sleeve in this bin">‹ FLIP</button>
+        <button id="touchBrowseNext" type="button" hidden aria-label="Flip to the next sleeve in this bin">FLIP ›</button>
+        <button id="touchRare" type="button" aria-pressed="false">RARE FINDS</button><button id="touchPause" type="button">PAUSE</button>
       </div>
       <button id="touchInspect" class="touch-inspect" type="button">BROWSE</button>
     </div>
@@ -193,6 +221,6 @@
       window.addEventListener("unhandledrejection", (event) => revealStartupError(event.reason));
     })();
   </script>
-  <script type="module" src="./app.js?v=20261202-1255-real-vinyl-artwork"></script>
+  <script type="module" src="./app.js?v=20261202-1340-hands-catalogue-discovery"></script>
 </body>
 </html>
