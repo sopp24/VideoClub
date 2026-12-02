@@ -1,0 +1,1782 @@
+[
+  {
+    "id": "cd76f76b-ff15-3784-a71d-4da3078a6851",
+    "title": "Pablo Honey",
+    "artist": "Radiohead",
+    "releaseGroupMbid": "cd76f76b-ff15-3784-a71d-4da3078a6851",
+    "year": 1993,
+    "genres": [
+      "alienation",
+      "alternative/indie",
+      "alternative rock",
+      "anthemic",
+      "anxious",
+      "bittersweet",
+      "britpop",
+      "depressive",
+      "energetic",
+      "failure",
+      "grunge",
+      "indie rock",
+      "insecure",
+      "introspective",
+      "lonely",
+      "longing",
+      "male vocalist",
+      "melancholic",
+      "melodic",
+      "noisy",
+      "pessimistic",
+      "pop",
+      "pop rock",
+      "raw",
+      "rebellious",
+      "rock",
+      "sad",
+      "sarcastic",
+      "self-hatred",
+      "spring"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Radiohead",
+    "seedGenre": "alternative rock",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/cd76f76b-ff15-3784-a71d-4da3078a6851",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "cd76f76b-ff15-3784-a71d-4da3078a6851",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/07aab296-9a40-42a9-8d1f-6b06aa032e8a/4203359815-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/07aab296-9a40-42a9-8d1f-6b06aa032e8a/4203359815-500.jpg",
+      "original": "https://coverartarchive.org/release/07aab296-9a40-42a9-8d1f-6b06aa032e8a/4203359815.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/07aab296-9a40-42a9-8d1f-6b06aa032e8a",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "bca9280e-28b4-327f-8fe0-fd918579e486",
+    "title": "Amnesiac",
+    "artist": "Radiohead",
+    "releaseGroupMbid": "bca9280e-28b4-327f-8fe0-fd918579e486",
+    "year": 2001,
+    "genres": [
+      "alt rock",
+      "alternative and punk",
+      "alternative pop/rock",
+      "alternative rock",
+      "art rock",
+      "britannique",
+      "electronic",
+      "experimental rock",
+      "indie electronic",
+      "longing",
+      "rock",
+      "winter"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Radiohead",
+    "seedGenre": "alternative rock",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/bca9280e-28b4-327f-8fe0-fd918579e486",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "bca9280e-28b4-327f-8fe0-fd918579e486",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/232b882e-444d-4d7c-8cd5-f4fce87fc033/31949532361-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/232b882e-444d-4d7c-8cd5-f4fce87fc033/31949532361-500.jpg",
+      "original": "https://coverartarchive.org/release/232b882e-444d-4d7c-8cd5-f4fce87fc033/31949532361.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/232b882e-444d-4d7c-8cd5-f4fce87fc033",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "bbce0087-d386-4246-a51d-dbcdfdbe8fb2",
+    "title": "A Moon Shaped Pool",
+    "artist": "Radiohead",
+    "releaseGroupMbid": "bbce0087-d386-4246-a51d-dbcdfdbe8fb2",
+    "year": 2016,
+    "genres": [
+      "alternative rock",
+      "alternrock",
+      "ambient pop",
+      "art pop",
+      "art rock",
+      "chamber pop",
+      "electronic",
+      "indie rock",
+      "radiohead",
+      "rock",
+      "vyrzukhisuc-album"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Radiohead",
+    "seedGenre": "alternative rock",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/bbce0087-d386-4246-a51d-dbcdfdbe8fb2",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "bbce0087-d386-4246-a51d-dbcdfdbe8fb2",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/5f81ffe8-fd6c-409e-9441-6a978270d9fd/13521174881-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/5f81ffe8-fd6c-409e-9441-6a978270d9fd/13521174881-500.jpg",
+      "original": "https://coverartarchive.org/release/5f81ffe8-fd6c-409e-9441-6a978270d9fd/13521174881.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/5f81ffe8-fd6c-409e-9441-6a978270d9fd",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "f1afec0b-26dd-3db5-9aa1-c91229a74a24",
+    "title": "Bleach",
+    "artist": "Nirvana",
+    "releaseGroupMbid": "f1afec0b-26dd-3db5-9aa1-c91229a74a24",
+    "year": 1989,
+    "genres": [
+      "alternative/indie rock",
+      "alternative pop",
+      "alternative rock",
+      "grunge",
+      "hardcore punk",
+      "indie rock",
+      "noise rock",
+      "pigfuck",
+      "pop",
+      "post-hardcore",
+      "punk",
+      "punk rock",
+      "rock",
+      "sludge metal",
+      "trance"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Nirvana",
+    "seedGenre": "grunge",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/f1afec0b-26dd-3db5-9aa1-c91229a74a24",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "f1afec0b-26dd-3db5-9aa1-c91229a74a24",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/adab3feb-1822-4d27-a997-db7d6c9688c0/26212361129-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/adab3feb-1822-4d27-a997-db7d6c9688c0/26212361129-500.jpg",
+      "original": "https://coverartarchive.org/release/adab3feb-1822-4d27-a997-db7d6c9688c0/26212361129.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/adab3feb-1822-4d27-a997-db7d6c9688c0",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "1b022e01-4da6-387b-8658-8678046e4cef",
+    "title": "Nevermind",
+    "artist": "Nirvana",
+    "releaseGroupMbid": "1b022e01-4da6-387b-8658-8678046e4cef",
+    "year": 1991,
+    "genres": [
+      "alternative/indie",
+      "alternative rock",
+      "grunge",
+      "punk rock",
+      "rock"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Nirvana",
+    "seedGenre": "grunge",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/1b022e01-4da6-387b-8658-8678046e4cef",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "1b022e01-4da6-387b-8658-8678046e4cef",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/c771f7fc-9e62-4349-a2e3-ceaf7122bf5b/30501372565-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/c771f7fc-9e62-4349-a2e3-ceaf7122bf5b/30501372565-500.jpg",
+      "original": "https://coverartarchive.org/release/c771f7fc-9e62-4349-a2e3-ceaf7122bf5b/30501372565.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/c771f7fc-9e62-4349-a2e3-ceaf7122bf5b",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "2a0981fb-9593-3019-864b-ce934d97a16e",
+    "title": "In Utero",
+    "artist": "Nirvana",
+    "releaseGroupMbid": "2a0981fb-9593-3019-864b-ce934d97a16e",
+    "year": 1993,
+    "genres": [
+      "alternative/indie",
+      "alternative rock",
+      "grunge",
+      "metal",
+      "noise rock",
+      "pigfuck",
+      "post-hardcore",
+      "punk",
+      "rock",
+      "slacker rock"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Nirvana",
+    "seedGenre": "grunge",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/2a0981fb-9593-3019-864b-ce934d97a16e",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "2a0981fb-9593-3019-864b-ce934d97a16e",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/7d13c434-1c49-4d7f-b164-a5247108af01/19918667556-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/7d13c434-1c49-4d7f-b164-a5247108af01/19918667556-500.jpg",
+      "original": "https://coverartarchive.org/release/7d13c434-1c49-4d7f-b164-a5247108af01/19918667556.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/7d13c434-1c49-4d7f-b164-a5247108af01",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "ceccd668-a928-4041-a3c3-99a5ce880de9",
+    "title": "Section.80",
+    "artist": "Kendrick Lamar",
+    "releaseGroupMbid": "ceccd668-a928-4041-a3c3-99a5ce880de9",
+    "year": 2011,
+    "genres": [
+      "concept album",
+      "conscious",
+      "conscious hip hop",
+      "hip hop",
+      "jazz rap",
+      "neo soul",
+      "political",
+      "political hip hop",
+      "rhythmic",
+      "urban",
+      "west coast hip hop"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Kendrick Lamar",
+    "seedGenre": "hip hop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/ceccd668-a928-4041-a3c3-99a5ce880de9",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "ceccd668-a928-4041-a3c3-99a5ce880de9",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/16687dd5-e875-4db5-9423-30fd80363c7e/40480251852-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/16687dd5-e875-4db5-9423-30fd80363c7e/40480251852-500.jpg",
+      "original": "https://coverartarchive.org/release/16687dd5-e875-4db5-9423-30fd80363c7e/40480251852.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/16687dd5-e875-4db5-9423-30fd80363c7e",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "b88655ba-7469-48b8-a296-b9011ab73ef3",
+    "title": "DAMN.",
+    "artist": "Kendrick Lamar",
+    "releaseGroupMbid": "b88655ba-7469-48b8-a296-b9011ab73ef3",
+    "year": 2017,
+    "genres": [
+      "5+ wochen",
+      "compton",
+      "concept album",
+      "conscious hip hop",
+      "contemporary r&b",
+      "english",
+      "hip hop",
+      "ph_4_stars",
+      "political hip hop",
+      "pop",
+      "pop rap",
+      "trap",
+      "west coast hip hop"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Kendrick Lamar",
+    "seedGenre": "hip hop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/b88655ba-7469-48b8-a296-b9011ab73ef3",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "b88655ba-7469-48b8-a296-b9011ab73ef3",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/b292c647-e3f6-4991-a919-7bd4df4d99ff/46309689086-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/b292c647-e3f6-4991-a919-7bd4df4d99ff/46309689086-500.jpg",
+      "original": "https://coverartarchive.org/release/b292c647-e3f6-4991-a919-7bd4df4d99ff/46309689086.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/b292c647-e3f6-4991-a919-7bd4df4d99ff",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "32cb822c-a14e-49ce-a169-f209c5f31e0f",
+    "title": "GNX",
+    "artist": "Kendrick Lamar",
+    "releaseGroupMbid": "32cb822c-a14e-49ce-a169-f209c5f31e0f",
+    "year": 2024,
+    "genres": [
+      "5+ wochen",
+      "conscious hip hop",
+      "english",
+      "hardcore hip hop",
+      "hip hop",
+      "hyphy",
+      "nervous music",
+      "offizielle charts",
+      "pop rap",
+      "ratchet",
+      "trap",
+      "west coast hip hop"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Kendrick Lamar",
+    "seedGenre": "hip hop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/32cb822c-a14e-49ce-a169-f209c5f31e0f",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "32cb822c-a14e-49ce-a169-f209c5f31e0f",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/ab97a501-5505-427a-b9cd-81e3e6c1085c/40476627968-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/ab97a501-5505-427a-b9cd-81e3e6c1085c/40476627968-500.jpg",
+      "original": "https://coverartarchive.org/release/ab97a501-5505-427a-b9cd-81e3e6c1085c/40476627968.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/ab97a501-5505-427a-b9cd-81e3e6c1085c",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "28298e2c-4d70-3eed-a0f5-a3280c662b3d",
+    "title": "Illmatic",
+    "artist": "Nas",
+    "releaseGroupMbid": "28298e2c-4d70-3eed-a0f5-a3280c662b3d",
+    "year": 1994,
+    "genres": [
+      "alcohol",
+      "boastful",
+      "boom bap",
+      "complex",
+      "conscious",
+      "conscious hip hop",
+      "crime",
+      "drugs",
+      "east coast hip hop",
+      "existential",
+      "hardcore hip hop",
+      "hip hop",
+      "introspective",
+      "jazz rap",
+      "male vocalist",
+      "passionate",
+      "philosophical",
+      "poetic",
+      "rhythmic",
+      "sampling",
+      "serious",
+      "technical",
+      "urban"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Nas",
+    "seedGenre": "hip hop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/28298e2c-4d70-3eed-a0f5-a3280c662b3d",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "28298e2c-4d70-3eed-a0f5-a3280c662b3d",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/f00af81c-9249-49d0-b3f5-8b6725bd1900/28008351580-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/f00af81c-9249-49d0-b3f5-8b6725bd1900/28008351580-500.jpg",
+      "original": "https://coverartarchive.org/release/f00af81c-9249-49d0-b3f5-8b6725bd1900/28008351580.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/f00af81c-9249-49d0-b3f5-8b6725bd1900",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "24ef63c9-1f3c-4135-9a2e-48f3d35aedd7",
+    "title": "Distant Relatives",
+    "artist": "Nas & Damian Marley",
+    "releaseGroupMbid": "24ef63c9-1f3c-4135-9a2e-48f3d35aedd7",
+    "year": 2010,
+    "genres": [
+      "conscious hip hop",
+      "hip hop",
+      "political hip hop",
+      "reggae"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Nas",
+    "seedGenre": "hip hop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/24ef63c9-1f3c-4135-9a2e-48f3d35aedd7",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "24ef63c9-1f3c-4135-9a2e-48f3d35aedd7",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/cee21897-952a-4d5d-8e3b-542d39a49e87/18768312257-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/cee21897-952a-4d5d-8e3b-542d39a49e87/18768312257-500.jpg",
+      "original": "https://coverartarchive.org/release/cee21897-952a-4d5d-8e3b-542d39a49e87/18768312257.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/cee21897-952a-4d5d-8e3b-542d39a49e87",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "0c76c4d4-ce74-49f7-a7a8-ed98cee682f2",
+    "title": "Light‐Years",
+    "artist": "Nas & DJ Premier",
+    "releaseGroupMbid": "0c76c4d4-ce74-49f7-a7a8-ed98cee682f2",
+    "year": 2025,
+    "genres": [
+      "boom bap",
+      "conscious hip hop",
+      "east coast hip hop",
+      "english",
+      "hardcore hip hop",
+      "hip hop",
+      "jazz rap",
+      "laut.de",
+      "me 26–02",
+      "musikexpress.de",
+      "ph_temp_checken",
+      "plattentests.de",
+      "turntablism"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Nas",
+    "seedGenre": "hip hop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/0c76c4d4-ce74-49f7-a7a8-ed98cee682f2",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "0c76c4d4-ce74-49f7-a7a8-ed98cee682f2",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/aa8ea1d0-7679-47b2-8d6d-a3882b7e71cd/43994173683-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/aa8ea1d0-7679-47b2-8d6d-a3882b7e71cd/43994173683-500.jpg",
+      "original": "https://coverartarchive.org/release/aa8ea1d0-7679-47b2-8d6d-a3882b7e71cd/43994173683.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/aa8ea1d0-7679-47b2-8d6d-a3882b7e71cd",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "af2a0c41-e612-3232-949d-bdca340c407c",
+    "title": "Diamond Life",
+    "artist": "Sade",
+    "releaseGroupMbid": "af2a0c41-e612-3232-949d-bdca340c407c",
+    "year": 1984,
+    "genres": [
+      "downtempo",
+      "jazz",
+      "pop",
+      "pop soul",
+      "quiet storm",
+      "smooth jazz",
+      "smooth soul",
+      "sophisti-pop",
+      "soul"
+    ],
+    "rackId": "rnb-soul",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Sade",
+    "seedGenre": "soul",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/af2a0c41-e612-3232-949d-bdca340c407c",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "af2a0c41-e612-3232-949d-bdca340c407c",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/98063a3f-563e-3b9e-be19-af33da0fef52/8211603614-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/98063a3f-563e-3b9e-be19-af33da0fef52/8211603614-500.jpg",
+      "original": "https://coverartarchive.org/release/98063a3f-563e-3b9e-be19-af33da0fef52/8211603614.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/98063a3f-563e-3b9e-be19-af33da0fef52",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "e4a67add-6aab-390c-bb82-53939fb9cd0a",
+    "title": "Love Deluxe",
+    "artist": "Sade",
+    "releaseGroupMbid": "e4a67add-6aab-390c-bb82-53939fb9cd0a",
+    "year": 1992,
+    "genres": [
+      "5+ wochen",
+      "adult contemporary",
+      "contemporary r&b",
+      "cool jazz",
+      "english",
+      "offizielle charts",
+      "pop",
+      "r&b",
+      "smooth soul",
+      "sophisti-pop",
+      "soul",
+      "trip hop"
+    ],
+    "rackId": "rnb-soul",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Sade",
+    "seedGenre": "soul",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/e4a67add-6aab-390c-bb82-53939fb9cd0a",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "e4a67add-6aab-390c-bb82-53939fb9cd0a",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/49c1eeeb-919f-33d2-b72d-71b3fa5572cf/5391926442-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/49c1eeeb-919f-33d2-b72d-71b3fa5572cf/5391926442-500.jpg",
+      "original": "https://coverartarchive.org/release/49c1eeeb-919f-33d2-b72d-71b3fa5572cf/5391926442.png",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/49c1eeeb-919f-33d2-b72d-71b3fa5572cf",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "cae97363-d79e-4529-b6a8-11a56742ed14",
+    "title": "Soldier of Love",
+    "artist": "Sade",
+    "releaseGroupMbid": "cae97363-d79e-4529-b6a8-11a56742ed14",
+    "year": 2010,
+    "genres": [
+      "downtempo",
+      "jazz",
+      "pop soul",
+      "smooth soul",
+      "soul",
+      "trip hop"
+    ],
+    "rackId": "rnb-soul",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Sade",
+    "seedGenre": "soul",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/cae97363-d79e-4529-b6a8-11a56742ed14",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "cae97363-d79e-4529-b6a8-11a56742ed14",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/569051ff-8c63-4fe8-a02c-39a7bae05e74/4896147805-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/569051ff-8c63-4fe8-a02c-39a7bae05e74/4896147805-500.jpg",
+      "original": "https://coverartarchive.org/release/569051ff-8c63-4fe8-a02c-39a7bae05e74/4896147805.jpg",
+      "sourceReleaseUrl": "http://musicbrainz.org/release/569051ff-8c63-4fe8-a02c-39a7bae05e74",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "a4591f67-48d9-36ae-bc68-2deb954d0a15",
+    "title": "Brown Sugar",
+    "artist": "D’Angelo",
+    "releaseGroupMbid": "a4591f67-48d9-36ae-bc68-2deb954d0a15",
+    "year": 1995,
+    "genres": [
+      "club/dance",
+      "contemporary r&b",
+      "hip hop soul",
+      "neo-soul",
+      "nu-funk",
+      "pop",
+      "r&b",
+      "rhythm and blues",
+      "rnb/swing",
+      "smooth soul",
+      "soul",
+      "urban"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "D'Angelo",
+    "seedGenre": "neo soul",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/a4591f67-48d9-36ae-bc68-2deb954d0a15",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "a4591f67-48d9-36ae-bc68-2deb954d0a15",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/b29372ff-92c5-4acf-a25b-38f63f390e72/43317874585-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/b29372ff-92c5-4acf-a25b-38f63f390e72/43317874585-500.jpg",
+      "original": "https://coverartarchive.org/release/b29372ff-92c5-4acf-a25b-38f63f390e72/43317874585.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/b29372ff-92c5-4acf-a25b-38f63f390e72",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "9605c075-c64c-366b-ad7f-ec98523fc162",
+    "title": "Voodoo",
+    "artist": "D’Angelo",
+    "releaseGroupMbid": "9605c075-c64c-366b-ad7f-ec98523fc162",
+    "year": 2000,
+    "genres": [
+      "contemporary r&b",
+      "funk",
+      "funk / soul",
+      "hip hop",
+      "hip hop soul",
+      "jazz",
+      "neo soul",
+      "nu funk",
+      "progressive soul",
+      "psychedelic soul",
+      "r b",
+      "smooth soul",
+      "soul"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "D'Angelo",
+    "seedGenre": "neo soul",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/9605c075-c64c-366b-ad7f-ec98523fc162",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "9605c075-c64c-366b-ad7f-ec98523fc162",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/7dbf3ed6-7927-3f35-adc2-3b46b97eca60/4839084652-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/7dbf3ed6-7927-3f35-adc2-3b46b97eca60/4839084652-500.jpg",
+      "original": "https://coverartarchive.org/release/7dbf3ed6-7927-3f35-adc2-3b46b97eca60/4839084652.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/7dbf3ed6-7927-3f35-adc2-3b46b97eca60",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "b3d96626-4d46-4012-b6cb-e8d8b192a4f1",
+    "title": "Black Messiah",
+    "artist": "D’Angelo and The Vanguard",
+    "releaseGroupMbid": "b3d96626-4d46-4012-b6cb-e8d8b192a4f1",
+    "year": 2014,
+    "genres": [
+      "funk",
+      "funk rock",
+      "neo-soul",
+      "progressive soul",
+      "psychedelic soul",
+      "soul"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "D'Angelo",
+    "seedGenre": "neo soul",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/b3d96626-4d46-4012-b6cb-e8d8b192a4f1",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "b3d96626-4d46-4012-b6cb-e8d8b192a4f1",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/daa89cce-3e72-4e6a-a4dc-0337dee8f9cf/12882995749-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/daa89cce-3e72-4e6a-a4dc-0337dee8f9cf/12882995749-500.jpg",
+      "original": "https://coverartarchive.org/release/daa89cce-3e72-4e6a-a4dc-0337dee8f9cf/12882995749.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/daa89cce-3e72-4e6a-a4dc-0337dee8f9cf",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "095878f4-58ac-43f4-93ae-92a1e6588d8d",
+    "title": "Modern Jazz Trumpets",
+    "artist": "Fats Navarro, Dizzy Gillespie, Miles Davis, Kenny Dorham",
+    "releaseGroupMbid": "095878f4-58ac-43f4-93ae-92a1e6588d8d",
+    "year": 1951,
+    "genres": [
+      "jazz"
+    ],
+    "rackId": "jazz-blues",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Miles Davis",
+    "seedGenre": "jazz",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/095878f4-58ac-43f4-93ae-92a1e6588d8d",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "095878f4-58ac-43f4-93ae-92a1e6588d8d",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/f5453a0d-414c-4974-b26f-9ceea9b35887/38624907346-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/f5453a0d-414c-4974-b26f-9ceea9b35887/38624907346-500.jpg",
+      "original": "https://coverartarchive.org/release/f5453a0d-414c-4974-b26f-9ceea9b35887/38624907346.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/f5453a0d-414c-4974-b26f-9ceea9b35887",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "3c17dc33-ff39-3ac0-a190-847f42e4d03c",
+    "title": "Sorcerer",
+    "artist": "Miles Davis",
+    "releaseGroupMbid": "3c17dc33-ff39-3ac0-a190-847f42e4d03c",
+    "year": 1967,
+    "genres": [
+      "jazz",
+      "jazz instrument",
+      "modal music",
+      "post-bop",
+      "trumpet jazz"
+    ],
+    "rackId": "jazz-blues",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Miles Davis",
+    "seedGenre": "jazz",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/3c17dc33-ff39-3ac0-a190-847f42e4d03c",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "3c17dc33-ff39-3ac0-a190-847f42e4d03c",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/0605928a-f0a6-4816-8ee4-413b52319eab/22602673631-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/0605928a-f0a6-4816-8ee4-413b52319eab/22602673631-500.jpg",
+      "original": "https://coverartarchive.org/release/0605928a-f0a6-4816-8ee4-413b52319eab/22602673631.png",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/0605928a-f0a6-4816-8ee4-413b52319eab",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "d63e28e2-fe94-4f72-bc52-8fef00ad11f7",
+    "title": "Back Up",
+    "artist": "Miles Davis",
+    "releaseGroupMbid": "d63e28e2-fe94-4f72-bc52-8fef00ad11f7",
+    "year": null,
+    "genres": [],
+    "rackId": "jazz-blues",
+    "rackSource": "editorial-seed",
+    "seedArtist": "Miles Davis",
+    "seedGenre": "jazz",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/d63e28e2-fe94-4f72-bc52-8fef00ad11f7",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "d63e28e2-fe94-4f72-bc52-8fef00ad11f7",
+      "status": "missing",
+      "thumbnail250": null,
+      "thumbnail500": null,
+      "original": null,
+      "sourceReleaseUrl": null,
+      "rightsNote": "No front-cover image was available in Cover Art Archive at the time of this catalogue sync."
+    }
+  },
+  {
+    "id": "a801b39f-b75b-3131-8d42-141bf3c694dd",
+    "title": "Coltrane",
+    "artist": "John Coltrane",
+    "releaseGroupMbid": "a801b39f-b75b-3131-8d42-141bf3c694dd",
+    "year": 1957,
+    "genres": [
+      "blues",
+      "bop",
+      "cool jazz",
+      "hard bop",
+      "jazz"
+    ],
+    "rackId": "jazz-blues",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "John Coltrane",
+    "seedGenre": "jazz",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/a801b39f-b75b-3131-8d42-141bf3c694dd",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "a801b39f-b75b-3131-8d42-141bf3c694dd",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/908b62cb-aede-34b3-9cc0-1296d37e08b2/45272083695-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/908b62cb-aede-34b3-9cc0-1296d37e08b2/45272083695-500.jpg",
+      "original": "https://coverartarchive.org/release/908b62cb-aede-34b3-9cc0-1296d37e08b2/45272083695.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/908b62cb-aede-34b3-9cc0-1296d37e08b2",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "a43136ba-aeb3-35bf-a4f5-d7c7ada39a1d",
+    "title": "Impressions",
+    "artist": "John Coltrane",
+    "releaseGroupMbid": "a43136ba-aeb3-35bf-a4f5-d7c7ada39a1d",
+    "year": 1963,
+    "genres": [
+      "avant-garde jazz",
+      "free jazz",
+      "jazz",
+      "modal",
+      "modal jazz",
+      "post-bop"
+    ],
+    "rackId": "jazz-blues",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "John Coltrane",
+    "seedGenre": "jazz",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/a43136ba-aeb3-35bf-a4f5-d7c7ada39a1d",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "a43136ba-aeb3-35bf-a4f5-d7c7ada39a1d",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/b43b5595-a344-4a07-80c3-cbbdbdb8560e/24196169618-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/b43b5595-a344-4a07-80c3-cbbdbdb8560e/24196169618-500.jpg",
+      "original": "https://coverartarchive.org/release/b43b5595-a344-4a07-80c3-cbbdbdb8560e/24196169618.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/b43b5595-a344-4a07-80c3-cbbdbdb8560e",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "2d7b07d9-9cf4-4ef1-8033-668bd98e9da1",
+    "title": "Both Directions at Once: The Lost Album",
+    "artist": "John Coltrane",
+    "releaseGroupMbid": "2d7b07d9-9cf4-4ef1-8033-668bd98e9da1",
+    "year": 2018,
+    "genres": [
+      "hard bop",
+      "jazz",
+      "modal jazz",
+      "post-bop"
+    ],
+    "rackId": "jazz-blues",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "John Coltrane",
+    "seedGenre": "jazz",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/2d7b07d9-9cf4-4ef1-8033-668bd98e9da1",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "2d7b07d9-9cf4-4ef1-8033-668bd98e9da1",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/d0ab1b5b-16b4-4126-a3a1-bf239472ed13/24708332627-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/d0ab1b5b-16b4-4126-a3a1-bf239472ed13/24708332627-500.jpg",
+      "original": "https://coverartarchive.org/release/d0ab1b5b-16b4-4126-a3a1-bf239472ed13/24708332627.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/d0ab1b5b-16b4-4126-a3a1-bf239472ed13",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "00054665-89fa-33d5-a8f0-1728ea8c32c3",
+    "title": "Homework",
+    "artist": "Daft Punk",
+    "releaseGroupMbid": "00054665-89fa-33d5-a8f0-1728ea8c32c3",
+    "year": 1997,
+    "genres": [
+      "club",
+      "deep house",
+      "disco",
+      "electro",
+      "electronic",
+      "electronica",
+      "french house",
+      "house",
+      "pop",
+      "progressive house",
+      "tech house",
+      "techno"
+    ],
+    "rackId": "electronic-dance",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Daft Punk",
+    "seedGenre": "electronic",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/00054665-89fa-33d5-a8f0-1728ea8c32c3",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "00054665-89fa-33d5-a8f0-1728ea8c32c3",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/2fdcc2d7-50b9-4b27-8262-8cf9e31aaa4d/11664602418-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/2fdcc2d7-50b9-4b27-8262-8cf9e31aaa4d/11664602418-500.jpg",
+      "original": "https://coverartarchive.org/release/2fdcc2d7-50b9-4b27-8262-8cf9e31aaa4d/11664602418.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/2fdcc2d7-50b9-4b27-8262-8cf9e31aaa4d",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "f9e8042a-674e-3f01-80ec-7f0ab1c537df",
+    "title": "Human After All",
+    "artist": "Daft Punk",
+    "releaseGroupMbid": "f9e8042a-674e-3f01-80ec-7f0ab1c537df",
+    "year": 2005,
+    "genres": [
+      "abstract",
+      "bass",
+      "club",
+      "club/dance",
+      "dance music",
+      "electro",
+      "electronic",
+      "electronica",
+      "experimental",
+      "french house",
+      "house",
+      "house music",
+      "left-field house",
+      "leftfield house",
+      "progressive house"
+    ],
+    "rackId": "electronic-dance",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Daft Punk",
+    "seedGenre": "electronic",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/f9e8042a-674e-3f01-80ec-7f0ab1c537df",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "f9e8042a-674e-3f01-80ec-7f0ab1c537df",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/86d4299f-810e-3c4c-a324-2cc03672ed00/5606649161-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/86d4299f-810e-3c4c-a324-2cc03672ed00/5606649161-500.jpg",
+      "original": "https://coverartarchive.org/release/86d4299f-810e-3c4c-a324-2cc03672ed00/5606649161.jpg",
+      "sourceReleaseUrl": "http://musicbrainz.org/release/86d4299f-810e-3c4c-a324-2cc03672ed00",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "aa997ea0-2936-40bd-884d-3af8a0e064dc",
+    "title": "Random Access Memories",
+    "artist": "Daft Punk",
+    "releaseGroupMbid": "aa997ea0-2936-40bd-884d-3af8a0e064dc",
+    "year": 2013,
+    "genres": [
+      "club",
+      "club/dance",
+      "dance",
+      "dance music",
+      "disco",
+      "electro",
+      "electro-disco",
+      "electronic",
+      "electronica",
+      "electropop",
+      "french house",
+      "funk",
+      "funk / soul",
+      "house",
+      "house music",
+      "leftfield house",
+      "nu disco",
+      "offizielle charts",
+      "pop",
+      "progressive house",
+      "synth funk",
+      "synth-pop"
+    ],
+    "rackId": "rnb-soul",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Daft Punk",
+    "seedGenre": "electronic",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/aa997ea0-2936-40bd-884d-3af8a0e064dc",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "aa997ea0-2936-40bd-884d-3af8a0e064dc",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/5000a285-b67e-4cfc-b54b-2b98f1810d2e/46361185179-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/5000a285-b67e-4cfc-b54b-2b98f1810d2e/46361185179-500.jpg",
+      "original": "https://coverartarchive.org/release/5000a285-b67e-4cfc-b54b-2b98f1810d2e/46361185179.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/5000a285-b67e-4cfc-b54b-2b98f1810d2e",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "6842c81d-ea77-3dfd-abf7-4323add3f4d4",
+    "title": "Selected Ambient Works 85–92",
+    "artist": "Aphex Twin",
+    "releaseGroupMbid": "6842c81d-ea77-3dfd-abf7-4323add3f4d4",
+    "year": 1992,
+    "genres": [
+      "acid techno",
+      "ambient",
+      "ambient techno",
+      "electronic",
+      "idm",
+      "techno"
+    ],
+    "rackId": "electronic-dance",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Aphex Twin",
+    "seedGenre": "electronic",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/6842c81d-ea77-3dfd-abf7-4323add3f4d4",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "6842c81d-ea77-3dfd-abf7-4323add3f4d4",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/cbe086e2-5c1b-311c-8499-c060b0c12aac/8131224534-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/cbe086e2-5c1b-311c-8499-c060b0c12aac/8131224534-500.jpg",
+      "original": "https://coverartarchive.org/release/cbe086e2-5c1b-311c-8499-c060b0c12aac/8131224534.jpg",
+      "sourceReleaseUrl": "http://musicbrainz.org/release/cbe086e2-5c1b-311c-8499-c060b0c12aac",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "84d79dbe-7ac1-3ebc-9b36-238ddfb8229c",
+    "title": "Richard D. James Album",
+    "artist": "Aphex Twin",
+    "releaseGroupMbid": "84d79dbe-7ac1-3ebc-9b36-238ddfb8229c",
+    "year": 1996,
+    "genres": [
+      "angular",
+      "atmospheric",
+      "bittersweet",
+      "bright",
+      "chaotic",
+      "childhood",
+      "complex",
+      "dense",
+      "drill and bass",
+      "drill 'n' bass",
+      "eclectic",
+      "electronic",
+      "electronica",
+      "energetic",
+      "experimental",
+      "idm",
+      "instrumental",
+      "jungle",
+      "lush",
+      "manic",
+      "maximalist",
+      "mechanical",
+      "melodic",
+      "nostalgia",
+      "playful",
+      "polyphonic",
+      "polyrhythmic",
+      "progressive",
+      "punchy",
+      "quirky",
+      "rhythmic",
+      "sampling",
+      "surreal",
+      "technical",
+      "uplifting",
+      "warm"
+    ],
+    "rackId": "hip-hop-rap",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Aphex Twin",
+    "seedGenre": "electronic",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/84d79dbe-7ac1-3ebc-9b36-238ddfb8229c",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "84d79dbe-7ac1-3ebc-9b36-238ddfb8229c",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/ca7d2673-1711-3bad-92da-b3831fa770fc/2573223248-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/ca7d2673-1711-3bad-92da-b3831fa770fc/2573223248-500.jpg",
+      "original": "https://coverartarchive.org/release/ca7d2673-1711-3bad-92da-b3831fa770fc/2573223248.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/ca7d2673-1711-3bad-92da-b3831fa770fc",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "11a7c281-a260-4f77-a1d5-1ff2d4c917eb",
+    "title": "Syro",
+    "artist": "Aphex Twin",
+    "releaseGroupMbid": "11a7c281-a260-4f77-a1d5-1ff2d4c917eb",
+    "year": 2014,
+    "genres": [
+      "acid breaks",
+      "acid techno",
+      "ambient techno",
+      "breakbeat",
+      "electronic",
+      "experimental jungle",
+      "experimental techno",
+      "idm"
+    ],
+    "rackId": "electronic-dance",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Aphex Twin",
+    "seedGenre": "electronic",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/11a7c281-a260-4f77-a1d5-1ff2d4c917eb",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "11a7c281-a260-4f77-a1d5-1ff2d4c917eb",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/bd801fd0-c959-4838-a956-9981e024205a/27252109776-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/bd801fd0-c959-4838-a956-9981e024205a/27252109776-500.jpg",
+      "original": "https://coverartarchive.org/release/bd801fd0-c959-4838-a956-9981e024205a/27252109776.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/bd801fd0-c959-4838-a956-9981e024205a",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "cf44c73c-650d-3c67-9327-c99426ce464f",
+    "title": "Madonna",
+    "artist": "Madonna",
+    "releaseGroupMbid": "cf44c73c-650d-3c67-9327-c99426ce464f",
+    "year": 1983,
+    "genres": [
+      "adult contemporary",
+      "américain",
+      "club",
+      "contemporary pop/rock",
+      "dance",
+      "dance-pop",
+      "electro-disco",
+      "electronic",
+      "freestyle",
+      "hi-nrg",
+      "pop",
+      "pop/rock",
+      "post-disco",
+      "rock",
+      "self-titled",
+      "synth funk",
+      "synth-pop"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Madonna",
+    "seedGenre": "pop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/cf44c73c-650d-3c67-9327-c99426ce464f",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "cf44c73c-650d-3c67-9327-c99426ce464f",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/282e0945-bf71-46f6-ab75-48cc9ec452a1/28020914717-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/282e0945-bf71-46f6-ab75-48cc9ec452a1/28020914717-500.jpg",
+      "original": "https://coverartarchive.org/release/282e0945-bf71-46f6-ab75-48cc9ec452a1/28020914717.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/282e0945-bf71-46f6-ab75-48cc9ec452a1",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "0a0808d5-8f78-382f-87af-f9d6fedf3f68",
+    "title": "Music",
+    "artist": "Madonna",
+    "releaseGroupMbid": "0a0808d5-8f78-382f-87af-f9d6fedf3f68",
+    "year": 2000,
+    "genres": [
+      "40 premiers",
+      "acid",
+      "alternrock",
+      "art pop",
+      "club/dance",
+      "dance-pop",
+      "disco",
+      "downtempo",
+      "electro",
+      "electronic",
+      "electropop",
+      "folk pop",
+      "folktronica",
+      "general pop vocal",
+      "glitch pop",
+      "house",
+      "misc",
+      "neo-psychedelia",
+      "pop",
+      "pop/rock",
+      "rock",
+      "synth-pop"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Madonna",
+    "seedGenre": "pop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/0a0808d5-8f78-382f-87af-f9d6fedf3f68",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "0a0808d5-8f78-382f-87af-f9d6fedf3f68",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/2b06eb8e-236c-3efe-a4dc-3a83802d90a9/9752299103-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/2b06eb8e-236c-3efe-a4dc-3a83802d90a9/9752299103-500.jpg",
+      "original": "https://coverartarchive.org/release/2b06eb8e-236c-3efe-a4dc-3a83802d90a9/9752299103.png",
+      "sourceReleaseUrl": "http://musicbrainz.org/release/2b06eb8e-236c-3efe-a4dc-3a83802d90a9",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "2dc4dae6-3475-4217-9e9f-06d3f0c763b4",
+    "title": "CONFESSIONS II",
+    "artist": "Madonna",
+    "releaseGroupMbid": "2dc4dae6-3475-4217-9e9f-06d3f0c763b4",
+    "year": 2026,
+    "genres": [
+      "5+ wochen",
+      "dance-pop",
+      "deep house",
+      "downtempo",
+      "french house",
+      "house",
+      "laut.de",
+      "musikexpress.de",
+      "offizielle charts",
+      "plattentests.de",
+      "progressive house",
+      "rollingstone.de"
+    ],
+    "rackId": "electronic-dance",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Madonna",
+    "seedGenre": "pop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/2dc4dae6-3475-4217-9e9f-06d3f0c763b4",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "2dc4dae6-3475-4217-9e9f-06d3f0c763b4",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/19ce6b0c-416c-49b6-aceb-fda3eff65bfb/45551096719-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/19ce6b0c-416c-49b6-aceb-fda3eff65bfb/45551096719-500.jpg",
+      "original": "https://coverartarchive.org/release/19ce6b0c-416c-49b6-aceb-fda3eff65bfb/45551096719.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/19ce6b0c-416c-49b6-aceb-fda3eff65bfb",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "e8f3a858-20f8-3798-80ac-65264afa4672",
+    "title": "The Kick Inside",
+    "artist": "Kate Bush",
+    "releaseGroupMbid": "e8f3a858-20f8-3798-80ac-65264afa4672",
+    "year": 1978,
+    "genres": [
+      "art pop",
+      "art rock",
+      "avant-garde",
+      "leftfield",
+      "pop",
+      "pop rock",
+      "rock"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Kate Bush",
+    "seedGenre": "art pop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/e8f3a858-20f8-3798-80ac-65264afa4672",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "e8f3a858-20f8-3798-80ac-65264afa4672",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/2355872f-a354-48f5-a3c2-33e433b3e5d3/34690524477-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/2355872f-a354-48f5-a3c2-33e433b3e5d3/34690524477-500.jpg",
+      "original": "https://coverartarchive.org/release/2355872f-a354-48f5-a3c2-33e433b3e5d3/34690524477.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/2355872f-a354-48f5-a3c2-33e433b3e5d3",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "017f2a37-a78f-3578-9611-fa40408e5d90",
+    "title": "Hounds of Love",
+    "artist": "Kate Bush",
+    "releaseGroupMbid": "017f2a37-a78f-3578-9611-fa40408e5d90",
+    "year": 1985,
+    "genres": [
+      "alternative rock",
+      "art pop",
+      "art rock",
+      "baroque pop",
+      "dance music",
+      "electronic",
+      "experimental",
+      "experimental rock",
+      "new pop",
+      "pop",
+      "pop rock",
+      "progressive pop",
+      "progressive rock",
+      "rock",
+      "synth-pop"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Kate Bush",
+    "seedGenre": "art pop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/017f2a37-a78f-3578-9611-fa40408e5d90",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "017f2a37-a78f-3578-9611-fa40408e5d90",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/da6a7b6c-7b16-4dad-9ef0-d662cd633ebb/33454653663-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/da6a7b6c-7b16-4dad-9ef0-d662cd633ebb/33454653663-500.jpg",
+      "original": "https://coverartarchive.org/release/da6a7b6c-7b16-4dad-9ef0-d662cd633ebb/33454653663.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/da6a7b6c-7b16-4dad-9ef0-d662cd633ebb",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "2eefe885-f050-426d-93f0-29c5eb8b4f9a",
+    "title": "50 Words for Snow",
+    "artist": "Kate Bush",
+    "releaseGroupMbid": "2eefe885-f050-426d-93f0-29c5eb8b4f9a",
+    "year": 2011,
+    "genres": [
+      "alternative rock",
+      "ambient pop",
+      "art rock",
+      "double album",
+      "pop",
+      "pop rock",
+      "rock"
+    ],
+    "rackId": "rock-indie",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Kate Bush",
+    "seedGenre": "art pop",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/2eefe885-f050-426d-93f0-29c5eb8b4f9a",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "2eefe885-f050-426d-93f0-29c5eb8b4f9a",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/18cef280-10fb-45ca-a489-4f34054eff2d/38436713122-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/18cef280-10fb-45ca-a489-4f34054eff2d/38436713122-500.jpg",
+      "original": "https://coverartarchive.org/release/18cef280-10fb-45ca-a489-4f34054eff2d/38436713122.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/18cef280-10fb-45ca-a489-4f34054eff2d",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "58637e09-dec9-4023-80ff-734da967301c",
+    "title": "Soul Rebels",
+    "artist": "Bob Marley & The Wailers",
+    "releaseGroupMbid": "58637e09-dec9-4023-80ff-734da967301c",
+    "year": 1970,
+    "genres": [
+      "reggae",
+      "roots reggae"
+    ],
+    "rackId": "reggae-dub",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Bob Marley & The Wailers",
+    "seedGenre": "reggae",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/58637e09-dec9-4023-80ff-734da967301c",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "58637e09-dec9-4023-80ff-734da967301c",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/2501cc89-14e0-3b8f-a1c0-96147f04b105/43650580422-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/2501cc89-14e0-3b8f-a1c0-96147f04b105/43650580422-500.jpg",
+      "original": "https://coverartarchive.org/release/2501cc89-14e0-3b8f-a1c0-96147f04b105/43650580422.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/2501cc89-14e0-3b8f-a1c0-96147f04b105",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "c5650313-60f3-34d3-92e4-300545133792",
+    "title": "Exodus",
+    "artist": "Bob Marley & The Wailers",
+    "releaseGroupMbid": "c5650313-60f3-34d3-92e4-300545133792",
+    "year": 1977,
+    "genres": [
+      "bob",
+      "reggae",
+      "roots",
+      "roots reggae",
+      "soul and reggae"
+    ],
+    "rackId": "rnb-soul",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Bob Marley & The Wailers",
+    "seedGenre": "reggae",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/c5650313-60f3-34d3-92e4-300545133792",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "c5650313-60f3-34d3-92e4-300545133792",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/9fe22563-212b-41b1-b5e4-5505db4eb6ff/46195852333-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/9fe22563-212b-41b1-b5e4-5505db4eb6ff/46195852333-500.jpg",
+      "original": "https://coverartarchive.org/release/9fe22563-212b-41b1-b5e4-5505db4eb6ff/46195852333.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/9fe22563-212b-41b1-b5e4-5505db4eb6ff",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "8f743b3d-3aa8-4c49-a403-464804358ac3",
+    "title": "Kaya",
+    "artist": "Bob Marley & The Wailers",
+    "releaseGroupMbid": "8f743b3d-3aa8-4c49-a403-464804358ac3",
+    "year": 2015,
+    "genres": [],
+    "rackId": "reggae-dub",
+    "rackSource": "editorial-seed",
+    "seedArtist": "Bob Marley & The Wailers",
+    "seedGenre": "reggae",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/8f743b3d-3aa8-4c49-a403-464804358ac3",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "8f743b3d-3aa8-4c49-a403-464804358ac3",
+      "status": "missing",
+      "thumbnail250": null,
+      "thumbnail500": null,
+      "original": null,
+      "sourceReleaseUrl": null,
+      "rightsNote": "No front-cover image was available in Cover Art Archive at the time of this catalogue sync."
+    }
+  },
+  {
+    "id": "c2196aa4-4d92-4767-80b2-1caefc6df7d8",
+    "title": "Hard Road to Travel",
+    "artist": "Jimmy Cliff",
+    "releaseGroupMbid": "c2196aa4-4d92-4767-80b2-1caefc6df7d8",
+    "year": 1967,
+    "genres": [
+      "reggae",
+      "soul"
+    ],
+    "rackId": "rnb-soul",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Jimmy Cliff",
+    "seedGenre": "reggae",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/c2196aa4-4d92-4767-80b2-1caefc6df7d8",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "c2196aa4-4d92-4767-80b2-1caefc6df7d8",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/29d66a3f-159b-4a20-b0e2-4e91f553b9f5/28593081450-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/29d66a3f-159b-4a20-b0e2-4e91f553b9f5/28593081450-500.jpg",
+      "original": "https://coverartarchive.org/release/29d66a3f-159b-4a20-b0e2-4e91f553b9f5/28593081450.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/29d66a3f-159b-4a20-b0e2-4e91f553b9f5",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "11319aed-4696-3b29-8cca-c59ecaab8fec",
+    "title": "Images",
+    "artist": "Jimmy Cliff",
+    "releaseGroupMbid": "11319aed-4696-3b29-8cca-c59ecaab8fec",
+    "year": 1989,
+    "genres": [
+      "pop",
+      "reggae",
+      "reggae-pop"
+    ],
+    "rackId": "pop-new-wave",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Jimmy Cliff",
+    "seedGenre": "reggae",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/11319aed-4696-3b29-8cca-c59ecaab8fec",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "11319aed-4696-3b29-8cca-c59ecaab8fec",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/7c84a55c-ec28-4a52-a191-0ed201c59b1e/37791170281-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/7c84a55c-ec28-4a52-a191-0ed201c59b1e/37791170281-500.jpg",
+      "original": "https://coverartarchive.org/release/7c84a55c-ec28-4a52-a191-0ed201c59b1e/37791170281.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/7c84a55c-ec28-4a52-a191-0ed201c59b1e",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "112b7264-70ae-4068-8a99-fe2ad73c0018",
+    "title": "Refugees",
+    "artist": "Jimmy Cliff",
+    "releaseGroupMbid": "112b7264-70ae-4068-8a99-fe2ad73c0018",
+    "year": 2022,
+    "genres": [
+      "reggae"
+    ],
+    "rackId": "reggae-dub",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Jimmy Cliff",
+    "seedGenre": "reggae",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/112b7264-70ae-4068-8a99-fe2ad73c0018",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "112b7264-70ae-4068-8a99-fe2ad73c0018",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/d6cb6816-4012-469a-b5ad-2c8484221c3b/35125696082-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/d6cb6816-4012-469a-b5ad-2c8484221c3b/35125696082-500.jpg",
+      "original": "https://coverartarchive.org/release/d6cb6816-4012-469a-b5ad-2c8484221c3b/35125696082.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/d6cb6816-4012-469a-b5ad-2c8484221c3b",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "5b7bb5c1-f034-43a7-8431-13ddba1e3ebf",
+    "title": "Musica sul velluto",
+    "artist": "Ennio Morricone e la sua orchestra",
+    "releaseGroupMbid": "5b7bb5c1-f034-43a7-8431-13ddba1e3ebf",
+    "year": 1964,
+    "genres": [
+      "classical",
+      "easy listening",
+      "pop"
+    ],
+    "rackId": "pop-new-wave",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "Ennio Morricone",
+    "seedGenre": "soundtrack",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/5b7bb5c1-f034-43a7-8431-13ddba1e3ebf",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "5b7bb5c1-f034-43a7-8431-13ddba1e3ebf",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/90198d7e-a478-4ca2-9c68-fe8a96912193/35635997674-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/90198d7e-a478-4ca2-9c68-fe8a96912193/35635997674-500.jpg",
+      "original": "https://coverartarchive.org/release/90198d7e-a478-4ca2-9c68-fe8a96912193/35635997674.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/90198d7e-a478-4ca2-9c68-fe8a96912193",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "3a41d4e4-a429-4b7e-a076-307b970be0c2",
+    "title": "Il Pianeta D`acqua",
+    "artist": "Ennio Morricone",
+    "releaseGroupMbid": "3a41d4e4-a429-4b7e-a076-307b970be0c2",
+    "year": 2011,
+    "genres": [],
+    "rackId": "soundtracks-experimental",
+    "rackSource": "editorial-seed",
+    "seedArtist": "Ennio Morricone",
+    "seedGenre": "soundtrack",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/3a41d4e4-a429-4b7e-a076-307b970be0c2",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "3a41d4e4-a429-4b7e-a076-307b970be0c2",
+      "status": "missing",
+      "thumbnail250": null,
+      "thumbnail500": null,
+      "original": null,
+      "sourceReleaseUrl": null,
+      "rightsNote": "No front-cover image was available in Cover Art Archive at the time of this catalogue sync."
+    }
+  },
+  {
+    "id": "d1193b56-6f56-4bf9-b3ed-f3172271b1c8",
+    "title": "Midnight Jazz Confidential",
+    "artist": "Piero Piccioni, Ennio Morricone, Nino Rota & Philippe Sarde",
+    "releaseGroupMbid": "d1193b56-6f56-4bf9-b3ed-f3172271b1c8",
+    "year": 2026,
+    "genres": [],
+    "rackId": "soundtracks-experimental",
+    "rackSource": "editorial-seed",
+    "seedArtist": "Ennio Morricone",
+    "seedGenre": "soundtrack",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/d1193b56-6f56-4bf9-b3ed-f3172271b1c8",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "d1193b56-6f56-4bf9-b3ed-f3172271b1c8",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/2e6f07d2-f529-42ff-bed5-7a77b8cdd35b/46776747230-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/2e6f07d2-f529-42ff-bed5-7a77b8cdd35b/46776747230-500.jpg",
+      "original": "https://coverartarchive.org/release/2e6f07d2-f529-42ff-bed5-7a77b8cdd35b/46776747230.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/2e6f07d2-f529-42ff-bed5-7a77b8cdd35b",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "ef0239d6-2e09-3dad-a3b3-38d86794a3fe",
+    "title": "Halloween",
+    "artist": "John Carpenter",
+    "releaseGroupMbid": "ef0239d6-2e09-3dad-a3b3-38d86794a3fe",
+    "year": 1979,
+    "genres": [
+      "ambient",
+      "electronic"
+    ],
+    "rackId": "electronic-dance",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "John Carpenter",
+    "seedGenre": "soundtrack",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/ef0239d6-2e09-3dad-a3b3-38d86794a3fe",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "ef0239d6-2e09-3dad-a3b3-38d86794a3fe",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/fa21fb36-9003-3503-98ed-496eb97fabaf/35570834204-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/fa21fb36-9003-3503-98ed-496eb97fabaf/35570834204-500.jpg",
+      "original": "https://coverartarchive.org/release/fa21fb36-9003-3503-98ed-496eb97fabaf/35570834204.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/fa21fb36-9003-3503-98ed-496eb97fabaf",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "85eb8077-c8e4-4722-aa53-f60787596899",
+    "title": "Sentinel Returns",
+    "artist": "John Carpenter",
+    "releaseGroupMbid": "85eb8077-c8e4-4722-aa53-f60787596899",
+    "year": 1998,
+    "genres": [
+      "electro",
+      "electronic"
+    ],
+    "rackId": "electronic-dance",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "John Carpenter",
+    "seedGenre": "soundtrack",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/85eb8077-c8e4-4722-aa53-f60787596899",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "85eb8077-c8e4-4722-aa53-f60787596899",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/ee05cd34-d719-41a7-a4c8-8080cc761bac/38817378375-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/ee05cd34-d719-41a7-a4c8-8080cc761bac/38817378375-500.jpg",
+      "original": "https://coverartarchive.org/release/ee05cd34-d719-41a7-a4c8-8080cc761bac/38817378375.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/ee05cd34-d719-41a7-a4c8-8080cc761bac",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  },
+  {
+    "id": "9900a1aa-bba7-490a-ae3b-9e0f494482d1",
+    "title": "Cathedral",
+    "artist": "John Carpenter, Cody Carpenter & Daniel Davies",
+    "releaseGroupMbid": "9900a1aa-bba7-490a-ae3b-9e0f494482d1",
+    "year": 2026,
+    "genres": [
+      "horror synth",
+      "soundtrack",
+      "synthwave"
+    ],
+    "rackId": "soundtracks-experimental",
+    "rackSource": "musicbrainz-genre",
+    "seedArtist": "John Carpenter",
+    "seedGenre": "soundtrack",
+    "source": {
+      "provider": "MusicBrainz",
+      "entityUrl": "https://musicbrainz.org/release-group/9900a1aa-bba7-490a-ae3b-9e0f494482d1",
+      "retrievedAt": "2026-12-02T11:08:24.795Z"
+    },
+    "artwork": {
+      "provider": "Cover Art Archive",
+      "releaseGroupMbid": "9900a1aa-bba7-490a-ae3b-9e0f494482d1",
+      "status": "available",
+      "thumbnail250": "https://coverartarchive.org/release/88ccc395-28d7-465d-b160-18099c4770c8/45168862233-250.jpg",
+      "thumbnail500": "https://coverartarchive.org/release/88ccc395-28d7-465d-b160-18099c4770c8/45168862233-500.jpg",
+      "original": "https://coverartarchive.org/release/88ccc395-28d7-465d-b160-18099c4770c8/45168862233.jpg",
+      "sourceReleaseUrl": "https://musicbrainz.org/release/88ccc395-28d7-465d-b160-18099c4770c8",
+      "rightsNote": "Image hosted by Cover Art Archive. Copyright remains with its rightsholder; availability does not imply a reuse licence."
+    }
+  }
+]
