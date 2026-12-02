@@ -2055,13 +2055,18 @@ function buildSegment(index, plasterTexture) {
   if(Math.abs(index)%5===2)addWorldSign(group,"VINYL · LP · STEREO",[-3.43,3.92,SEGMENT_LENGTH*.30],Math.PI/2,1.65,.32,"#9db9ca");
   if(Math.abs(index)%7===3)addNeonSign(group,-SEGMENT_LENGTH*.34);
 
-  // Only nearby structure casts dynamic shadows; distant streamed sections remain cheap.
+  // Keep shadow casters to the main timber/steel rack structure. Secondary
+  // signs, sleeves, trim and accessories still receive shadows but do not each
+  // submit another silhouette to the directional shadow map.
   const shadowMaterials = new Set([binWood, warmWood, blueMetal, frameMetal]);
   group.traverse(function (object) {
-    if (object.isMesh && shadowMaterials.has(object.material)) {
+    if (!object.isMesh) return;
+    if (shadowMaterials.has(object.material)) {
       object.userData.storeShadowCandidate = true;
       object.castShadow = !isTouchDevice && sectionDistance <= 2;
       object.receiveShadow = true;
+    } else {
+      object.castShadow = false;
     }
   });
 
