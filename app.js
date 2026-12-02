@@ -2332,6 +2332,7 @@ function setup() {
   tapeModal.addEventListener("click", function (event) { if (event.target === tapeModal) closeTapePanel(); });
   document.getElementById("closeTapeBottom").addEventListener("click", closeTapePanel);
   document.getElementById("infoButton").addEventListener("click", openInformation);
+  document.getElementById("hudInfoButton").addEventListener("click", openInformation);
   document.getElementById("closeInfo").addEventListener("click", closeInformation);
   survivalToggle.addEventListener("click", function () { setSurvivalMode(!survivalMode); });
   document.getElementById("touchRare").addEventListener("click", function () { setSurvivalMode(!survivalMode); });
