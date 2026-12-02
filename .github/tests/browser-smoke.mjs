@@ -320,6 +320,22 @@ try {
       visibleTargetPrompt.action !== "SCROLL TO THUMB THROUGH BIN · CLICK / E TO PICK UP") {
     throw new Error("Desktop: contextual reticle did not identify the targeted album: " + JSON.stringify(visibleTargetPrompt));
   }
+  const browseGestureStart = await desktopPage.evaluate(() => {
+    const next = window.__MIDNIGHT_DEBUG__.browseAdjacentRecord(1);
+    return { next, hands: window.__MIDNIGHT_DEBUG__.getHandsState() };
+  });
+  if (!browseGestureStart.next || browseGestureStart.hands.browseCount !== 1 ||
+      browseGestureStart.hands.focusedTitle === previewTarget.title) {
+    throw new Error("Desktop: physical rack browsing did not select the adjacent sleeve: " + JSON.stringify(browseGestureStart));
+  }
+  await desktopPage.waitForFunction(() => {
+    const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
+    return hands && hands.browseGesture === "pinch-flick" && hands.browseProgress > .35;
+  }, null, { timeout: 2000 });
+  const activeBrowseGesture = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getHandsState());
+  if (activeBrowseGesture.browseGesture !== "pinch-flick" || activeBrowseGesture.browseProgress <= .35) {
+    throw new Error("Desktop: right-hand pinch-and-flick gesture was not animated: " + JSON.stringify(activeBrowseGesture));
+  }
   // Opening the album and reading its dialog state happen in one page task. The
   // modal is opened synchronously by openFirstRecord(); polling after the call
   // creates an unnecessary race with focus restoration and the live render loop.
@@ -572,6 +588,7 @@ try {
   await mobilePage.locator("#touchBrowseNext").click();
   const mobileBrowseState=await mobilePage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
   if(mobileBrowseState.browseCount!==1||mobileBrowseState.focusedTitle===mobileTarget.title)throw new Error("Mobile: flip arrow did not choose adjacent sleeve: "+JSON.stringify(mobileBrowseState));
+  if(mobileBrowseState.browseProgress!==0||mobileBrowseState.browseGesture==="pinch-flick")throw new Error("Mobile: reduced-motion browsing still animated the hand gesture: "+JSON.stringify(mobileBrowseState));
   const mobileRecord = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!mobileRecord) throw new Error("Mobile: reduced-motion record preview could not be opened.");
   await mobilePage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
