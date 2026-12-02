@@ -1740,11 +1740,11 @@ function buildEntranceRecordCrates(group, index) {
     for (let i = 0; i < 3; i++) {
       const coverX = side * (1.16 + i * .50);
       const recordIndex = (i * 11 + (side > 0 ? 17 : 3)) % posterTextures.length;
-      const frame = new THREE.Mesh(getBoxGeometry(.48, .52, .055), sleeveFrames);
+      const frame = new THREE.Mesh(getBoxGeometry(.48, .48, .055), sleeveFrames);
       frame.position.set(coverX, 1.37, 1.33);
       group.add(frame);
       const cover = new THREE.Mesh(
-        getPlaneGeometry(.445, .485),
+        getPlaneGeometry(.445, .445),
         new THREE.MeshBasicMaterial({ map: posterTextures[recordIndex], side: THREE.DoubleSide })
       );
       cover.position.set(coverX, 1.39, 1.365);
@@ -3410,6 +3410,7 @@ function setup() {
   ceilingMesh=new THREE.Mesh(getPlaneGeometry(12,700),ceilingMaterial);
   ceilingMesh.rotation.x=Math.PI/2;ceilingMesh.position.set(0,4.42,camera.position.z-200);scene.add(ceilingMesh);
 
+  const plasterTexture = makePegboard();
   const longWallTexture = makeBrickWallTexture();
   longWallTexture.repeat.set(90, 1);
   longWallTexture.needsUpdate = true;
