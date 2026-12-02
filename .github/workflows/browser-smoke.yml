@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# Keep one browser suite per branch. New commits supersede older browser runs,
+# so rapid, deliberately segmented changes do not consume runners in parallel.
+concurrency:
+  group: browser-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   chromium:
     runs-on: ubuntu-latest
