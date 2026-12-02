@@ -27,7 +27,8 @@ On desktop, the pointer is captured so the mouse can look around. Press Esc to r
 
 ## Recreated systems
 
-- **Store shell:** pale blue weathered plaster, blue painted ceiling, long fluorescent ceiling fittings, a patterned tile floor, a mullioned rear window and air-conditioning unit.
+- **Store shell:** pale blue weathered plaster, blue painted ceiling, long fluorescent ceiling fittings, a patterned tile floor, a mullioned rear window and air-conditioning unit. A subtle satin finish on the tiles and clearer, more transmissive glass strengthen the material response without adding a post-processing pass.
+- **Lighting:** the soft directional key light keeps its original warm angle but recentres its shadow camera on the active aisle as the player advances. Shadow maps are refreshed only when the streamed section changes, preserving the quality/performance balance.
 - **Wall displays:** album sleeves on timber picture ledges, framed gold-record awards, printed notices and a right-hand glass storefront divided by dark blue mullions. Wall-jacket art is instanced by album so repeating covers retain their textures and orientation without a draw submission for each sleeve.
 - **Record bins:** cream-coloured deep crates, blue steel rack legs and cross rails, timber top rails, hand-lettered alphabetical dividers and album jackets presented upright for browsing. Axis-aligned collision volumes prevent walking through the furniture while preserving a clear central aisle.
 - **Central browsing tables:** occasional low record islands with the same cream/blue-steel construction to make the shop feel dense rather than like a corridor.

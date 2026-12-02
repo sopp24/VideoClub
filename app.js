@@ -34,6 +34,16 @@ function getRuntimeSnapshot() {
     gameStarted: gameStarted,
     pointerLocked: pointerLocked,
     camera: cameraPosition,
+    shadowLightPosition: storeKeyLight ? {
+      x: Number(storeKeyLight.position.x.toFixed(3)),
+      y: Number(storeKeyLight.position.y.toFixed(3)),
+      z: Number(storeKeyLight.position.z.toFixed(3))
+    } : null,
+    shadowTarget: storeKeyLight ? {
+      x: Number(storeKeyLight.target.position.x.toFixed(3)),
+      y: Number(storeKeyLight.target.position.y.toFixed(3)),
+      z: Number(storeKeyLight.target.position.z.toFixed(3))
+    } : null,
     sceneChildren: scene ? scene.children.length : 0,
     segmentCount: segmentGroups.length,
     tapeCount: allTapes.length,
@@ -135,6 +145,33 @@ if (e2eMode) {
   };
   debugApi.testCollision = function (x, z) {
     return playerCollides(Number(x), Number(z));
+  };
+  debugApi.testShadowFollow = function () {
+    if (!gameStarted || !camera || !storeKeyLight) {
+      return { executed: false, reason: "shadow-rig-not-ready" };
+    }
+    const savedPosition = camera.position.clone();
+    const startingSection = Math.round(savedPosition.z / SEGMENT_LENGTH);
+    camera.position.z = savedPosition.z - SEGMENT_LENGTH * 2.25;
+    updateStreaming();
+    const movedSection = Math.round(camera.position.z / SEGMENT_LENGTH);
+    const expectedTarget = new THREE.Vector3(camera.position.x, 0, camera.position.z - 3.5);
+    const expectedOffset = new THREE.Vector3(-4.5, 7.5, 4);
+    const targetError = storeKeyLight.target.position.distanceTo(expectedTarget);
+    const lightOffsetError = storeKeyLight.position.clone().sub(storeKeyLight.target.position).distanceTo(expectedOffset);
+    camera.position.copy(savedPosition);
+    updateStreaming();
+    const restoredTarget = new THREE.Vector3(camera.position.x, 0, camera.position.z - 3.5);
+    const restoreError = storeKeyLight.target.position.distanceTo(restoredTarget);
+    return {
+      executed: true,
+      startingSection: startingSection,
+      movedSection: movedSection,
+      targetError: Number(targetError.toFixed(5)),
+      lightOffsetError: Number(lightOffsetError.toFixed(5)),
+      restoreError: Number(restoreError.toFixed(5)),
+      passed: movedSection !== startingSection && targetError < .001 && lightOffsetError < .001 && restoreError < .001
+    };
   };
   debugApi.movePlayer = function (code, seconds) {
     const allowed = ["KeyW", "KeyA", "KeyS", "KeyD"].includes(code);
@@ -537,6 +574,7 @@ const PLAYER_JUMP_IMPULSE = 5.1;
 const PLAYER_GRAVITY = 15;
 const PLAYER_HEIGHT_RESPONSE = 12;
 let renderQualityScale = 1;
+let storeKeyLight = null;
 let lastLightingSection = null;
 let qualitySampleFrames = 0;
 let qualitySampleTime = 0;
@@ -731,7 +769,7 @@ function setupReflectionEnvironment() {
     const room = new RoomEnvironment();
     environmentRenderTarget = generator.fromScene(room, .04);
     scene.environment = environmentRenderTarget.texture;
-    scene.environmentIntensity = .56;
+    scene.environmentIntensity = .60;
     room.dispose();
     generator.dispose();
   } catch (error) {
@@ -752,7 +790,7 @@ function setupReflectionEnvironment() {
         const previousTarget = environmentRenderTarget;
         environmentRenderTarget = nextTarget;
         scene.environment = nextTarget.texture;
-        scene.environmentIntensity = .64;
+        scene.environmentIntensity = .68;
         hdrTexture.dispose();
         generator.dispose();
         if (previousTarget) previousTarget.dispose();
@@ -1066,7 +1104,7 @@ function buildSegment(index, plasterTexture) {
   const binInterior=getSharedStoreMaterial("binInterior",function(){return new THREE.MeshStandardMaterial({color:0xaaa99c,roughness:.9,normalMap:tileNormal,normalScale:new THREE.Vector2(.12,.12)});});
   const warmWood=getSharedStoreMaterial("warmWood",function(){return new THREE.MeshStandardMaterial({color:0x70472e,roughness:.70,metalness:.025,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.32,.32)});});
   const frameMetal=getSharedStoreMaterial("frameMetal",function(){return new THREE.MeshStandardMaterial({color:0x263e50,roughness:.42,metalness:.78,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.20,.20)});});
-  const glassMaterial=getSharedStoreMaterial("glass",function(){return new THREE.MeshPhysicalMaterial({color:0xb8d2dc,transparent:true,opacity:.28,roughness:.12,metalness:.04,transmission:.14,thickness:.025,ior:1.48,side:THREE.DoubleSide,depthWrite:false});});
+  const glassMaterial=getSharedStoreMaterial("glass",function(){return new THREE.MeshPhysicalMaterial({color:0xc2d8e0,transparent:true,opacity:.24,roughness:.09,metalness:.02,transmission:.20,thickness:.04,ior:1.48,envMapIntensity:.85,side:THREE.DoubleSide,depthWrite:false});});
   scannedMaterialTargets.paint.push(bluePaint);
   scannedMaterialTargets.steel.push(blueMetal, darkMetal, frameMetal);
   scannedMaterialTargets.wood.push(binWood, warmWood);
@@ -2141,7 +2179,8 @@ function setup() {
   scene.add(new THREE.AmbientLight(0xc8d4d0, .22));
   const fillLight = new THREE.HemisphereLight(0xe2e8e2, 0x314454, .58);
   scene.add(fillLight);
-  const keyLight = new THREE.DirectionalLight(0xffead0, .72);
+  storeKeyLight = new THREE.DirectionalLight(0xffead0, .72);
+  const keyLight = storeKeyLight;
   keyLight.position.set(-4.5, 7.5, 4.0);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(isTouchDevice ? 1024 : 2048, isTouchDevice ? 1024 : 2048);
@@ -2197,7 +2236,7 @@ function setup() {
   floorTexture.repeat.set(6,140);floorTexture.colorSpace=THREE.SRGBColorSpace;
   floorTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const floorMaterial=new THREE.MeshStandardMaterial({
-    map:floorTexture,color:0xb0b0a7,roughness:.88,metalness:.012,
+    map:floorTexture,color:0xb0b0a7,roughness:.82,metalness:.018,
     normalMap:cloneSurfaceMap(pbrSurfaces.tile.normalMap,6,140),
     roughnessMap:cloneSurfaceMap(pbrSurfaces.tile.roughnessMap,6,140),
     normalScale:new THREE.Vector2(.24,.24)
@@ -2491,6 +2530,16 @@ function onResize() {
   if (visualFallbackActive) drawVisualFallback();
 }
 
+function updateStoreKeyLight() {
+  if (!storeKeyLight || !camera) return;
+  // Preserve the original light direction, but recenter its shadow frustum
+  // on the player's active aisle instead of leaving it at the entrance.
+  storeKeyLight.target.position.set(camera.position.x, 0, camera.position.z - 3.5);
+  storeKeyLight.position.set(camera.position.x - 4.5, 7.5, camera.position.z + .5);
+  storeKeyLight.target.updateMatrixWorld(true);
+  storeKeyLight.updateMatrixWorld(true);
+}
+
 function updateStreaming() {
   const z = camera.position.z;
   const playerSection = Math.round(z / SEGMENT_LENGTH);
@@ -2523,6 +2572,7 @@ function updateStreaming() {
   // Re-evaluate the whole nearby lighting ring as the player crosses a section.
   // This keeps the next rows illuminated instead of leaving shadows/lights tied to spawn.
   if (playerSection !== lastLightingSection || segmentMoved) {
+    updateStoreKeyLight();
     const palettes = [0xd5d3c4, 0xb7d2dc, 0xd5bca4, 0x9ca5c5, 0xd5d3c4];
     segmentGroups.forEach(function (group) {
       const sectionIndex = group.userData.segmentIndex;

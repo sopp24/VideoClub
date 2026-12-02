@@ -84,6 +84,10 @@ try {
   if (!verticalProbe?.passed) {
     throw new Error("Desktop: grounded height, jump apex or landing failed: " + JSON.stringify(verticalProbe));
   }
+  const shadowProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testShadowFollow());
+  if (!shadowProbe?.passed) {
+    throw new Error("Desktop: directional shadows did not follow the active aisle: " + JSON.stringify(shadowProbe));
+  }
   const beforeWalk = await snapshot(desktopPage);
   const movementProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.movePlayer("KeyW", .55));
   if (!movementProbe || movementProbe.executed !== true || !Number.isFinite(movementProbe.after?.camera?.z)) {
@@ -166,7 +170,7 @@ try {
   await mobileContext.close();
 
   if (failures.length) throw new Error(failures.join("\n"));
-  process.stdout.write("PASS: desktop render, collision volumes, pointer-lock movement, record detail, cover flip and mobile touch/pause flow.\n");
+  process.stdout.write("PASS: desktop render, collision volumes, grounded jump/landing, moving shadow rig, pointer-lock movement, record detail, cover flip and mobile touch/pause flow.\n");
 } catch (error) {
   if (desktopPage) {
     await fs.mkdir("test-results", { recursive: true });
