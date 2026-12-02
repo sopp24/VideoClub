@@ -102,6 +102,14 @@ if (e2eMode) {
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
     };
   };
+  debugApi.previewFirstRecordTarget = function () {
+    const record = allTapes.find(matchesBrowseSelection);
+    if (!record) return null;
+    tapeFocus = record;
+    updateFocusPrompt(record);
+    crosshair.classList.add("is-targeting");
+    return { title: record.movie.title, artist: record.movie.artist };
+  };
   debugApi.testVerticalPhysics = function () {
     if (!gameStarted || !camera) return { executed: false, reason: "game-not-started" };
     const saved = {
@@ -1846,6 +1854,11 @@ function updateFocusPrompt(record) {
   if (movie) {
     interactionHint.textContent = "Selected " + movie.title + " by " + movie.artist + ". " +
       (isTouchDevice ? "Tap browse to inspect this album." : "Press E or click to inspect this album.");
+  } else {
+    const count = getBrowseResultCount();
+    interactionHint.textContent = count ?
+      "Point the centre reticle at a record in " + currentBrowseGenre().label + " · " + currentBrowseLetter() + "." :
+      "No albums match both filters. Change the genre or letter range.";
   }
 }
 

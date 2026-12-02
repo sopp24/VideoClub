@@ -1609,3 +1609,10 @@ button:focus-visible,.touch-controls button:focus-visible{
 @media(prefers-reduced-motion:reduce){
   #focusPrompt.focus-prompt{backdrop-filter:none}
 }
+
+
+/* Keep the copy column independent from the circular reticle marker. */
+.focus-prompt > .focus-prompt-copy{
+  margin-right:0;
+  color:inherit;
+}

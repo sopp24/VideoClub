@@ -159,6 +159,19 @@ try {
   }
 
   await desktopPage.locator("#world").focus();
+  const previewTarget = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget());
+  if (!previewTarget) throw new Error("Desktop: no record was available to preview under the browse filters.");
+  const visibleTargetPrompt = await desktopPage.locator("#focusPrompt").evaluate(element => ({
+    visible: !element.hidden,
+    title: element.querySelector("#focusRecordTitle")?.textContent,
+    artist: element.querySelector("#focusRecordArtist")?.textContent,
+    action: element.querySelector("#focusPromptAction")?.textContent
+  }));
+  if (!visibleTargetPrompt.visible || visibleTargetPrompt.title !== previewTarget.title ||
+      visibleTargetPrompt.artist !== previewTarget.artist ||
+      visibleTargetPrompt.action !== "CLICK / E TO INSPECT") {
+    throw new Error("Desktop: contextual reticle did not identify the targeted album: " + JSON.stringify(visibleTargetPrompt));
+  }
   const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!opened) throw new Error("Desktop: record detail panel could not be opened");
   await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
@@ -334,6 +347,12 @@ try {
   }
   if (!Number.isFinite(mobileAfter.camera.y) || mobileAfter.camera.y < 1.45 || mobileAfter.camera.y > 1.85) {
     throw new Error("Mobile: player camera left its grounded height while moving: " + JSON.stringify(mobileAfter.camera));
+  }
+  const mobileTarget = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget());
+  if (!mobileTarget) throw new Error("Mobile: no record was available to preview under the browse filters.");
+  const mobilePromptAction = await mobilePage.locator("#focusPromptAction").textContent();
+  if (mobilePromptAction !== "TAP BROWSE") {
+    throw new Error("Mobile: contextual reticle did not show a touch-specific browse action: " + mobilePromptAction);
   }
   const mobileRecord = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!mobileRecord) throw new Error("Mobile: reduced-motion record preview could not be opened.");
