@@ -104,7 +104,7 @@ The first-person hand model keeps a separate articulated transform chain for eac
 
 The physical crate stock uses a 315 mm square 12-inch jacket with a 7 mm body. Each six-release genre family contains two independently grabbable copies of each album, arranged in two alphabetic runs so every copy has its own addressable slot. The 4.34 m crate uses a 347 mm pitch, lowered timber walls and visible jacket tops. The 48 unique catalogue releases remain unchanged; repeated sleeves represent physical store stock.
 
-The inspection object uses the same true-scale jacket and a separate 296 mm vinyl disc partly visible from its sleeve. First-person hands now follow the world-space position of the focused copy, close around the held record, and release as the record returns. Opaque hand materials use depth testing so the LP can naturally occlude fingers behind it. The return lifecycle records the exact aisle, rack and slot restored.
+The inspection object uses the same true-scale jacket and a separate 296 mm vinyl disc partly visible from its sleeve. First-person hands follow the world-space position of the focused copy and close around its edges. The pickup path lifts the sleeve clear of neighbouring jackets with a short 68 mm arc and a small lateral clearance; the return path uses a shallower 34 mm arc to lower it into the exact original slot before restoring the instanced copy. Opaque hand materials use depth testing so the LP can naturally occlude fingers behind it. The return lifecycle records the exact aisle, rack and slot restored. These paths add no geometry or draw calls. Reduced-motion mode skips both arcs while preserving the same slot/held state transitions.
 
 
 ## Phase 3A — cover loading safety
