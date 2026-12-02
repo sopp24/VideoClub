@@ -323,7 +323,10 @@ try {
   // This HUD action is fixed over the continuously rendered WebGL canvas. Trigger
   // its registered click handler directly so Playwright does not require the
   // absolutely-positioned text button to hold a stable bounding box for 500 ms.
-  await desktopPage.locator("#hudInfoButton").evaluate(button => button.click());
+  await desktopPage.locator("#hudInfoButton").evaluate(button => {
+    button.focus();
+    button.click();
+  });
   await desktopPage.waitForFunction(() => !document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
   let infoFocus = await desktopPage.evaluate(() => document.activeElement?.id);
   if (infoFocus !== "closeInfo") throw new Error("Desktop: information dialog did not receive focus: " + infoFocus);
