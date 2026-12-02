@@ -29,6 +29,8 @@ const runtimeDiagnostics = {
   catalogueArtworkMissing: 0,
   realCoverArtLoaded: 0,
   realCoverArtFailed: 0,
+  realCoverArtTimedOut: 0,
+  coverArtQueued: 0,
   coverArtPending: 0,
   physicalRackCount: 0,
   physicalRackSections: 0,
@@ -125,6 +127,15 @@ function getRuntimeSnapshot() {
 
 const debugApi = { getSnapshot: getRuntimeSnapshot };
 if (e2eMode) {
+  debugApi.getArtworkState = function () {
+    return {
+      queued: runtimeDiagnostics.coverArtQueued,
+      loaded: runtimeDiagnostics.realCoverArtLoaded,
+      failed: runtimeDiagnostics.realCoverArtFailed,
+      timedOut: runtimeDiagnostics.realCoverArtTimedOut,
+      pending: runtimeDiagnostics.coverArtPending
+    };
+  };
   debugApi.getCatalogueState = function () {
     const counts = {};
     recordLibrary.forEach(function (record) {
@@ -164,6 +175,14 @@ if (e2eMode) {
               albumCount: rack.albumCount,
               albumIds: rack.albumIds.slice(),
               albumTitles: rack.albumTitles.slice(),
+              displayBays: (rack.displayBays || []).map(function (bay) {
+                return {
+                  id: bay.id,
+                  label: bay.label,
+                  albumCount: bay.albumCount,
+                  albumTitles: bay.albumTitles.slice()
+                };
+              }),
               hasHeaderSign: Boolean(rack.hasHeaderSign)
             };
           })
@@ -573,8 +592,8 @@ prepareRecordLibrary(recordLibrary);
 const catalogueRackGenres = Object.freeze({
   "rock-indie": "ROCK / ALT",
   "hip-hop-rap": "HIP-HOP",
-  "rnb-soul": "SOUL / JAZZ",
-  "jazz-blues": "SOUL / JAZZ",
+  "rnb-soul": "R&B / SOUL",
+  "jazz-blues": "JAZZ / BLUES",
   "electronic-dance": "ELECTRONIC",
   "pop-new-wave": "POP",
   "reggae-dub": "REGGAE / DUB",
@@ -738,8 +757,8 @@ const spineTextures = [];
 const boxGeometryCache = new Map();
 const planeGeometryCache = new Map();
 const cylinderGeometryCache = new Map();
-const tapeBodyGeometry = getBoxGeometry(.72, .78, .045);
-const tapeFrontGeometry = getPlaneGeometry(.70, .76);
+const tapeBodyGeometry = getBoxGeometry(.72, .72, .045);
+const tapeFrontGeometry = getPlaneGeometry(.70, .70);
 const tapeBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x1b201d, roughness: .82, metalness: .025 });
 const shelfLabelTextures = new Map();
 const SEGMENT_LENGTH = 4.4;
@@ -773,8 +792,9 @@ let discoverOpen = false, discoveryReturnFocus = null;
 const anomalyFound = new Set();
 const browseGenreOptions = [
   { label: "ROCK / ALT", pattern: /ROCK|ALT/ },
-  { label: "SOUL / JAZZ", pattern: /SOUL|JAZZ/ },
   { label: "HIP-HOP", pattern: /HIP-HOP/ },
+  { label: "R&B / SOUL", pattern: /R&B|SOUL/ },
+  { label: "JAZZ / BLUES", pattern: /JAZZ|BLUES/ },
   { label: "ELECTRONIC", pattern: /ELECTRONIC/ },
   { label: "POP", pattern: /POP/ },
   { label: "REGGAE / DUB", pattern: /REGGAE|DUB/ },
@@ -1298,47 +1318,129 @@ function makePoster(record, index) {
   posterCanvases.push(canvas);posterTextures.push(texture);return texture;
 }
 
+async function decodeCoverBlob(blob) {
+  if (typeof window.createImageBitmap === "function") {
+    let abandoned = false;
+    let timeoutId = null;
+    const bitmapPromise = window.createImageBitmap(blob, { imageOrientation: "flipY" }).then(function (bitmap) {
+      if (abandoned) {
+        bitmap.close();
+        throw new Error("Cover decode completed after its deadline.");
+      }
+      return bitmap;
+    });
+    const timeoutPromise = new Promise(function (_, reject) {
+      timeoutId = setTimeout(function () {
+        abandoned = true;
+        reject(new Error("Cover image decode timed out."));
+      }, 5000);
+    });
+    try {
+      return await Promise.race([bitmapPromise, timeoutPromise]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    await new Promise(function (resolve, reject) {
+      const timeoutId = setTimeout(function () { reject(new Error("Cover image decode timed out.")); }, 5000);
+      image.onload = function () { clearTimeout(timeoutId); resolve(); };
+      image.onerror = function () { clearTimeout(timeoutId); reject(new Error("Cover image could not be decoded.")); };
+      image.src = objectUrl;
+    });
+    return image;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function loadRealCoverTextures() {
+  const nearestArtwork = new Map();
+  allTapes.forEach(function (record) {
+    const worldZ = record.segment.position.z + record.localZ;
+    const distance = Math.abs(worldZ - camera.position.z) +
+      Math.abs(record.localX - camera.position.x) * .55;
+    const previous = nearestArtwork.get(record.movieIndex);
+    if (previous === undefined || distance < previous) nearestArtwork.set(record.movieIndex, distance);
+  });
   const queue = recordLibrary.map(function (record, index) {
-    return { index: index, url: record.posterUrl };
-  }).filter(function (item) { return typeof item.url === "string" && /^https:\/\//.test(item.url); });
+    return { index: index, url: record.posterUrl, priority: nearestArtwork.get(index) };
+  }).filter(function (item) {
+    return typeof item.url === "string" && /^https:\/\//.test(item.url);
+  }).sort(function (a, b) {
+    const priorityA = a.priority === undefined ? Number.MAX_SAFE_INTEGER : a.priority;
+    const priorityB = b.priority === undefined ? Number.MAX_SAFE_INTEGER : b.priority;
+    return priorityA - priorityB || a.index - b.index;
+  });
+
+  runtimeDiagnostics.coverArtQueued = queue.length;
   runtimeDiagnostics.coverArtPending = queue.length;
   if (!queue.length) return;
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin("anonymous");
-  const maximumConcurrent = isTouchDevice ? 2 : 3;
+
+  // Fetch/decode with explicit deadlines. A single stalled CAA request must never
+  // block the remaining queue; the generated sleeve remains visible on every miss.
+  const maximumConcurrent = isTouchDevice ? 3 : 6;
+  const requestDeadlineMs = 8500;
   let nextIndex = 0;
   let activeLoads = 0;
+
+  async function loadOneCover(item) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(function () { controller.abort(); }, requestDeadlineMs);
+    try {
+      const response = await fetch(item.url, {
+        mode: "cors",
+        credentials: "omit",
+        cache: "force-cache",
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("Cover request returned HTTP " + response.status);
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("Cover request returned an empty image.");
+      clearTimeout(timeoutId);
+
+      const image = await decodeCoverBlob(blob);
+      const targetTexture = posterTextures[item.index];
+      if (!targetTexture) {
+        if (typeof image.close === "function") image.close();
+        throw new Error("Poster texture was not ready for album index " + item.index);
+      }
+      // Preserve the shared Texture object used by rack sleeves, posters and inspection.
+      targetTexture.image = image;
+      targetTexture.colorSpace = THREE.SRGBColorSpace;
+      targetTexture.anisotropy = Math.min(isTouchDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
+      targetTexture.needsUpdate = true;
+      runtimeDiagnostics.realCoverArtLoaded++;
+    } catch (error) {
+      if (controller.signal.aborted || /timed out/i.test(String(error && error.message))) {
+        runtimeDiagnostics.realCoverArtTimedOut++;
+      }
+      runtimeDiagnostics.realCoverArtFailed++;
+    } finally {
+      clearTimeout(timeoutId);
+      runtimeDiagnostics.coverArtPending = Math.max(0, runtimeDiagnostics.coverArtPending - 1);
+    }
+  }
+
   function pump() {
     while (activeLoads < maximumConcurrent && nextIndex < queue.length) {
       const item = queue[nextIndex++];
       activeLoads++;
-      loader.load(item.url, function (loadedTexture) {
-        try {
-          const targetTexture = posterTextures[item.index];
-          if (!targetTexture) throw new Error("Poster texture was not ready for album index " + item.index);
-          // Keep the existing Texture object: every rack, wall poster and the close-up
-          // display already references it. Replacing only its image upgrades all instances.
-          targetTexture.image = loadedTexture.image;
-          targetTexture.colorSpace = THREE.SRGBColorSpace;
-          targetTexture.anisotropy = Math.min(isTouchDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
-          targetTexture.needsUpdate = true;
-          runtimeDiagnostics.realCoverArtLoaded++;
-        } catch (error) {
-          runtimeDiagnostics.realCoverArtFailed++;
-          console.warn("Midnight Records: a cover texture could not be applied; generated fallback retained.", item.url, error);
-        } finally {
-          loadedTexture.dispose();
-          runtimeDiagnostics.coverArtPending = Math.max(0, runtimeDiagnostics.coverArtPending - 1);
-          activeLoads--;
-          pump();
-        }
-      }, undefined, function (error) {
-        runtimeDiagnostics.realCoverArtFailed++;
-        runtimeDiagnostics.coverArtPending = Math.max(0, runtimeDiagnostics.coverArtPending - 1);
+      loadOneCover(item).finally(function () {
         activeLoads--;
-        console.warn("Midnight Records: cover image unavailable; generated fallback retained.", item.url, error);
-        pump();
+        if (nextIndex < queue.length) pump();
+        if (runtimeDiagnostics.coverArtPending === 0) {
+          console.info("Midnight Records: cover artwork queue finished.", {
+            queued: runtimeDiagnostics.coverArtQueued,
+            loaded: runtimeDiagnostics.realCoverArtLoaded,
+            failed: runtimeDiagnostics.realCoverArtFailed,
+            timedOut: runtimeDiagnostics.realCoverArtTimedOut
+          });
+        }
       });
     }
   }
@@ -1414,6 +1516,50 @@ function addNeonSign(parent, z) {
   const glow = new THREE.PointLight(0xc93b2f, 4.8, 8, 2);
   glow.position.set(3.12, 3.8, z + .3);
   parent.add(glow);
+}
+
+function makeBrickWallTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#292725";
+  ctx.fillRect(0, 0, 512, 512);
+  const brickColors = ["#393532", "#403a36", "#34312f", "#45403b", "#383431"];
+  const brickWidth = 128;
+  const brickHeight = 42;
+  const mortar = 7;
+  let row = 0;
+  for (let y = -brickHeight; y < 512 + brickHeight; y += brickHeight + mortar) {
+    const offset = row % 2 ? -64 : 0;
+    for (let x = -brickWidth; x < 512 + brickWidth; x += brickWidth) {
+      const bx = x + offset;
+      const variation = seeded(row * 17 + Math.round((x + 512) / brickWidth), 113);
+      const shade = brickColors[Math.floor(variation * brickColors.length)];
+      const gradient = ctx.createLinearGradient(bx, y, bx + brickWidth, y + brickHeight);
+      gradient.addColorStop(0, shade);
+      gradient.addColorStop(.52, "#302d2a");
+      gradient.addColorStop(1, "#242321");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(bx + 2, y + 2, brickWidth - 4, brickHeight - 4);
+      ctx.strokeStyle = "rgba(12,11,10,.26)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 3, y + 3, brickWidth - 6, brickHeight - 6);
+      for (let speck = 0; speck < 18; speck++) {
+        const sx = bx + 8 + seeded(row * 600 + speck + x, 19) * (brickWidth - 16);
+        const sy = y + 7 + seeded(row * 700 + speck + x, 29) * (brickHeight - 14);
+        ctx.fillStyle = "rgba(220,205,185," + (seeded(row * 800 + speck + x, 37) * .045) + ")";
+        ctx.fillRect(sx, sy, 1.2, 1.2);
+      }
+    }
+    row++;
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(isTouchDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
+  return texture;
 }
 
 function makePegboard() {
@@ -1578,8 +1724,8 @@ function buildEntranceRecordCrates(group, index) {
   const cream = new THREE.MeshStandardMaterial({ color: 0xd7d1bf, roughness: .88, metalness: .01 });
   const inner = new THREE.MeshStandardMaterial({ color: 0xb9b7a9, roughness: .94 });
   const blueSteel = new THREE.MeshStandardMaterial({ color: 0x24465d, roughness: .42, metalness: .72 });
-  const timber = new THREE.MeshStandardMaterial({ color: 0x684a35, roughness: .78 });
-  const sleeveFrames = new THREE.MeshStandardMaterial({ color: 0x263e50, roughness: .68, metalness: .18 });
+  const timber = new THREE.MeshStandardMaterial({ color: 0x70472f, roughness: .78 });
+  const sleeveFrames = new THREE.MeshStandardMaterial({ color: 0x342b24, roughness: .68, metalness: .12 });
 
   for (const side of [-1, 1]) {
     const x = side * 1.68;
@@ -1594,11 +1740,11 @@ function buildEntranceRecordCrates(group, index) {
     for (let i = 0; i < 3; i++) {
       const coverX = side * (1.16 + i * .50);
       const recordIndex = (i * 11 + (side > 0 ? 17 : 3)) % posterTextures.length;
-      const frame = new THREE.Mesh(getBoxGeometry(.48, .78, .055), sleeveFrames);
-      frame.position.set(coverX, 1.39, 1.33);
+      const frame = new THREE.Mesh(getBoxGeometry(.48, .52, .055), sleeveFrames);
+      frame.position.set(coverX, 1.37, 1.33);
       group.add(frame);
       const cover = new THREE.Mesh(
-        getPlaneGeometry(.445, .745),
+        getPlaneGeometry(.445, .485),
         new THREE.MeshBasicMaterial({ map: posterTextures[recordIndex], side: THREE.DoubleSide })
       );
       cover.position.set(coverX, 1.39, 1.365);
@@ -1684,9 +1830,9 @@ function buildSegment(index, plasterTexture) {
   const bluePaint=getSharedStoreMaterial("bluePaint",function(){return new THREE.MeshStandardMaterial({color:0x47677d,roughness:.88,normalMap:plasterNormal,roughnessMap:plasterRoughness,normalScale:new THREE.Vector2(.16,.16)});});
   const blueMetal=getSharedStoreMaterial("blueMetal",function(){return new THREE.MeshStandardMaterial({color:0x183f5d,roughness:.46,metalness:.76,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.24,.24)});});
   const darkMetal=getSharedStoreMaterial("darkMetal",function(){return new THREE.MeshStandardMaterial({color:0x111a22,roughness:.48,metalness:.72,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.14,.14)});});
-  const binWood=getSharedStoreMaterial("binWood",function(){return new THREE.MeshStandardMaterial({color:0xd9d4c6,roughness:.82,metalness:.015,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.20,.20)});});
-  const binInterior=getSharedStoreMaterial("binInterior",function(){return new THREE.MeshStandardMaterial({color:0xaaa99c,roughness:.9,normalMap:tileNormal,normalScale:new THREE.Vector2(.12,.12)});});
-  const warmWood=getSharedStoreMaterial("warmWood",function(){return new THREE.MeshStandardMaterial({color:0x70472e,roughness:.70,metalness:.025,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.32,.32)});});
+  const binWood=getSharedStoreMaterial("binWood",function(){return new THREE.MeshStandardMaterial({color:0x94613c,roughness:.76,metalness:.018,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.24,.24)});});
+  const binInterior=getSharedStoreMaterial("binInterior",function(){return new THREE.MeshStandardMaterial({color:0x30251e,roughness:.92,normalMap:tileNormal,normalScale:new THREE.Vector2(.10,.10)});});
+  const warmWood=getSharedStoreMaterial("warmWood",function(){return new THREE.MeshStandardMaterial({color:0x5d3b28,roughness:.72,metalness:.025,normalMap:woodNormal,roughnessMap:woodRoughness,normalScale:new THREE.Vector2(.30,.30)});});
   const frameMetal=getSharedStoreMaterial("frameMetal",function(){return new THREE.MeshStandardMaterial({color:0x263e50,roughness:.42,metalness:.78,normalMap:steelNormal,roughnessMap:steelRoughness,normalScale:new THREE.Vector2(.20,.20)});});
   const glassMaterial=getSharedStoreMaterial("glass",function(){return new THREE.MeshPhysicalMaterial({color:0xc2d8e0,transparent:true,opacity:.24,roughness:.09,metalness:.02,transmission:.20,thickness:.04,ior:1.48,envMapIntensity:.85,side:THREE.DoubleSide,depthWrite:false});});
   scannedMaterialTargets.paint.push(bluePaint);
@@ -1718,6 +1864,15 @@ function buildSegment(index, plasterTexture) {
     const rowIndex = (Math.abs(index) * 2 + sideOffset) % physicalRackDefinitions.length;
     const rack = physicalRackDefinitions[rowIndex];
     const records = (rows[rowIndex] || []).slice(0, 6);
+    const displayBays = [0, 1, 2].map(function (bayIndex) {
+      const bayRecords = records.slice(bayIndex * 2, bayIndex * 2 + 2);
+      return {
+        id: bayIndex + 1,
+        label: "BIN " + String(bayIndex + 1).padStart(2, "0"),
+        albumCount: bayRecords.length,
+        albumTitles: bayRecords.map(function (record) { return record.title; })
+      };
+    }).filter(function (bay) { return bay.albumCount > 0; });
     const headerSign = addRackHeaderSign(group, rack, rackX);
     group.userData.rackSections.push({
       side: side,
@@ -1726,6 +1881,7 @@ function buildSegment(index, plasterTexture) {
       albumCount: records.length,
       albumIds: records.map(function (record) { return record.releaseGroupMbid || record.code || record.title; }),
       albumTitles: records.map(function (record) { return record.title; }),
+      displayBays: displayBays,
       hasHeaderSign: Boolean(headerSign)
     });
     addBox(group,[.10,.14,SEGMENT_LENGTH],[side*3.72,2.16,0],warmWood,false);
@@ -1791,6 +1947,10 @@ function buildSegment(index, plasterTexture) {
       for(const xOffset of [-.80,.80])addRoundedBox(group,[.075,.44,.075],[side*(2.34+xOffset),.20,z],blueMetal,false,.018);
       addRoundedBox(group,[1.72,.055,.06],[rackX,.10,z],blueMetal,false,.015);
     }
+    // Two low dividers turn each long crate into three readable two-record bays.
+    for(const z of [-.64,.64]){
+      addRoundedBox(group,[1.68,.26,.055],[rackX,.84,z],frameMetal,false,.014);
+    }
     addRoundedBox(group,[.055,.18,4.25],[side*1.40,.18,0],blueMetal,false,.014);
     // Recessed feet, steel corner plates and captive fasteners add close-up realism.
     for(const z of [-1.94,1.94]){
@@ -1819,15 +1979,17 @@ function buildSegment(index, plasterTexture) {
       };
       group.userData.tapeRecords.push(item);allTapes.push(item);
     }
-    ["A–B","C–F","G–L","M–R","S–Z"].forEach(function(label,i){
-      const textureIndex=index*10+i;
-      const texture=makeDividerTexture(label,textureIndex);
-      const dividerMaterial=getSharedStoreMaterial("divider:"+label+":"+(textureIndex%2),function(){
-        return new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+    displayBays.forEach(function (bay) {
+      const textureIndex = index * 10 + bay.id;
+      const texture = makeDividerTexture(bay.label, textureIndex);
+      const dividerMaterial = getSharedStoreMaterial("divider:" + bay.label + ":" + (textureIndex % 2), function () {
+        return new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
       });
-      const divider=new THREE.Mesh(getPlaneGeometry(.40,.20),dividerMaterial);
-      divider.position.set(side*1.47,1.09,-1.55+i*.78);
-      divider.rotation.y=side<0?Math.PI/2:-Math.PI/2;group.add(divider);
+      const divider = new THREE.Mesh(getPlaneGeometry(.42,.20), dividerMaterial);
+      const bayZ = [-1.28, 0, 1.28][bay.id - 1];
+      divider.position.set(side * 1.47, 1.09, bayZ);
+      divider.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      group.add(divider);
     });
     if(side>0){
       const pane=new THREE.Mesh(getPlaneGeometry(4.18,1.72),glassMaterial);
@@ -1843,7 +2005,7 @@ function buildSegment(index, plasterTexture) {
   // Occasional central islands reproduce the dense browsing tables in the reference shop.
   if(index<0&&Math.abs(index)<=4&&Math.abs(index)%3===1){
     group.userData.collisionBoxes.push({minX:-.74,maxX:.74,minZ:-2.11,maxZ:2.11});
-    const islandWood=new THREE.MeshStandardMaterial({color:0xd9d3c4,roughness:.9});
+    const islandWood=new THREE.MeshStandardMaterial({color:0x895a37,roughness:.84});
     const islandBase=new THREE.MeshStandardMaterial({color:0x1b4562,roughness:.55,metalness:.6});
     addBox(group,[1.48,.10,4.22],[0,.42,0],binInterior,false);
     addBox(group,[1.48,.08,4.22],[0,.51,0],islandWood,false);
@@ -3148,41 +3310,78 @@ function setup() {
   coolFill.position.set(2.4, 3.1, -5.2);
   scene.add(coolFill);
 
-  const floorCanvas=document.createElement("canvas");
-  floorCanvas.width=256;floorCanvas.height=256;
-  const floorCtx=floorCanvas.getContext("2d");
-  const floorCellSize=64;
-  for(let ty=0;ty<4;ty++){
-    for(let tx=0;tx<4;tx++){
-      const light=(tx+ty)%2===0;
-      floorCtx.fillStyle=light?"#666963":"#444a49";
-      floorCtx.fillRect(tx*floorCellSize,ty*floorCellSize,floorCellSize,floorCellSize);
-      floorCtx.strokeStyle="rgba(21,27,28,.62)";floorCtx.lineWidth=3;
-      floorCtx.strokeRect(tx*floorCellSize+2,ty*floorCellSize+2,floorCellSize-4,floorCellSize-4);
-      floorCtx.save();floorCtx.translate(tx*floorCellSize+32,ty*floorCellSize+32);
-      floorCtx.strokeStyle=light?"rgba(28,35,34,.45)":"rgba(205,197,173,.28)";
-      floorCtx.lineWidth=2;
-      for(let ring=0;ring<3;ring++){floorCtx.beginPath();floorCtx.arc(0,0,8+ring*8,0,Math.PI*2);floorCtx.stroke();}
-      floorCtx.beginPath();floorCtx.moveTo(-25,0);floorCtx.lineTo(25,0);floorCtx.moveTo(0,-25);floorCtx.lineTo(0,25);floorCtx.stroke();
-      floorCtx.fillStyle=light?"#353d3c":"#a8a28d";
-      floorCtx.beginPath();floorCtx.moveTo(0,-20);floorCtx.lineTo(8,0);floorCtx.lineTo(0,20);floorCtx.lineTo(-8,0);floorCtx.closePath();floorCtx.fill();
-      floorCtx.restore();
+  const floorCanvas = document.createElement("canvas");
+  floorCanvas.width = 512;
+  floorCanvas.height = 512;
+  const floorCtx = floorCanvas.getContext("2d");
+  const floorBoards = ["#9a704a", "#8d633f", "#a37a52", "#80583a", "#976b45", "#a77b51"];
+  const boardWidth = 512 / floorBoards.length;
+  for (let column = 0; column < floorBoards.length; column++) {
+    const x = column * boardWidth;
+    const shade = floorBoards[column];
+    const plank = floorCtx.createLinearGradient(x, 0, x + boardWidth, 0);
+    plank.addColorStop(0, "#65472f");
+    plank.addColorStop(.08, shade);
+    plank.addColorStop(.52, "#a77d55");
+    plank.addColorStop(.94, shade);
+    plank.addColorStop(1, "#63452e");
+    floorCtx.fillStyle = plank;
+    floorCtx.fillRect(x + 2, 0, boardWidth - 4, 512);
+    floorCtx.strokeStyle = "rgba(35,21,13,.44)";
+    floorCtx.lineWidth = 3;
+    floorCtx.beginPath();
+    floorCtx.moveTo(x + 1, 0);
+    floorCtx.lineTo(x + 1, 512);
+    floorCtx.stroke();
+    for (let joint = 1; joint <= 3; joint++) {
+      const y = joint * 128 + (seeded(column, joint + 51) - .5) * 28;
+      floorCtx.strokeStyle = "rgba(40,25,15,.55)";
+      floorCtx.lineWidth = 3;
+      floorCtx.beginPath();
+      floorCtx.moveTo(x + 3, y);
+      floorCtx.lineTo(x + boardWidth - 3, y);
+      floorCtx.stroke();
+    }
+    for (let grain = 0; grain < 24; grain++) {
+      const gx = x + 7 + seeded(column * 40 + grain, 61) * (boardWidth - 14);
+      const gy = seeded(column * 80 + grain, 67) * 512;
+      floorCtx.strokeStyle = "rgba(53,31,17," + (.035 + seeded(column * 90 + grain, 71) * .10) + ")";
+      floorCtx.lineWidth = .7 + seeded(column * 20 + grain, 73) * 1.2;
+      floorCtx.beginPath();
+      floorCtx.moveTo(gx, gy);
+      floorCtx.bezierCurveTo(gx + 2, gy + 28, gx - 2, gy + 55, gx + 1, gy + 92);
+      floorCtx.stroke();
+    }
+    if (column % 2 === 0) {
+      const knotX = x + boardWidth * (.35 + seeded(column, 83) * .3);
+      const knotY = 70 + seeded(column, 89) * 330;
+      floorCtx.strokeStyle = "rgba(48,29,17,.19)";
+      floorCtx.lineWidth = 2;
+      floorCtx.beginPath();
+      floorCtx.ellipse(knotX, knotY, 8, 21, .08, 0, Math.PI * 2);
+      floorCtx.stroke();
     }
   }
-  for(let i=0;i<1800;i++){
-    const x=seeded(i,7)*256,y=seeded(i,19)*256;
-    floorCtx.fillStyle="rgba(232,232,218,"+(seeded(i,29)*.06)+")";
-    floorCtx.fillRect(x,y,1+seeded(i,5)*2,1);
+  for (let grain = 0; grain < 1400; grain++) {
+    const x = seeded(grain, 97) * 512;
+    const y = seeded(grain, 101) * 512;
+    floorCtx.fillStyle = "rgba(243,218,180," + (seeded(grain, 103) * .045) + ")";
+    floorCtx.fillRect(x, y, 1 + seeded(grain, 107) * 2, 1);
   }
-  const floorTexture=new THREE.CanvasTexture(floorCanvas);
-  floorTexture.wrapS=THREE.RepeatWrapping;floorTexture.wrapT=THREE.RepeatWrapping;
-  floorTexture.repeat.set(6,140);floorTexture.colorSpace=THREE.SRGBColorSpace;
-  floorTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
-  const floorMaterial=new THREE.MeshStandardMaterial({
-    map:floorTexture,color:0xb0b0a7,roughness:.82,metalness:.018,
-    normalMap:cloneSurfaceMap(pbrSurfaces.tile.normalMap,6,140),
-    roughnessMap:cloneSurfaceMap(pbrSurfaces.tile.roughnessMap,6,140),
-    normalScale:new THREE.Vector2(.24,.24)
+  const floorTexture = new THREE.CanvasTexture(floorCanvas);
+  floorTexture.wrapS = THREE.RepeatWrapping;
+  floorTexture.wrapT = THREE.RepeatWrapping;
+  floorTexture.repeat.set(6, 140);
+  floorTexture.colorSpace = THREE.SRGBColorSpace;
+  floorTexture.anisotropy = Math.min(isTouchDevice ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+  const floorMaterial = new THREE.MeshStandardMaterial({
+    map: floorTexture,
+    color: 0xffffff,
+    roughness: .76,
+    metalness: .012,
+    normalMap: cloneSurfaceMap(pbrSurfaces.wood.normalMap, 6, 140),
+    roughnessMap: cloneSurfaceMap(pbrSurfaces.wood.roughnessMap, 6, 140),
+    normalScale: new THREE.Vector2(.13, .13)
   });
   scannedMaterialTargets.floor.push(floorMaterial);
   floorMesh=new THREE.Mesh(getPlaneGeometry(12,700),floorMaterial);
@@ -3211,15 +3410,17 @@ function setup() {
   ceilingMesh=new THREE.Mesh(getPlaneGeometry(12,700),ceilingMaterial);
   ceilingMesh.rotation.x=Math.PI/2;ceilingMesh.position.set(0,4.42,camera.position.z-200);scene.add(ceilingMesh);
 
-  const plasterTexture=makePegboard();
-  const longWallTexture=plasterTexture.clone();
-  longWallTexture.wrapS=THREE.RepeatWrapping;longWallTexture.wrapT=THREE.RepeatWrapping;
-  longWallTexture.repeat.set(90,1);longWallTexture.needsUpdate=true;
-  const wallMaterial=new THREE.MeshStandardMaterial({
-    map:longWallTexture,color:0xd1dad3,roughness:.94,metalness:0,
-    normalMap:cloneSurfaceMap(pbrSurfaces.plaster.normalMap,90,1),
-    roughnessMap:cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap,90,1),
-    normalScale:new THREE.Vector2(.28,.28)
+  const longWallTexture = makeBrickWallTexture();
+  longWallTexture.repeat.set(90, 1);
+  longWallTexture.needsUpdate = true;
+  const wallMaterial = new THREE.MeshStandardMaterial({
+    map: longWallTexture,
+    color: 0xffffff,
+    roughness: .96,
+    metalness: 0,
+    normalMap: cloneSurfaceMap(pbrSurfaces.plaster.normalMap, 90, 1),
+    roughnessMap: cloneSurfaceMap(pbrSurfaces.plaster.roughnessMap, 90, 1),
+    normalScale: new THREE.Vector2(.12, .12)
   });
   scannedMaterialTargets.wall.push(wallMaterial);
   const leftWall = new THREE.Mesh(getPlaneGeometry(700, 4.5), wallMaterial);

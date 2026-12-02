@@ -1155,11 +1155,11 @@
 /* MIDNIGHT RECORDS — cool plaster, blue steel, cream paper and warm timber. */
 :root{
   --pixel:"IBM Plex Mono","Courier New",monospace;
-  --black:#101a22;
-  --ink:#eee9dc;
-  --muted:#a9b5b4;
-  --red:#b8d0d5;
-  --red-hot:#e8d4a0;
+  --black:#171412;
+  --ink:#f1e8da;
+  --muted:#b6a99a;
+  --red:#c58b58;
+  --red-hot:#e7c28c;
   --cream:#e9e1cf;
   --mono:"IBM Plex Mono","Courier New",monospace;
   --display:"Barlow Condensed",Impact,sans-serif;
