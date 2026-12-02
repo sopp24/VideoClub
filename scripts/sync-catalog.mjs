@@ -8,7 +8,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MB = 'https://musicbrainz.org/ws/2';
 const CAA = 'https://coverartarchive.org';
 const UA = 'MidnightRecordsCatalogSync/1.0 (https://github.com/sopp24/VideoClub)';
-const MB_GAP = 1100, CAA_GAP = 180, RETRIES = 3;
+const MB_GAP = 1600, CAA_GAP = 250, RETRIES = 5;
 let lastMB = 0, lastCAA = 0;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const norm = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
@@ -112,8 +112,13 @@ function selfTest() {
 }
 function retryMs(response, attempt) {
   const value = response?.headers?.get('retry-after');
-  if (value && Number.isFinite(Number(value))) return Math.max(1000, Number(value) * 1000);
-  return 1500 * (2 ** attempt);
+  if (value) {
+    const seconds = Number(value);
+    if (Number.isFinite(seconds)) return Math.max(1000, seconds * 1000);
+    const dateDelay = Date.parse(value) - Date.now();
+    if (Number.isFinite(dateDelay) && dateDelay > 0) return dateDelay;
+  }
+  return Math.min(120000, 12000 * (2 ** attempt));
 }
 async function requestJson(url, provider) {
   const isMB = provider === 'MusicBrainz';
@@ -125,7 +130,7 @@ async function requestJson(url, provider) {
     let response;
     try {
       response = await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
-    } catch (error) { lastError = error; if (attempt < RETRIES - 1) await wait(1000 * (2 ** attempt)); continue; }
+    } catch (error) { lastError = error; if (attempt < RETRIES - 1) await wait(3000 * (2 ** attempt)); continue; }
     if (response.status === 404 && !isMB) return null;
     if (response.ok) return response.json();
     if ([429,503].includes(response.status) || response.status >= 500) { lastError = new Error(provider + ' HTTP ' + response.status); if (attempt < RETRIES - 1) await wait(retryMs(response,attempt)); continue; }
@@ -166,16 +171,20 @@ async function main() {
   const seeds = JSON.parse(await readFile(path.join(ROOT,'data/catalog-seeds.json'),'utf8'));
   const config = JSON.parse(await readFile(path.join(ROOT,'data/genre-racks.json'),'utf8'));
   const rackIds = new Set(config.racks.map(x=>x.id)), byRack = new Map();
-  for (const seed of seeds.artists) { assert(rackIds.has(seed.rackId),'Unknown rack on seed: '+seed.rackId); if(!byRack.has(seed.rackId)) byRack.set(seed.rackId,[]); byRack.get(seed.rackId).push(seed); }
+  for (const seed of seeds.artists) {
+    assert(rackIds.has(seed.rackId),'Unknown rack on seed: '+seed.rackId);
+    assert(/^[a-f0-9-]{36}$/i.test(seed.artistMbid || ''),'Invalid or missing MusicBrainz artist MBID for '+seed.artist);
+    if(!byRack.has(seed.rackId)) byRack.set(seed.rackId,[]);
+    byRack.get(seed.rackId).push(seed);
+  }
   for (const rack of config.racks) assert(byRack.has(rack.id),'No artist seeds for rack '+rack.id);
   const stamp = new Date().toISOString(), records = [], seen = new Set();
   for (const rack of [...config.racks].sort((a,b)=>a.order-b.order)) {
     const seedsInRack = byRack.get(rack.id), each = Math.floor(opts.perRack / seedsInRack.length), remainderStart = opts.perRack % seedsInRack.length;
     for (let i=0;i<seedsInRack.length;i++) {
       const seed = seedsInRack[i], count = each + (i < remainderStart ? 1 : 0); if (!count) continue;
-      console.log('MusicBrainz artist: '+seed.artist);
-      const artist = await findArtist(seed); console.log('  Resolved '+artist.name+' ('+artist.id+')');
-      const groups = await artistAlbums(artist.id,count);
+      console.log('MusicBrainz artist: '+seed.artist+' ('+seed.artistMbid+')');
+      const groups = await artistAlbums(seed.artistMbid,count);
       for (const group of groups) {
         if (seen.has(group.id)) continue;
         const record = await makeRecord(group,seed,stamp,config.racks); records.push(record); seen.add(record.id);

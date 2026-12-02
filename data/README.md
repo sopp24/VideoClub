@@ -8,9 +8,9 @@
 
 ## Static catalogue pipeline
 
-Run `node scripts/sync-catalog.mjs --per-rack 6` from the repository root to regenerate `data/catalog.json`. The synchronizer resolves the artist names in `data/catalog-seeds.json` through MusicBrainz, browses album release groups, selects a small spread of dates from each artist's discography, and resolves front-cover metadata through Cover Art Archive. It validates the complete result before atomically replacing the JSON snapshot.
+Run `node scripts/sync-catalog.mjs --per-rack 6` from the repository root to regenerate `data/catalog.json`. The synchronizer uses the verified MusicBrainz artist MBIDs pinned in `data/catalog-seeds.json`, browses their album release groups, selects a small spread of dates from each artist's discography, and resolves front-cover metadata through Cover Art Archive. It validates the complete result before atomically replacing the JSON snapshot.
 
-The pipeline uses Node's built-in `fetch`; no API key or browser-side network integration is required. MusicBrainz calls are serialized with a minimum 1.1-second interval, a descriptive User-Agent, timeout handling and bounded retries. Cover Art Archive 404 responses are recorded as `status: missing`; transient API errors stop the sync rather than silently misclassifying artwork.
+The pipeline uses Node's built-in `fetch`; no API key or browser-side network integration is required. MusicBrainz calls are serialized with a minimum 1.6-second interval, a descriptive User-Agent, timeout handling and exponential backoff on HTTP 429/503 responses. Cover Art Archive 404 responses are recorded as `status: missing`; transient API errors stop the sync rather than silently misclassifying artwork.
 
 GitHub Actions runs the sync when its seed, schema or synchronizer changes, and can also be started manually. It commits only the generated JSON snapshot. The sync job never runs during gameplay.
 
