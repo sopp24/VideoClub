@@ -259,16 +259,45 @@ try {
   if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!==expectedTitle)throw new Error("Desktop: search result did not open its matching physical copy.");
   const related=await desktopPage.locator("#relatedResults .related-record").count();
   if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
+  await desktopPage.waitForFunction(() => {
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return rack && rack.handlingPhase === "held";
+  }, null, { timeout: 3000 });
+  await desktopPage.locator("#extractVinyl").click();
+  await desktopPage.waitForFunction(() => {
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
+    return rack && rack.discExtracted && rack.discExtractionProgress > .35 &&
+      hands && hands.discGripProgress > .35;
+  }, null, { timeout: 3000 });
+  const extractedVinyl = await desktopPage.evaluate(() => ({
+    rack: window.__MIDNIGHT_DEBUG__.getRackInteractionState(),
+    flipDisabled: document.querySelector("#flipCover").disabled,
+    actionText: document.querySelector("#extractVinyl").textContent.trim()
+  }));
+  if (!extractedVinyl.rack.discPosition || extractedVinyl.rack.discPosition.x < .30 ||
+      !extractedVinyl.flipDisabled || !extractedVinyl.actionText.includes("RETURN VINYL")) {
+    throw new Error("Desktop: the disc did not clear the sleeve under an edge grip: " + JSON.stringify(extractedVinyl));
+  }
+  await desktopPage.locator("#extractVinyl").click();
+  await desktopPage.waitForFunction(() => {
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return rack && !rack.discExtracted && rack.discExtractionProgress < .05 &&
+      rack.discPosition && rack.discPosition.x < .10;
+  }, null, { timeout: 3000 });
+  if (await desktopPage.locator("#flipCover").isDisabled()) {
+    throw new Error("Desktop: returning the vinyl did not re-enable the sleeve flip.");
+  }
   await desktopPage.locator("#closeTapeBottom").evaluate(button => button.click());
   await desktopPage.waitForFunction(()=>document.querySelector("#tapeModal").hidden,null,{timeout:3000});
   await desktopPage.waitForFunction(() => {
     const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
     return rack && rack.returnAnimating && rack.handlingPhase === "returning";
   }, null, { timeout: 2000 });
-  await desktopPage.waitForFunction(() => {
-    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
-    return rack && rack.handlingPhase === "returning" && rack.handlingLift > .01;
-  }, null, { timeout: 2000 });
+  const returnPath = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getRackInteractionState());
+  if (returnPath.handlingArcHeight !== .034 || returnPath.handlingArcLateral !== .012) {
+    throw new Error("Desktop: the vinyl sleeve return path lost its gentle lift/clearance arc: " + JSON.stringify(returnPath));
+  }
   try {
     await desktopPage.waitForFunction((expectedTitle) => {
       const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
@@ -643,6 +672,22 @@ try {
   if (reducedMotionRecordState.selectedTapeAnimating) {
     throw new Error("Mobile: reduced-motion preference still triggered the 3D sleeve animation.");
   }
+  await mobilePage.locator("#extractVinyl").click();
+  const instantExtraction = await mobilePage.evaluate(() => ({
+    rack: window.__MIDNIGHT_DEBUG__.getRackInteractionState(),
+    flipDisabled: document.querySelector("#flipCover").disabled
+  }));
+  if (!instantExtraction.rack.discExtracted || instantExtraction.rack.discExtractionProgress !== 1 ||
+      !instantExtraction.flipDisabled) {
+    throw new Error("Mobile: reduced-motion vinyl extraction was not immediate or did not lock sleeve flipping: " +
+      JSON.stringify(instantExtraction));
+  }
+  await mobilePage.locator("#extractVinyl").click();
+  const instantSleeveReturn = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getRackInteractionState());
+  if (instantSleeveReturn.discExtracted || instantSleeveReturn.discExtractionProgress !== 0 ||
+      instantSleeveReturn.discPosition.x > .10) {
+    throw new Error("Mobile: reduced-motion vinyl return did not reseat the disc: " + JSON.stringify(instantSleeveReturn));
+  }
   await mobilePage.locator("#flipCover").click();
   const instantFlip = await snapshot(mobilePage);
   if (instantFlip.selectedTapeAnimating || !instantFlip.selectedTapeIsFlipped) {
@@ -704,7 +749,7 @@ try {
   await degradedContext.close();
 
   if (failures.length) throw new Error(failures.join("\n"));
-  process.stdout.write("PASS: desktop render, ambient dust motion and reduced-motion opt-out, contextual record targeting and catalogue counts, accessible dialog focus, gameplay shortcut isolation, reduced motion, visibility lifecycle, collision/jump physics, moving shadows, repeated texture cleanup, mobile multi-touch and degraded external-asset startup.\n");
+  process.stdout.write("PASS: desktop render, ambient dust motion and reduced-motion opt-out, contextual record targeting, edge-gripped vinyl extraction and reseating, accessible dialog focus, gameplay shortcut isolation, reduced motion, visibility lifecycle, collision/jump physics, moving shadows, repeated texture cleanup, mobile multi-touch and degraded external-asset startup.\n");
 } catch (error) {
   if (desktopPage) {
     await fs.mkdir("test-results", { recursive: true });
