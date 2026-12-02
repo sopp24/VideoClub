@@ -166,13 +166,14 @@ try {
 
   const desktopEntry = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!desktopEntry?.gameStarted) throw new Error("Desktop: the experience did not enter gameplay state");
+  const entryFrameCount = desktopEntry.frameCount || 0;
   try {
-    await desktopPage.waitForFunction(() => {
+    await desktopPage.waitForFunction((previousFrames) => {
       const api = window.__MIDNIGHT_DEBUG__;
-      const snapshot = api?.getSnapshot?.();
-      return Boolean(api && typeof api.getHandsState === "function" &&
-        snapshot && snapshot.firstPersonHandsVisible === true);
-    }, null, { timeout: 5000 });
+      if (!api || typeof api.getSnapshot !== "function") return false;
+      const snapshot = api.getSnapshot();
+      return Number.isFinite(snapshot.frameCount) && snapshot.frameCount > previousFrames;
+    }, entryFrameCount, { timeout: 5000 });
   } catch (error) {
     const diagnostic = await desktopPage.evaluate(() => ({
       apiType: typeof window.__MIDNIGHT_DEBUG__,
@@ -180,7 +181,7 @@ try {
       hands: window.__MIDNIGHT_DEBUG__?.getHandsState?.() || null,
       snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
     }));
-    throw new Error("Desktop: articulated hands were not visible after gameplay started: " + JSON.stringify(diagnostic) + " | " + error.message);
+    throw new Error("Desktop: gameplay render loop did not advance after entry: " + JSON.stringify(diagnostic) + " | " + error.message);
   }
   const handState=await desktopPage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
   if(!handState.available||!handState.visible||handState.parts<40)throw new Error("Desktop: first-person hands were not rendered: "+JSON.stringify(handState));
