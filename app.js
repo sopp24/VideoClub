@@ -188,6 +188,13 @@ if (e2eMode) {
     return {
       available: Boolean(firstPersonHands && leftHandRig && rightHandRig && leftHandData && rightHandData),
       visible: Boolean(firstPersonHands && firstPersonHands.visible),
+      objectVisible: Boolean(firstPersonHands && firstPersonHands.visible),
+      gameStarted: Boolean(gameStarted),
+      tapeModalHidden: Boolean(tapeModal && tapeModal.hidden),
+      informationOpen: Boolean(activeInfo),
+      discoverOpen: Boolean(discoverOpen),
+      pauseHidden: Boolean(pauseLayer && pauseLayer.hidden),
+      xrPresenting: Boolean(renderer && renderer.xr && renderer.xr.isPresenting),
       parts: runtimeDiagnostics.firstPersonHandsParts,
       targetProgress: Number(handTargetProgress.toFixed(3)),
       gripProgress: Number(handGripProgress.toFixed(3)),
@@ -1704,30 +1711,28 @@ function buildEntranceRecordCrates(group, index) {
   }
 }
 
-function createFingerChain(parent, geometrySet, skinMaterial, nailMaterial, x, y, z, spread) {
+function createFingerChain(parent, geometrySet, x, y, z, spread) {
   const root = new THREE.Group();
   root.position.set(x, y, z);
   root.rotation.y = spread;
   parent.add(root);
-  const proximal = new THREE.Mesh(geometrySet.proximal, skinMaterial);
-  proximal.position.z = -.043;
-  root.add(proximal);
+
   const middle = new THREE.Group();
   middle.position.z = -.086;
   root.add(middle);
-  const middleBone = new THREE.Mesh(geometrySet.middle, skinMaterial);
-  middleBone.position.z = -.034;
-  middle.add(middleBone);
+
   const distal = new THREE.Group();
   distal.position.z = -.068;
   middle.add(distal);
-  const fingertip = new THREE.Mesh(geometrySet.tip, skinMaterial);
-  fingertip.position.z = -.024;
-  distal.add(fingertip);
-  const nail = new THREE.Mesh(geometrySet.nail, nailMaterial);
-  nail.position.set(0, .014, -.034);
-  distal.add(nail);
   return { root: root, middle: middle, distal: distal };
+}
+
+function configureHandInstancedMesh(mesh, renderOrder) {
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.renderOrder = renderOrder || 90;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 }
 
 function createHandRig(side, sleeveMaterial, skinMaterial, nailMaterial, palmGeometry, forearmGeometry, cuffGeometry, fingerGeometrySet, knuckleGeometry) {
@@ -1744,33 +1749,97 @@ function createHandRig(side, sleeveMaterial, skinMaterial, nailMaterial, palmGeo
     rig.add(mesh);
     return mesh;
   };
+
   add(forearmGeometry, sleeveMaterial, [0, -.015, .18]);
   add(cuffGeometry, sleeveMaterial, [0, 0, -.035]);
   add(palmGeometry, skinMaterial, [0, 0, -.16]);
-  const fingers = [];
+
   const fingerX = [-.073, -.025, .025, .073];
   const fingerLengthBias = [1.0, 1.08, 1.02, .88];
-  for (let i = 0; i < 4; i++) {
+  const fingers = [];
+  for (let index = 0; index < 4; index++) {
     const finger = createFingerChain(
-      rig, fingerGeometrySet, skinMaterial, nailMaterial,
-      fingerX[i], .014, -.235 + Math.abs(i - 1.5) * .006,
-      (i - 1.5) * -.065
+      rig, fingerGeometrySet,
+      fingerX[index], .014, -.235 + Math.abs(index - 1.5) * .006,
+      (index - 1.5) * -.065
     );
-    finger.lengthBias = fingerLengthBias[i];
+    finger.lengthBias = fingerLengthBias[index];
     fingers.push(finger);
-    const knuckle = add(knuckleGeometry, skinMaterial, [fingerX[i], .018, -.235]);
-    knuckle.scale.set(.95, .82, .76);
   }
+
   const thumb = createFingerChain(
-    rig, fingerGeometrySet, skinMaterial, nailMaterial,
+    rig, fingerGeometrySet,
     -side * .092, .002, -.155, side * .72
   );
   thumb.root.rotation.set(-.30, side * .78, side * -.62);
+
   const cuffSeam = add(new THREE.TorusGeometry(.086, .006, 6, 18), sleeveMaterial, [0, 0, -.067], [Math.PI / 2, 0, 0]);
   cuffSeam.castShadow = false;
-  let parts = 0;
-  rig.traverse(function (object) { if (object.isMesh) parts++; });
-  return { rig: rig, fingers: fingers, thumb: thumb, parts: parts };
+
+  // Separate bone-type batches preserve independent joint poses with a fixed, low draw-call count.
+  const proximalMesh = new THREE.InstancedMesh(fingerGeometrySet.proximal, skinMaterial, 5);
+  const middleMesh = new THREE.InstancedMesh(fingerGeometrySet.middle, skinMaterial, 5);
+  const tipMesh = new THREE.InstancedMesh(fingerGeometrySet.tip, skinMaterial, 5);
+  const nailMesh = new THREE.InstancedMesh(fingerGeometrySet.nail, nailMaterial, 5);
+  const knuckleMesh = new THREE.InstancedMesh(knuckleGeometry, skinMaterial, 4);
+  [proximalMesh, middleMesh, tipMesh, nailMesh, knuckleMesh].forEach(function (mesh) {
+    configureHandInstancedMesh(mesh, 90);
+    rig.add(mesh);
+  });
+
+  return {
+    rig: rig,
+    fingers: fingers,
+    thumb: thumb,
+    proximalMesh: proximalMesh,
+    middleMesh: middleMesh,
+    tipMesh: tipMesh,
+    nailMesh: nailMesh,
+    knuckleMesh: knuckleMesh,
+    proximalOffset: new THREE.Matrix4().makeTranslation(0, 0, -.043),
+    middleOffset: new THREE.Matrix4().makeTranslation(0, 0, -.034),
+    tipOffset: new THREE.Matrix4().makeTranslation(0, 0, -.024),
+    nailOffset: new THREE.Matrix4().makeTranslation(0, .014, -.034),
+    knuckleOffset: new THREE.Matrix4().makeTranslation(0, .018, -.235),
+    rootMiddleMatrix: new THREE.Matrix4(),
+    middleBoneMatrix: new THREE.Matrix4(),
+    middleDistalMatrix: new THREE.Matrix4(),
+    distalTipMatrix: new THREE.Matrix4(),
+    distalNailMatrix: new THREE.Matrix4(),
+    knuckleMatrix: new THREE.Matrix4(),
+    logicalParts: 28
+  };
+}
+
+function updateHandFingerInstances(hand) {
+  if (!hand) return;
+  const chains = hand.fingers.concat([hand.thumb]);
+  chains.forEach(function (finger, index) {
+    finger.root.updateMatrix();
+    finger.middle.updateMatrix();
+    finger.distal.updateMatrix();
+
+    const rootMatrix = finger.root.matrix;
+    hand.rootMiddleMatrix.multiplyMatrices(rootMatrix, finger.middle.matrix);
+    hand.middleBoneMatrix.multiplyMatrices(hand.rootMiddleMatrix, hand.middleOffset);
+    hand.middleDistalMatrix.multiplyMatrices(hand.rootMiddleMatrix, finger.distal.matrix);
+    hand.distalTipMatrix.multiplyMatrices(hand.middleDistalMatrix, hand.tipOffset);
+    hand.distalNailMatrix.multiplyMatrices(hand.middleDistalMatrix, hand.nailOffset);
+
+    hand.proximalMesh.setMatrixAt(index, hand.knuckleMatrix.multiplyMatrices(rootMatrix, hand.proximalOffset));
+    hand.middleMesh.setMatrixAt(index, hand.middleBoneMatrix);
+    hand.tipMesh.setMatrixAt(index, hand.distalTipMatrix);
+    hand.nailMesh.setMatrixAt(index, hand.distalNailMatrix);
+
+    if (index < 4) {
+      hand.knuckleMesh.setMatrixAt(index, hand.knuckleMatrix.multiplyMatrices(rootMatrix, hand.knuckleOffset));
+    }
+  });
+  hand.proximalMesh.instanceMatrix.needsUpdate = true;
+  hand.middleMesh.instanceMatrix.needsUpdate = true;
+  hand.tipMesh.instanceMatrix.needsUpdate = true;
+  hand.nailMesh.instanceMatrix.needsUpdate = true;
+  hand.knuckleMesh.instanceMatrix.needsUpdate = true;
 }
 
 function poseHandRig(hand, closure, swipe) {
@@ -1786,6 +1855,7 @@ function poseHandRig(hand, closure, swipe) {
   hand.thumb.root.rotation.x = -.30 + grip * .54;
   hand.thumb.middle.rotation.x = grip * .60;
   hand.thumb.distal.rotation.x = grip * .42;
+  updateHandFingerInstances(hand);
 }
 
 function buildFirstPersonHands() {
@@ -1802,6 +1872,7 @@ function buildFirstPersonHands() {
     tip: new RoundedBoxGeometry(.024, .022, .048, 3, .008),
     nail: getBoxGeometry(.018, .006, .023)
   };
+
   firstPersonHands = new THREE.Group();
   firstPersonHands.name = "first-person-vinyl-browsing-hands";
   firstPersonHands.visible = false;
@@ -1812,7 +1883,7 @@ function buildFirstPersonHands() {
   leftHandRig = left.rig;
   rightHandRig = right.rig;
   firstPersonHands.add(leftHandRig, rightHandRig);
-  firstPersonHands.userData.parts = left.parts + right.parts;
+  firstPersonHands.userData.parts = left.logicalParts + right.logicalParts;
   camera.add(firstPersonHands);
   runtimeDiagnostics.firstPersonHandsParts = firstPersonHands.userData.parts;
 }

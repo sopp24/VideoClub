@@ -93,3 +93,8 @@ The eight genre families now have distinct R&B / Soul and Jazz / Blues controls.
 The first-person hands are articulated with separate finger joints, thumb joints, fingernails, wrist cuffs and palms. Aiming at a sleeve eases it forward slightly; scrolling/thumb arrows physically nudge the current and adjacent sleeves in the rack. Picking a title hides that exact instanced copy from its original slot while a full-size held sleeve moves into the player's hands. The hands close around the jacket during inspection. Returning the record animates it to its original rack position before restoring the original instanced copy. Reduced-motion mode skips the movement while preserving the same slot/held state transitions.
 
 The catalogue remains a curated sample of 48 sourced release groups across eight genre families. The repeating physical displays represent repeated browse copies in the store, not 186 unique album releases or live inventory.
+
+
+### Low draw-call articulated hands
+
+The first-person hand model keeps a separate articulated transform chain for each of four fingers and the opposing thumb. Bone segments, nails and knuckles are rendered as five instanced batches per hand, while the forearm, cuff, palm and wrist seam remain distinct. This keeps the physical finger pose while avoiding dozens of independent draw calls when the hands enter view.

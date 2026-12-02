@@ -166,9 +166,30 @@ try {
 
   const desktopEntry = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!desktopEntry?.gameStarted) throw new Error("Desktop: the experience did not enter gameplay state");
-  await desktopPage.waitForFunction(()=>window.__MIDNIGHT_DEBUG__?.getHandsState?.().visible===true,null,{timeout:5000});
+  try {
+    await desktopPage.waitForFunction(() => {
+      const api = window.__MIDNIGHT_DEBUG__;
+      const snapshot = api?.getSnapshot?.();
+      return Boolean(api && typeof api.getHandsState === "function" &&
+        snapshot && snapshot.firstPersonHandsVisible === true);
+    }, null, { timeout: 5000 });
+  } catch (error) {
+    const diagnostic = await desktopPage.evaluate(() => ({
+      apiType: typeof window.__MIDNIGHT_DEBUG__,
+      handsApiType: typeof window.__MIDNIGHT_DEBUG__?.getHandsState,
+      hands: window.__MIDNIGHT_DEBUG__?.getHandsState?.() || null,
+      snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
+    }));
+    throw new Error("Desktop: articulated hands were not visible after gameplay started: " + JSON.stringify(diagnostic) + " | " + error.message);
+  }
   const handState=await desktopPage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
-  if(!handState.available||!handState.visible||handState.parts<8)throw new Error("Desktop: first-person hands were not rendered: "+JSON.stringify(handState));
+  if(!handState.available||!handState.visible||handState.parts<40)throw new Error("Desktop: first-person hands were not rendered: "+JSON.stringify(handState));
+  const handsRenderSnapshot = await snapshot(desktopPage);
+  if (handsRenderSnapshot.drawCalls > 1000) {
+    throw new Error("Desktop: articulated first-person hands exceeded the live render budget: " +
+      JSON.stringify({ drawCalls: handsRenderSnapshot.drawCalls, triangles: handsRenderSnapshot.triangles,
+        geometries: handsRenderSnapshot.geometries, textures: handsRenderSnapshot.textures }));
+  }
   const wheelProbe=await desktopPage.evaluate(()=>{
     const target=window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget();
     document.querySelector("#world").dispatchEvent(new WheelEvent("wheel",{deltaY:120,bubbles:true,cancelable:true}));
