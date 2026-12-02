@@ -200,10 +200,13 @@ if (e2eMode) {
   debugApi.getRackInteractionState = function () {
     const record = selectedTapeRecord;
     return {
+      hasRecord: Boolean(record),
       holding: Boolean(record && record.isHeld),
       heldTitle: record && record.movie ? record.movie.title : null,
       sourceSlotHidden: Boolean(record && record.isHeld),
       returnAnimating: Boolean(selectedTapeAnimation && selectedTapeAnimation.returning),
+      anyAnimation: Boolean(selectedTapeAnimation),
+      displayVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null,
       motionRecords: rackMotionRecords.size
     };

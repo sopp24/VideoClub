@@ -236,11 +236,19 @@ try {
   if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
   await desktopPage.locator("#closeTapeBottom").evaluate(button => button.click());
   await desktopPage.waitForFunction(()=>document.querySelector("#tapeModal").hidden,null,{timeout:3000});
-  await desktopPage.waitForFunction(() => {
-    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
-    const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
-    return rack && !rack.holding && !rack.returnAnimating && snapshot && !snapshot.selectedTapeVisible;
-  }, null, { timeout: 3000 });
+  try {
+    await desktopPage.waitForFunction(() => {
+      const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+      const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
+      return rack && !rack.holding && !rack.returnAnimating && snapshot && !snapshot.selectedTapeVisible;
+    }, null, { timeout: 3000 });
+  } catch (error) {
+    const returnDiagnostic = await desktopPage.evaluate(() => ({
+      rack: window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.() || null,
+      snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
+    }));
+    throw new Error("Desktop: record did not return to its original rack slot: " + JSON.stringify(returnDiagnostic) + " | " + error.message);
+  }
   if(!(await desktopPage.locator("#discoverPanel").isHidden()))throw new Error("Desktop: catalogue panel remained open.");
 
   const genreBefore = await desktopPage.locator("#genreFilter").textContent();
