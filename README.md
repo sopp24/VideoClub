@@ -84,12 +84,3 @@ While walking, a pair of first-person hands remains low in view. Aim at a jacket
 The desktop renderer now starts at a more measured pixel ratio and raises detail only when measured frame time permits. Its adaptive ceiling is slightly lower to avoid spending GPU budget before the scene has stabilised. PBR and album-cover anisotropy are capped at 8x / 4x on desktop and 2x on touch hardware; this keeps angled textures readable without forcing the highest filtering level on every device.
 
 Catalogue result cards no longer translate on hover, so their hit areas remain stationary during pointer targeting. Related albums are real buttons with native keyboard behaviour rather than links with a simulated button role. Browser coverage enforces a GPU-resource envelope, checks the desktop selection path and verifies catalogue search and dismissal on touch devices.
-
-
-## Store merchandising, timber materials and artwork reliability
-
-The physical record crates now use square LP jackets, three clearly divided two-record browsing bays, individual bay markers and separate R&B / Soul and Jazz / Blues discovery filters. The entrance display, rack faces and aisle merchandising use the same square sleeve proportions. The environment has a procedural dark-brick wall material and a lightweight wood-plank floor texture, keeping the shop visually coherent without adding large external scene assets.
-
-Cover Art Archive artwork is still progressively enhanced over an immediately available generated sleeve. The queue prioritises the albums physically nearest the starting viewpoint, uses a bounded number of parallel requests, browser caching, network deadlines and image-decode deadlines. A failed or stalled artwork request keeps its procedural fallback and cannot block the rest of the catalogue. Browser regression also forces Cover Art Archive requests to fail to verify the fallback path.
-
-The static catalogue remains 48 sourced release groups (46 available cover images in the current snapshot); this is not a complete MusicBrainz database or live inventory. Cover rights remain with their respective rightsholders.
