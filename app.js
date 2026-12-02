@@ -1463,6 +1463,67 @@ function makeDividerTexture(label,index) {
   return texture;
 }
 
+const rackDividerGlyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const rackDividerGeometryCache = new Map();
+let rackDividerAtlasTexture = null;
+
+function getRackDividerAtlasTexture() {
+  if (rackDividerAtlasTexture) return rackDividerAtlasTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  canvas.height = 384;
+  const ctx = canvas.getContext("2d");
+  const cellSize = 64;
+  for (let index = 0; index < rackDividerGlyphs.length; index++) {
+    const column = index % 6;
+    const row = Math.floor(index / 6);
+    const x = column * cellSize;
+    const y = row * cellSize;
+    ctx.fillStyle = index % 2 ? "#ded3a6" : "#e7dfc7";
+    ctx.fillRect(x, y, cellSize, cellSize);
+    ctx.strokeStyle = "#8d7b55";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 4, y + 4, cellSize - 8, cellSize - 8);
+    ctx.fillStyle = "#1d2730";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 46px 'IBM Plex Mono', monospace";
+    ctx.fillText(rackDividerGlyphs[index], x + cellSize / 2, y + cellSize / 2 + 1);
+  }
+  rackDividerAtlasTexture = new THREE.CanvasTexture(canvas);
+  rackDividerAtlasTexture.colorSpace = THREE.SRGBColorSpace;
+  rackDividerAtlasTexture.anisotropy = Math.min(isTouchDevice ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
+  return rackDividerAtlasTexture;
+}
+
+function getRackDividerMaterial() {
+  return getSharedStoreMaterial("rackDividerAtlas", function () {
+    return new THREE.MeshBasicMaterial({
+      map: getRackDividerAtlasTexture(),
+      side: THREE.DoubleSide
+    });
+  });
+}
+
+function getRackDividerGeometry(label) {
+  const glyph = String(label || "?").trim().charAt(0).toUpperCase() || "?";
+  if (rackDividerGeometryCache.has(glyph)) return rackDividerGeometryCache.get(glyph);
+  const glyphIndex = Math.max(0, rackDividerGlyphs.indexOf(glyph));
+  const column = glyphIndex % 6;
+  const row = Math.floor(glyphIndex / 6);
+  const geometry = getPlaneGeometry(.30, .18).clone();
+  const uv = geometry.attributes.uv;
+  for (let vertex = 0; vertex < uv.count; vertex++) {
+    const u = uv.getX(vertex);
+    const v = uv.getY(vertex);
+    uv.setXY(vertex, (column + u) / 6, 1 - (row + 1 - v) / 6);
+  }
+  uv.needsUpdate = true;
+  geometry.computeBoundingSphere();
+  rackDividerGeometryCache.set(glyph, geometry);
+  return geometry;
+}
+
 function addGoldRecord(parent,side,z,y) {
   const frameMaterial=getSharedStoreMaterial("goldRecordFrame",function(){return new THREE.MeshStandardMaterial({color:0x302d28,roughness:.7,metalness:.18});});
   const plaqueMaterial=getSharedStoreMaterial("goldRecordPlaque",function(){return new THREE.MeshStandardMaterial({color:0x171b1c,roughness:.8});});
@@ -1986,12 +2047,7 @@ function buildSegment(index, plasterTexture) {
       const nextRecord = records[dividerIndex + 1];
       const label = String(nextRecord.title || "?").trim().charAt(0).toUpperCase() || "?";
       dividerLetters.push(label);
-      const textureIndex = index * 10 + dividerIndex;
-      const texture = makeDividerTexture(label, textureIndex);
-      const dividerMaterial = getSharedStoreMaterial("divider:" + label + ":" + (textureIndex % 2), function () {
-        return new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
-      });
-      const divider = new THREE.Mesh(getPlaneGeometry(.30,.18), dividerMaterial);
+      const divider = new THREE.Mesh(getRackDividerGeometry(label), getRackDividerMaterial());
       const spacing = records.length > 1 ? 3.20 / (records.length - 1) : 0;
       const dividerZ = -1.60 + (dividerIndex + .5) * spacing;
       divider.position.set(side * 1.47, 1.09, dividerZ);
