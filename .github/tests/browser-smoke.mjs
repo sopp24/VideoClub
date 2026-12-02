@@ -72,6 +72,10 @@ try {
 
   const desktopEntry = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!desktopEntry?.gameStarted) throw new Error("Desktop: the experience did not enter gameplay state");
+  const verticalProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testVerticalPhysics());
+  if (!verticalProbe?.passed) {
+    throw new Error("Desktop: grounded height, jump apex or landing failed: " + JSON.stringify(verticalProbe));
+  }
   const beforeWalk = await snapshot(desktopPage);
   const movementProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.movePlayer("KeyW", .55));
   if (!movementProbe || movementProbe.executed !== true || !Number.isFinite(movementProbe.after?.camera?.z)) {
@@ -84,6 +88,9 @@ try {
     throw new Error("Desktop: forward input did not produce negative Z velocity: " + JSON.stringify(movementProbe));
   }
   const afterWalk = await snapshot(desktopPage);
+  if (!Number.isFinite(afterWalk.camera.y) || afterWalk.camera.y < 1.45 || afterWalk.camera.y > 1.85) {
+    throw new Error("Desktop: player camera left its grounded height while walking: " + JSON.stringify(afterWalk.camera));
+  }
   if (!(afterWalk.camera.z < beforeWalk.camera.z - 0.25)) {
     throw new Error("Desktop: W did not move the player forward: " + JSON.stringify({
       before: beforeWalk.camera,
@@ -131,6 +138,9 @@ try {
   const mobileAfter = await snapshot(mobilePage);
   if (!(mobileAfter.camera.z < mobileBefore.camera.z - 0.12)) {
     throw new Error("Mobile: touch forward control did not move the player");
+  }
+  if (!Number.isFinite(mobileAfter.camera.y) || mobileAfter.camera.y < 1.45 || mobileAfter.camera.y > 1.85) {
+    throw new Error("Mobile: player camera left its grounded height while moving: " + JSON.stringify(mobileAfter.camera));
   }
   await mobilePage.locator("#touchPause").click();
   await mobilePage.waitForFunction(() => !document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });

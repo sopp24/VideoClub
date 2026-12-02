@@ -42,7 +42,9 @@ function getRuntimeSnapshot() {
       return total + (mesh.userData.posterCount || 0);
     }, 0),
     selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
-    selectedTapeIsFlipped: selectedTapeIsFlipped
+    selectedTapeIsFlipped: selectedTapeIsFlipped,
+    playerVerticalVelocity: Number.isFinite(verticalVelocity) ? Number(verticalVelocity.toFixed(3)) : null,
+    playerJumpHeight: Number.isFinite(jumpHeight) ? Number(jumpHeight.toFixed(3)) : null
   };
 }
 
@@ -51,6 +53,64 @@ if (e2eMode) {
   debugApi.startExperience = function () {
     beginExperience({ skipPointerLock: true });
     return getRuntimeSnapshot();
+  };
+  debugApi.testVerticalPhysics = function () {
+    if (!gameStarted || !camera) return { executed: false, reason: "game-not-started" };
+    const saved = {
+      position: camera.position.clone(),
+      velocity: playerVelocity.clone(),
+      verticalVelocity: verticalVelocity,
+      jumpHeight: jumpHeight,
+      jumpRequested: jumpRequested,
+      pointerLocked: pointerLocked,
+      pauseHidden: pauseLayer.hidden,
+      keys: Object.assign({}, keys)
+    };
+    Object.keys(keys).forEach(function (code) { keys[code] = false; });
+    playerVelocity.set(0, 0, 0);
+    verticalVelocity = 0;
+    jumpHeight = 0;
+    jumpRequested = false;
+    camera.position.y = PLAYER_STANDING_HEIGHT;
+    pointerLocked = true;
+    pauseLayer.hidden = true;
+
+    for (let frame = 0; frame < 60; frame++) updatePlayer(1 / 60);
+    const idleHeight = camera.position.y;
+
+    jumpRequested = true;
+    let peakHeight = camera.position.y;
+    for (let frame = 0; frame < 120; frame++) {
+      updatePlayer(1 / 60);
+      peakHeight = Math.max(peakHeight, camera.position.y);
+    }
+    const landingHeight = camera.position.y;
+    const landed = Math.abs(landingHeight - PLAYER_STANDING_HEIGHT) <= .04 &&
+      jumpHeight === 0 && verticalVelocity === 0;
+    const finite = Number.isFinite(idleHeight) && Number.isFinite(peakHeight) &&
+      Number.isFinite(landingHeight);
+
+    camera.position.copy(saved.position);
+    playerVelocity.copy(saved.velocity);
+    verticalVelocity = saved.verticalVelocity;
+    jumpHeight = saved.jumpHeight;
+    jumpRequested = saved.jumpRequested;
+    pointerLocked = saved.pointerLocked;
+    pauseLayer.hidden = saved.pauseHidden;
+    Object.keys(keys).forEach(function (code) { delete keys[code]; });
+    Object.assign(keys, saved.keys);
+
+    return {
+      executed: true,
+      finite: finite,
+      idleHeight: idleHeight,
+      peakHeight: peakHeight,
+      landingHeight: landingHeight,
+      jumpApexAboveGround: peakHeight - PLAYER_STANDING_HEIGHT,
+      landed: landed,
+      passed: finite && Math.abs(idleHeight - PLAYER_STANDING_HEIGHT) <= .025 &&
+        peakHeight > PLAYER_STANDING_HEIGHT + .45 && landed
+    };
   };
   debugApi.testCollision = function (x, z) {
     return playerCollides(Number(x), Number(z));
@@ -441,6 +501,11 @@ let verticalVelocity = 0;
 let jumpHeight = 0;
 const playerVelocity = new THREE.Vector3();
 const PLAYER_RADIUS = .24;
+const PLAYER_STANDING_HEIGHT = 1.62;
+const PLAYER_CROUCH_HEIGHT = 1.02;
+const PLAYER_JUMP_IMPULSE = 5.1;
+const PLAYER_GRAVITY = 15;
+const PLAYER_HEIGHT_RESPONSE = 12;
 let renderQualityScale = 1;
 let lastLightingSection = null;
 let qualitySampleFrames = 0;
@@ -2020,7 +2085,7 @@ function setup() {
   scene.background = new THREE.Color(0x263e50);
   scene.fog = new THREE.FogExp2(0x93aeb3, .0034);
   camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, .06, 145);
-  camera.position.set(0, 1.62, 3.5);
+  camera.position.set(0, PLAYER_STANDING_HEIGHT, 3.5);
   camera.rotation.order = "YXZ";
   camera.rotation.set(pitch, yaw, 0, "YXZ");
   scene.add(camera);
@@ -2450,13 +2515,14 @@ function playerCollides(x, z) {
 
 function updatePlayer(delta) {
   if (!Number.isFinite(delta) || delta < 0) delta = 1 / 60;
+  delta = THREE.MathUtils.clamp(delta, 0, .05);
   const inVR = renderer.xr.isPresenting;
   if (!gameStarted || !tapeModal.hidden || activeInfo || !pauseLayer.hidden || (!isTouchDevice && !pointerLocked && !inVR)) return;
   if (!Number.isFinite(yaw)) yaw = 0;
   if (!Number.isFinite(pitch)) pitch = -0.065;
   if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
     console.warn("Midnight Records: invalid camera coordinates recovered at the aisle entrance.");
-    camera.position.set(0, 1.62, 3.5);
+    camera.position.set(0, PLAYER_STANDING_HEIGHT, 3.5);
     playerVelocity.set(0, 0, 0);
     verticalVelocity = 0;
     jumpHeight = 0;
@@ -2515,23 +2581,25 @@ function updatePlayer(delta) {
 
   const crouched = keys.KeyC || keys.ControlLeft;
   if (jumpRequested) {
-    if (jumpHeight === 0) verticalVelocity = 5.1;
+    if (jumpHeight === 0) verticalVelocity = PLAYER_JUMP_IMPULSE;
     jumpRequested = false;
   }
-  verticalVelocity -= 15 * delta;
+  verticalVelocity -= PLAYER_GRAVITY * delta;
   jumpHeight = Math.max(0, jumpHeight + verticalVelocity * delta);
   if (jumpHeight === 0) verticalVelocity = 0;
-  const targetHeight = crouched ? 1.02 : 1.62;
+  const targetHeight = crouched ? PLAYER_CROUCH_HEIGHT : PLAYER_STANDING_HEIGHT;
   const moving = playerVelocity.lengthSq() > .08;
   const gait = running ? 12.5 : 9.0;
   const bobAmount = running ? .035 : .019;
   const bob = moving ? Math.abs(Math.sin(performance.now() * .001 * gait)) * bobAmount : 0;
   const targetCameraY = targetHeight + jumpHeight + bob;
-  camera.position.y += (targetCameraY - camera.position.y) * (1 - Math.exp(12 * delta));
+  // Stable exponential damping: the response factor must remain between 0 and 1.
+  const heightFollow = 1 - Math.exp(-PLAYER_HEIGHT_RESPONSE * delta);
+  camera.position.y += (targetCameraY - camera.position.y) * heightFollow;
   if (!renderer.xr.isPresenting) camera.rotation.set(pitch, yaw, 0, "YXZ");
   if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
     console.error("Midnight Records: locomotion produced invalid coordinates; player reset.");
-    camera.position.set(0, 1.62, 3.5);
+    camera.position.set(0, PLAYER_STANDING_HEIGHT, 3.5);
     playerVelocity.set(0, 0, 0);
     verticalVelocity = 0;
     jumpHeight = 0;
@@ -2608,7 +2676,7 @@ function animate() {
           cameraRecoveryAttempted = true;
           yaw = -0.06;
           pitch = -0.085;
-          camera.position.set(0, 1.62, 3.5);
+          camera.position.set(0, PLAYER_STANDING_HEIGHT, 3.5);
           camera.rotation.set(pitch, yaw, 0, "YXZ");
           console.warn("Midnight Records: no visible geometry draw calls; camera reset to entrance crates.");
         }
