@@ -68,6 +68,10 @@ function getRuntimeSnapshot() {
     selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
     selectedTapeIsFlipped: selectedTapeIsFlipped,
     selectedTapeAnimating: Boolean(selectedTapeAnimation),
+    focusedRecordTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null,
+    browseGenre: currentBrowseGenre().label,
+    browseLetter: currentBrowseLetter(),
+    browseResultCount: getBrowseResultCount(),
     reducedMotion: prefersReducedMotion,
     averageFrameMs: runtimeDiagnostics.averageFrameMs,
     fps: runtimeDiagnostics.fps,
@@ -89,6 +93,14 @@ if (e2eMode) {
   debugApi.startExperience = function () {
     beginExperience({ skipPointerLock: true });
     return getRuntimeSnapshot();
+  };
+  debugApi.getBrowseState = function () {
+    return {
+      genre: currentBrowseGenre().label,
+      letter: currentBrowseLetter(),
+      resultCount: getBrowseResultCount(),
+      focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
+    };
   };
   debugApi.testVerticalPhysics = function () {
     if (!gameStarted || !camera) return { executed: false, reason: "game-not-started" };
@@ -304,6 +316,10 @@ const pauseLayer = document.getElementById("pauseLayer");
 const resumeBtn = document.getElementById("resumeBtn");
 const tapeModal = document.getElementById("tapeModal");
 const focusPrompt = document.getElementById("focusPrompt");
+const focusRecordTitle = document.getElementById("focusRecordTitle");
+const focusRecordArtist = document.getElementById("focusRecordArtist");
+const focusPromptAction = document.getElementById("focusPromptAction");
+const browseCount = document.getElementById("browseCount");
 const crosshair = document.getElementById("crosshair");
 const interactionHint = document.getElementById("interactionHint");
 const toast = document.getElementById("toast");
@@ -1795,13 +1811,42 @@ function currentBrowseLetter() {
   return browseLetterOptions[browseLetterIndex];
 }
 
+function getBrowseResultCount() {
+  return recordLibrary.reduce(function (count, record) {
+    return count + (currentBrowseGenre().pattern.test(record.genre || "") &&
+      inBrowseLetterRange(record.title) ? 1 : 0);
+  }, 0);
+}
+
 function updateBrowseSelectors() {
   const genreButton = document.getElementById("genreFilter");
   const letterButton = document.getElementById("letterFilter");
+  const count = getBrowseResultCount();
+  const resultLabel = count + " ALBUM" + (count === 1 ? "" : "S");
   genreButton.textContent = "‹ " + currentBrowseGenre().label;
   letterButton.textContent = currentBrowseLetter() + " ›";
-  genreButton.setAttribute("aria-label", "Genre section: " + currentBrowseGenre().label + ". Change section.");
-  letterButton.setAttribute("aria-label", "Alphabetical section: " + currentBrowseLetter() + ". Change section.");
+  genreButton.setAttribute("aria-label",
+    "Genre section: " + currentBrowseGenre().label + ". " + resultLabel + " match both filters. Change section.");
+  letterButton.setAttribute("aria-label",
+    "Alphabetical section: " + currentBrowseLetter() + ". " + resultLabel + " match both filters. Change range.");
+  if (browseCount) browseCount.textContent = count ?
+    resultLabel + " IN THIS VIEW" : "NO ALBUMS MATCH THESE FILTERS";
+  interactionHint.textContent = count ?
+    resultLabel + " AVAILABLE IN " + currentBrowseGenre().label + " · " + currentBrowseLetter() + "." :
+    "NO ALBUMS MATCH BOTH FILTERS. CHANGE THE GENRE OR LETTER RANGE.";
+  if (!count) showToast("NO ALBUMS MATCH BOTH FILTERS · CHANGE SECTION.");
+}
+
+function updateFocusPrompt(record) {
+  const movie = record && record.movie ? record.movie : null;
+  focusRecordTitle.textContent = movie ? movie.title : "";
+  focusRecordArtist.textContent = movie ? movie.artist : "";
+  focusPromptAction.textContent = isTouchDevice ? "TAP BROWSE" : "CLICK / E TO INSPECT";
+  focusPrompt.hidden = !movie;
+  if (movie) {
+    interactionHint.textContent = "Selected " + movie.title + " by " + movie.artist + ". " +
+      (isTouchDevice ? "Tap browse to inspect this album." : "Press E or click to inspect this album.");
+  }
 }
 
 function inBrowseLetterRange(title) {
@@ -1821,18 +1866,20 @@ function matchesBrowseSelection(record) {
 function cycleBrowseGenre() {
   browseGenreIndex = (browseGenreIndex + 1) % browseGenreOptions.length;
   tapeFocus = null;
-  focusPrompt.hidden = true;
+  updateFocusPrompt(null);
   updateBrowseSelectors();
-  showToast("SECTION · " + currentBrowseGenre().label);
+  const count = getBrowseResultCount();
+  if (count) showToast("SECTION · " + currentBrowseGenre().label + " · " + count + " ALBUMS");
   updateFocus();
 }
 
 function cycleBrowseLetters() {
   browseLetterIndex = (browseLetterIndex + 1) % browseLetterOptions.length;
   tapeFocus = null;
-  focusPrompt.hidden = true;
+  updateFocusPrompt(null);
   updateBrowseSelectors();
-  showToast("SHELF RANGE · " + currentBrowseLetter());
+  const count = getBrowseResultCount();
+  if (count) showToast("SHELF RANGE · " + currentBrowseLetter() + " · " + count + " ALBUMS");
   updateFocus();
 }
 
@@ -1937,6 +1984,7 @@ function closeTapePanel() {
   document.getElementById("detailCoverFrame").classList.remove("is-flipped");
   focusPrompt.hidden = true;
   tapeFocus = null;
+  updateFocusPrompt(null);
   restoreDialogFocus(focusTarget);
   if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
   interactionHint.textContent = "BROWSE THE CRATES. FIND YOUR NEXT RECORD.";
@@ -1961,6 +2009,7 @@ function closeInformation() {
   document.getElementById("informationModal").hidden = true;
   focusPrompt.hidden = true;
   tapeFocus = null;
+  updateFocusPrompt(null);
   restoreDialogFocus(focusTarget);
   if (gameStarted && !isTouchDevice && tapeModal.hidden && !e2eMode) requestGamePointerLock();
 }
@@ -2998,10 +3047,11 @@ function updateFocus() {
   }
   if(next!==tapeFocus){
     tapeFocus=next;
-    focusPrompt.hidden=!tapeFocus;
+    updateFocusPrompt(tapeFocus);
     crosshair.classList.toggle("is-targeting",Boolean(tapeFocus));
-    if(tapeFocus)interactionHint.textContent=tapeFocus.anomaly&&survivalMode?"A RARE PRESSING IS HIDING HERE.":"A RECORD IS WAITING FOR YOU.";
-    else interactionHint.textContent="DIG THROUGH "+currentBrowseGenre().label+" · "+currentBrowseLetter()+".";
+    if(tapeFocus && tapeFocus.anomaly && survivalMode) {
+      interactionHint.textContent="RARE PRESSING · "+tapeFocus.movie.title+". "+interactionHint.textContent;
+    }
   }
 }
 

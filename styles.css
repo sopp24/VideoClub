@@ -1532,3 +1532,80 @@ button:focus-visible,.touch-controls button:focus-visible{
 .tape-modal[role="dialog"]:focus,.info-modal[role="dialog"]:focus,.pause-layer[role="dialog"]:focus{
   outline:none;
 }
+
+
+/* Contextual record targeting: show the exact album under the centre reticle. */
+#focusPrompt.focus-prompt{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:max-content;
+  max-width:min(440px,calc(100vw - 28px));
+  min-height:48px;
+  padding:8px 13px;
+  border:1px solid rgba(204,222,221,.44);
+  background:linear-gradient(115deg,rgba(8,19,27,.88),rgba(4,8,11,.76));
+  box-shadow:0 6px 26px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.06);
+  backdrop-filter:blur(4px);
+  white-space:normal;
+  text-shadow:0 1px 5px rgba(0,0,0,.75);
+}
+.focus-prompt-mark{
+  flex:0 0 auto;
+  display:grid;
+  place-items:center;
+  width:25px;height:25px;
+  color:#e7ce94;
+  border:1px solid rgba(231,206,148,.55);
+  border-radius:50%;
+  font-size:16px;
+  line-height:1;
+}
+.focus-prompt-copy{
+  display:grid;
+  gap:3px;
+  min-width:0;
+  text-align:left;
+}
+#focusRecordTitle{
+  display:block;
+  overflow:hidden;
+  color:#f0eadb;
+  font:700 12px/1.1 var(--display);
+  letter-spacing:.08em;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#focusRecordArtist{
+  color:#b9c9c8;
+  font:500 8px/1.2 var(--mono);
+  letter-spacing:.11em;
+}
+#focusPromptAction{
+  color:#d5b77b;
+  font:500 7px/1.1 var(--mono);
+  font-style:normal;
+  letter-spacing:.14em;
+}
+.browse-count{
+  grid-column:1/-1;
+  color:rgba(207,220,215,.72)!important;
+  font:500 7px var(--mono)!important;
+  letter-spacing:.13em!important;
+}
+@media(max-width:760px){
+  #focusPrompt.focus-prompt{
+    top:calc(50% + 28px);
+    min-height:43px;
+    max-width:calc(100vw - 24px);
+    padding:7px 10px;
+    gap:8px;
+  }
+  #focusRecordTitle{font-size:11px}
+  #focusRecordArtist{font-size:7px}
+  #focusPromptAction{font-size:6px}
+  .browse-count{font-size:6px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #focusPrompt.focus-prompt{backdrop-filter:none}
+}

@@ -59,6 +59,26 @@ try {
     throw new Error("Desktop: the interactive canvas is not keyboard/screen-reader discoverable: " + JSON.stringify(canvasA11y));
   }
   if (initial.segmentCount !== 15) throw new Error("Desktop: expected 15 streamed aisle segments, got " + initial.segmentCount);
+  if (initial.browseResultCount !== 48 || initial.browseGenre !== "ALL RECORDS" || initial.browseLetter !== "ALL") {
+    throw new Error("Desktop: default browse state does not expose the full 48-record catalogue: " + JSON.stringify({
+      genre: initial.browseGenre, letter: initial.browseLetter, count: initial.browseResultCount
+    }));
+  }
+  const browseCountLabel = await desktopPage.locator("#browseCount").textContent();
+  if (browseCountLabel !== "48 ALBUMS IN THIS VIEW") {
+    throw new Error("Desktop: visible browse counter does not match the catalogue: " + browseCountLabel);
+  }
+  const focusPromptParts = await desktopPage.locator("#focusPrompt").evaluate(element => ({
+    title: Boolean(element.querySelector("#focusRecordTitle")),
+    artist: Boolean(element.querySelector("#focusRecordArtist")),
+    action: Boolean(element.querySelector("#focusPromptAction")),
+    liveStatus: document.querySelector("#interactionHint")?.getAttribute("aria-live"),
+    liveHiddenCorrectly: document.querySelector("#interactionHint")?.classList.contains("visually-hidden")
+  }));
+  if (!focusPromptParts.title || !focusPromptParts.artist || !focusPromptParts.action ||
+      focusPromptParts.liveStatus !== "polite" || !focusPromptParts.liveHiddenCorrectly) {
+    throw new Error("Desktop: record targeting prompt or screen-reader status is incomplete: " + JSON.stringify(focusPromptParts));
+  }
   if (initial.staticMeshBatches < 10 || initial.mergedSourceMeshes < 100) {
     throw new Error("Desktop: static store meshes were not consolidated: " +
       initial.staticMeshBatches + " batches from " + initial.mergedSourceMeshes + " source meshes");
@@ -130,6 +150,13 @@ try {
   await desktopPage.keyboard.press("z");
   const letterAfter = await desktopPage.locator("#letterFilter").textContent();
   if (letterAfter === letterBefore) throw new Error("Desktop: Z did not cycle the alphabetical selector.");
+  const filteredBrowse = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getBrowseState());
+  const filteredLabel = await desktopPage.locator("#browseCount").textContent();
+  if (filteredBrowse.genre !== "ROCK / ALT" || filteredBrowse.letter !== "A-B" ||
+      filteredBrowse.resultCount !== 1 || filteredLabel !== "1 ALBUM IN THIS VIEW") {
+    throw new Error("Desktop: genre/letter filters and visible result count are out of sync: " +
+      JSON.stringify({ state: filteredBrowse, label: filteredLabel }));
+  }
 
   await desktopPage.locator("#world").focus();
   const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
@@ -363,7 +390,7 @@ try {
   await degradedContext.close();
 
   if (failures.length) throw new Error(failures.join("\n"));
-  process.stdout.write("PASS: desktop render, accessible focus-managed dialogs, reduced motion, visibility lifecycle, collision and jump physics, moving shadows, keyboard selectors, repeated texture cleanup, mobile multi-touch and startup with optional external assets blocked.\n");
+  process.stdout.write("PASS: desktop render, contextual record targeting and catalogue counts, accessible dialog focus, gameplay shortcut isolation, reduced motion, visibility lifecycle, collision/jump physics, moving shadows, repeated texture cleanup, mobile multi-touch and degraded external-asset startup.\n");
 } catch (error) {
   if (desktopPage) {
     await fs.mkdir("test-results", { recursive: true });

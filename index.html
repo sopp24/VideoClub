@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://dl.polyhaven.org" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=20261202-1500-clean-dialog-focus">
+  <link rel="stylesheet" href="./styles.css?v=20261202-1600-browse-context-cues">
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
   <script type="importmap">
@@ -54,15 +54,23 @@
             <button id="genreFilter" type="button" aria-label="Change genre section" aria-keyshortcuts="Q">‹ ALL RECORDS</button>
             <button id="letterFilter" type="button" aria-label="Change alphabetical section" aria-keyshortcuts="Z">ALL ›</button>
           </div>
+          <small id="browseCount" class="browse-count" aria-live="polite" aria-atomic="true">48 ALBUMS IN THIS VIEW</small>
         </div>
         <button id="hudInfoButton" class="hud-info" type="button" aria-label="Open information">INFORMATION <b>ⓘ</b></button>
         <div class="hud-right">
           <span class="sp-counter">LP <strong id="sessionTimer">0:00:00</strong></span>
         </div>
       </div>
-      <span id="interactionHint" hidden aria-live="polite"></span>
+      <span id="interactionHint" class="visually-hidden" aria-live="polite" aria-atomic="true"></span>
       <div id="crosshair" class="crosshair" aria-hidden="true"><i></i><b></b></div>
-      <div id="focusPrompt" class="focus-prompt" hidden><span>＋</span> CLICK TO BROWSE RECORD</div>
+      <div id="focusPrompt" class="focus-prompt" hidden>
+        <span class="focus-prompt-mark" aria-hidden="true">＋</span>
+        <span class="focus-prompt-copy">
+          <strong id="focusRecordTitle"></strong>
+          <small id="focusRecordArtist"></small>
+          <em id="focusPromptAction">CLICK / E TO INSPECT</em>
+        </span>
+      </div>
       <div id="anomalyCounter" class="anomaly-counter" hidden>RARE FINDS <strong>0 / 38</strong></div>
     </div>
     <section id="pauseLayer" class="pause-layer" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle" tabindex="-1">
@@ -183,6 +191,6 @@
       window.addEventListener("unhandledrejection", (event) => revealStartupError(event.reason));
     })();
   </script>
-  <script type="module" src="./app.js?v=20261202-1500-modal-input-isolation"></script>
+  <script type="module" src="./app.js?v=20261202-1600-browse-context-cues"></script>
 </body>
 </html>
