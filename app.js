@@ -2679,7 +2679,7 @@ function presentTapeInWorld(record) {
       targetPosition: targetPosition,
       startQuaternion: startQuaternion.clone(),
       targetQuaternion: targetQuaternion,
-      startScale: .54,
+      startScale: 1,
       targetScale: targetScale
     };
   }
