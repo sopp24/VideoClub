@@ -1433,3 +1433,24 @@ html,body,#experience{background:#263e50}
 /* High-fidelity materials: keep the image clean and let the scene's PBR surfaces provide detail. */
 #world{image-rendering:auto;filter:none!important}
 #visualFallback{image-rendering:auto}
+
+
+/* Keep the entire record information card usable on shorter viewports.
+   The 3D sleeve remains in the foreground; only the right-side metadata column scrolls. */
+#tapeModal .detail-copy{
+  max-height:72vh;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(207,190,143,.5) transparent;
+  padding-bottom:18px;
+}
+#tapeModal .detail-copy::-webkit-scrollbar{width:5px}
+#tapeModal .detail-copy::-webkit-scrollbar-track{background:transparent}
+#tapeModal .detail-copy::-webkit-scrollbar-thumb{
+  background:rgba(207,190,143,.46);
+  border-radius:8px;
+}
+@media(max-width:760px){
+  #tapeModal .detail-copy{max-height:70vh;padding-bottom:14px}
+}
