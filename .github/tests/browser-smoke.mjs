@@ -185,7 +185,7 @@ try {
   const pressedAfterClick = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
   if (pressedAfterClick !== "true") throw new Error("Desktop: visible cover flip action did not update its accessible state.");
   
-  const flippedState = await snapshot(desktopPage);
+  flippedState = await snapshot(desktopPage);
   const pressed = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
   if (!flippedState.selectedTapeVisible || !flippedState.selectedTapeIsFlipped || pressed !== "true") {
     throw new Error("Desktop: the selected 3D sleeve did not flip in the foreground");
