@@ -390,6 +390,9 @@ if (e2eMode) {
     handleDocumentVisibilityChange(true);
     const suspended = renderLoopSuspendedForVisibility && runtimeDiagnostics.renderLoopSuspended;
     const timerPausedWhileHidden = sessionTimerPaused;
+    // Keep the hidden state across a browser frame, just as a real background
+    // tab does, before requesting the render loop to resume.
+    await new Promise(resolve => window.requestAnimationFrame(resolve));
     handleDocumentVisibilityChange(false);
     const resumed = !renderLoopSuspendedForVisibility && !runtimeDiagnostics.renderLoopSuspended;
     const timerRestored = sessionTimerPaused === timerWasPaused;
