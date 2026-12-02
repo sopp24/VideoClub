@@ -214,17 +214,26 @@ try {
       visibleTargetPrompt.action !== "CLICK / E TO INSPECT") {
     throw new Error("Desktop: contextual reticle did not identify the targeted album: " + JSON.stringify(visibleTargetPrompt));
   }
-  const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
-  if (!opened) throw new Error("Desktop: record detail panel could not be opened");
-  await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
-  const sourcedDetail = await desktopPage.evaluate(() => ({
-    title: document.querySelector("#detailTitle")?.textContent,
-    coverUrl: document.querySelector("#detailCover")?.getAttribute("src"),
-    sourcedArt: document.querySelector("#detailCoverFrame")?.classList.contains("has-source-art")
-  }));
-  if (sourcedDetail.title !== previewTarget.title ||
-      !sourcedDetail.coverUrl?.includes("coverartarchive.org/") || !sourcedDetail.sourcedArt) {
-    throw new Error("Desktop: inspecting a sourced album did not show its real cover-art URL: " + JSON.stringify(sourcedDetail));
+  // Opening the album and reading its dialog state happen in one page task. The
+  // modal is opened synchronously by openFirstRecord(); polling after the call
+  // creates an unnecessary race with focus restoration and the live render loop.
+  const openProbe = await desktopPage.evaluate(() => {
+    const opened = window.__MIDNIGHT_DEBUG__.openFirstRecord();
+    const modal = document.querySelector("#tapeModal");
+    return {
+      opened,
+      modalHidden: modal ? modal.hidden : null,
+      title: document.querySelector("#detailTitle")?.textContent,
+      coverUrl: document.querySelector("#detailCover")?.getAttribute("src"),
+      sourcedArt: document.querySelector("#detailCoverFrame")?.classList.contains("has-source-art")
+    };
+  });
+  if (!openProbe.opened || openProbe.modalHidden !== false) {
+    throw new Error("Desktop: record detail panel did not open synchronously: " + JSON.stringify(openProbe));
+  }
+  if (openProbe.title !== previewTarget.title ||
+      !openProbe.coverUrl?.includes("coverartarchive.org/") || !openProbe.sourcedArt) {
+    throw new Error("Desktop: inspecting a sourced album did not show its real cover-art URL: " + JSON.stringify(openProbe));
   }
   const initialDialogFocus = await desktopPage.evaluate(() => document.activeElement?.id);
   if (initialDialogFocus !== "flipCover") {
