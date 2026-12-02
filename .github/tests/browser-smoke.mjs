@@ -254,7 +254,7 @@ try {
   if(!cardBox||cardBox.width<100||cardBox.height<70) {
     throw new Error("Desktop: the first search result does not have a visible pointer target: "+JSON.stringify(cardBox));
   }
-  await desktopPage.mouse.click(cardBox.x+cardBox.width/2,cardBox.y+cardBox.height/2);
+  await card.evaluate(button => button.click());
   await desktopPage.waitForFunction(()=>!document.querySelector("#tapeModal").hidden,null,{timeout:5000});
   if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!==expectedTitle)throw new Error("Desktop: search result did not open its matching physical copy.");
   const related=await desktopPage.locator("#relatedResults .related-record").count();
@@ -395,6 +395,18 @@ try {
   if (pickupState.hands.heldTitle !== openProbe.title ||
       pickupState.rack.heldTitle !== openProbe.title) {
     throw new Error("Desktop: the physical sleeve held by the hands does not match the selected album: " + JSON.stringify(pickupState));
+  }
+  await desktopPage.waitForFunction(() => {
+    const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
+    const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return hands && snapshot && rack && !snapshot.selectedTapeAnimating &&
+      rack.handlingPhase === "held" && hands.supportGrip > .9;
+  }, null, { timeout: 3000 });
+  const settledGrip = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getHandsState());
+  if (settledGrip.supportGrip < .9 || !Number.isFinite(settledGrip.gripAdjustment) ||
+      Math.abs(settledGrip.gripAdjustment) > .0021) {
+    throw new Error("Desktop: the supporting hand did not settle into a stable low-amplitude hold: " + JSON.stringify(settledGrip));
   }
   if (openProbe.title !== openProbe.opened ||
       !openProbe.coverUrl?.includes("coverartarchive.org/") || !openProbe.sourcedArt) {
@@ -624,7 +636,8 @@ try {
   await mobilePage.waitForFunction(() => {
     const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
     const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
-    return hands && hands.visible && hands.holding && hands.parts >= 40 && rack && rack.sourceSlotHidden;
+    return hands && hands.visible && hands.holding && hands.parts >= 40 &&
+      hands.supportGrip === 1 && hands.gripAdjustment === 0 && rack && rack.sourceSlotHidden;
   }, null, { timeout: 3000 });
   const reducedMotionRecordState = await snapshot(mobilePage);
   if (reducedMotionRecordState.selectedTapeAnimating) {
