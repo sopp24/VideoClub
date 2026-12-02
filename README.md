@@ -76,7 +76,7 @@ The sourced catalogue uses MusicBrainz release-group MBIDs and Cover Art Archive
 
 Press **FIND A RECORD** or **F** to search the sourced 48-album catalogue by title, artist, year or MusicBrainz community tags. Filter by one of the eight physical rack families and sort by album, artist or year. Selecting a result opens the nearest displayed copy in the 3D aisle. Album details also suggest up to three related records based on shared style tags and the physical rack.
 
-While walking, a pair of first-person hands remains low in view. Aim at a jacket to reach towards it. On desktop, use the mouse wheel while a record is targeted to thumb through other sleeves in that same bin; on touch, the two FLIP arrows appear while a jacket is targeted. Click, E or BROWSE takes the selected record into the existing detail view. The hand view model is hidden in WebXR, where headset/controller input remains in charge.
+While walking, a pair of first-person hands remains low in view. Aim at a jacket to reach towards it. On desktop, use the mouse wheel while a record is targeted to thumb through other sleeves in that same bin; on touch, the two FLIP arrows appear while a jacket is targeted. Each browsing step now uses a short right-hand index-finger/thumb pinch-and-flick to separate the next paper sleeve, while the left hand stays comparatively steady as a support. Picking a title takes that exact copy into the existing detail view; both hands close around the full-scale jacket during inspection. Reduced-motion mode preserves the same rack state transitions without playing the hand-flick animation. The hand view model is hidden in WebXR, where headset/controller input remains in charge.
 
 
 ## Phase 6 — performance and interaction hardening
