@@ -9,8 +9,9 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css?v=20261202-1200-touch-controls">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
   <script type="importmap">
     {
       "imports": {
@@ -22,7 +23,8 @@
 </head>
 <body>
   <main id="experience">
-    <canvas id="world" aria-label="Interactive 3D vinyl record store"></canvas>
+    <p id="worldHelp" class="visually-hidden">Interactive record shop. Use W, A, S and D to walk, Shift to move faster, Space to jump, E to select a record, Q to change genre, Z to change the alphabetical range, and Escape to pause or close a panel.</p>
+    <canvas id="world" tabindex="0" aria-label="Interactive 3D vinyl record store" aria-describedby="worldHelp"></canvas>
     <canvas id="visualFallback" hidden aria-hidden="true"></canvas>
     
     <section id="entryGate" class="entry-gate">
@@ -47,8 +49,8 @@
         <div class="play-mark">
           <div class="play-state"><span>BROWSE</span><b>▶</b></div>
           <div class="play-selectors">
-            <button id="genreFilter" type="button" aria-label="Change genre section">‹ ALL RECORDS</button>
-            <button id="letterFilter" type="button" aria-label="Change alphabetical section">ALL ›</button>
+            <button id="genreFilter" type="button" aria-label="Change genre section" aria-keyshortcuts="Q">‹ ALL RECORDS</button>
+            <button id="letterFilter" type="button" aria-label="Change alphabetical section" aria-keyshortcuts="Z">ALL ›</button>
           </div>
         </div>
         <button id="hudInfoButton" class="hud-info" type="button" aria-label="Open information">INFORMATION <b>ⓘ</b></button>
@@ -61,16 +63,16 @@
       <div id="focusPrompt" class="focus-prompt" hidden><span>＋</span> CLICK TO BROWSE RECORD</div>
       <div id="anomalyCounter" class="anomaly-counter" hidden>RARE FINDS <strong>0 / 38</strong></div>
     </div>
-    <section id="pauseLayer" class="pause-layer" hidden>
+    <section id="pauseLayer" class="pause-layer" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle" tabindex="-1">
       <div class="pause-card">
         <span class="pause-kicker">THE SHOP IS STILL OPEN</span>
-        <h2>TAKE YOUR TIME.</h2>
+        <h2 id="pauseTitle">TAKE YOUR TIME.</h2>
         <p>There is always another record to find.</p>
         <button id="resumeBtn" class="enter-button" type="button">BACK INSIDE <span>↗</span></button>
         <small>PRESS ESC TO RELEASE THE CAMERA</small>
       </div>
     </section>
-    <section id="tapeModal" class="tape-modal" hidden aria-modal="true" role="dialog" aria-labelledby="detailTitle">
+    <section id="tapeModal" class="tape-modal" hidden aria-modal="true" role="dialog" aria-labelledby="detailTitle" tabindex="-1">
       <button id="closeTape" class="modal-close" type="button" aria-label="Close record details">×</button>
       <div class="tape-detail">
         <div class="detail-cover-frame" id="detailCoverFrame">
@@ -112,14 +114,14 @@
           <div class="detail-footer">
             <span id="detailRating">33⅓ RPM · STEREO</span>
             <div class="detail-footer-actions">
-              <button id="flipCover" type="button" aria-pressed="false">FLIP RECORD <b>↻</b></button>
+              <button id="flipCover" type="button" aria-pressed="false" aria-keyshortcuts="R">FLIP RECORD <b>↻</b></button>
               <button id="closeTapeBottom" type="button">RETURN TO BIN <b>↩</b></button>
             </div>
           </div>
         </div>
       </div>
     </section>
-    <section id="informationModal" class="info-modal" hidden aria-modal="true" role="dialog" aria-labelledby="infoTitle">
+    <section id="informationModal" class="info-modal" hidden aria-modal="true" role="dialog" aria-labelledby="infoTitle" tabindex="-1">
       <button id="closeInfo" class="modal-close" type="button" aria-label="Close information">×</button>
       <div class="info-card">
         <div class="detail-kicker"><span>INFORMATION · MIDNIGHT RECORDS</span><i>VINYL SHOP / 2026</i></div>
@@ -141,14 +143,14 @@
       </div>
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
-    <div id="touchControls" class="touch-controls" hidden aria-label="Movement controls">
+    <div id="touchControls" class="touch-controls" hidden role="group" aria-label="Movement controls">
       <div class="touch-dpad">
         <button type="button" data-key="KeyW" aria-label="Move forward">▲</button>
         <div><button type="button" data-key="KeyA" aria-label="Move left">◀</button><button type="button" data-key="KeyS" aria-label="Move backward">▼</button><button type="button" data-key="KeyD" aria-label="Move right">▶</button></div>
       </div>
       <div class="touch-actions">
-        <button type="button" data-key="ShiftLeft">FAST WALK</button>
-        <button id="touchRare" type="button">RARE FINDS</button>
+        <button type="button" data-key="ShiftLeft" aria-label="Hold to move faster" aria-pressed="false">FAST WALK</button>
+        <button id="touchRare" type="button" aria-pressed="false">RARE FINDS</button>
         <button id="touchPause" type="button">PAUSE</button>
       </div>
       <button id="touchInspect" class="touch-inspect" type="button">BROWSE</button>
@@ -180,6 +182,6 @@
       window.addEventListener("unhandledrejection", (event) => revealStartupError(event.reason));
     })();
   </script>
-  <script type="module" src="./app.js?v=20261202-1300-visibility-lifecycle"></script>
+  <script type="module" src="./app.js?v=20261202-1400-a11y-progressive-fonts"></script>
 </body>
 </html>

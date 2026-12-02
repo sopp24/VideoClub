@@ -50,6 +50,14 @@ try {
   desktopPage.on("pageerror", error => failures.push("Desktop page error: " + error.message));
   await desktopPage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
   const initial = await waitForReady(desktopPage, "Desktop");
+  const canvasA11y = await desktopPage.locator("#world").evaluate(canvas => ({
+    tabIndex: canvas.tabIndex,
+    label: canvas.getAttribute("aria-label"),
+    describedBy: canvas.getAttribute("aria-describedby")
+  }));
+  if (canvasA11y.tabIndex !== 0 || !canvasA11y.label || !canvasA11y.describedBy) {
+    throw new Error("Desktop: the interactive canvas is not keyboard/screen-reader discoverable: " + JSON.stringify(canvasA11y));
+  }
   if (initial.segmentCount !== 15) throw new Error("Desktop: expected 15 streamed aisle segments, got " + initial.segmentCount);
   if (initial.staticMeshBatches < 10 || initial.mergedSourceMeshes < 100) {
     throw new Error("Desktop: static store meshes were not consolidated: " +
@@ -123,9 +131,23 @@ try {
   const letterAfter = await desktopPage.locator("#letterFilter").textContent();
   if (letterAfter === letterBefore) throw new Error("Desktop: Z did not cycle the alphabetical selector.");
 
+  await desktopPage.locator("#world").focus();
   const opened = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!opened) throw new Error("Desktop: record detail panel could not be opened");
   await desktopPage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
+  const initialDialogFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (initialDialogFocus !== "closeTape") {
+    throw new Error("Desktop: record dialog did not move focus to its close control: " + initialDialogFocus);
+  }
+  await desktopPage.keyboard.press("Tab");
+  let dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (dialogTabFocus !== "flipCover") throw new Error("Desktop: Tab did not move through record dialog controls: " + dialogTabFocus);
+  await desktopPage.keyboard.press("Tab");
+  dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (dialogTabFocus !== "closeTapeBottom") throw new Error("Desktop: record dialog focus sequence skipped RETURN TO BIN: " + dialogTabFocus);
+  await desktopPage.keyboard.press("Tab");
+  dialogTabFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (dialogTabFocus !== "closeTape") throw new Error("Desktop: record dialog focus escaped instead of wrapping: " + dialogTabFocus);
   await desktopPage.locator("#flipCover").evaluate(button => button.click());
   const flippedState = await snapshot(desktopPage);
   const pressed = await desktopPage.locator("#flipCover").getAttribute("aria-pressed");
@@ -143,6 +165,8 @@ try {
   if (!returnButtonInView) throw new Error("Desktop: RETURN TO BIN remains outside the visible detail panel after scrolling.");
   await returnButton.evaluate(button => button.click());
   await desktopPage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 5000 });
+  const restoredTapeFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (restoredTapeFocus !== "world") throw new Error("Desktop: closing record details did not restore focus to the canvas: " + restoredTapeFocus);
 
   const textureBaseline = (await snapshot(desktopPage)).textures;
   for (let cycle = 0; cycle < 5; cycle++) {
@@ -162,15 +186,26 @@ try {
   }
   await desktopPage.locator("#hudInfoButton").click();
   await desktopPage.waitForFunction(() => !document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
+  let infoFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (infoFocus !== "closeInfo") throw new Error("Desktop: information dialog did not receive focus: " + infoFocus);
+  await desktopPage.keyboard.press("Shift+Tab");
+  infoFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (infoFocus !== "survivalToggle") throw new Error("Desktop: information dialog did not trap reverse Tab: " + infoFocus);
+  await desktopPage.keyboard.press("Tab");
+  infoFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (infoFocus !== "closeInfo") throw new Error("Desktop: information dialog did not wrap forward Tab: " + infoFocus);
   await desktopPage.keyboard.press("Escape");
   await desktopPage.waitForFunction(() => document.querySelector("#informationModal").hidden, null, { timeout: 3000 });
+  const restoredInfoFocus = await desktopPage.evaluate(() => document.activeElement?.id);
+  if (restoredInfoFocus !== "hudInfoButton") throw new Error("Desktop: closing information did not restore trigger focus: " + restoredInfoFocus);
   await desktopContext.close();
 
   const mobileContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
     isMobile: true,
-    hasTouch: true
+    hasTouch: true,
+    reducedMotion: "reduce"
   });
   const mobilePage = await mobileContext.newPage();
   mobilePage.on("pageerror", error => failures.push("Mobile page error: " + error.message));
@@ -179,6 +214,9 @@ try {
   if (mobileInitial.segmentCount !== 15) throw new Error("Mobile: unexpected streamed segment count");
   const mobileEntry = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!mobileEntry?.gameStarted) throw new Error("Mobile: the experience did not enter gameplay state");
+  if (!mobileInitial.reducedMotion) {
+    throw new Error("Mobile: prefers-reduced-motion was not respected by the experience.");
+  }
   await mobilePage.waitForFunction(() => !document.querySelector("#touchControls").hidden, null, { timeout: 5000 });
   const mobileBefore = await snapshot(mobilePage);
   const touchButtons = await mobilePage.locator("#touchControls [data-key], #touchControls #touchRare, #touchControls #touchPause, #touchControls #touchInspect").evaluateAll(buttons =>
@@ -226,6 +264,15 @@ try {
   if (!Number.isFinite(mobileAfter.camera.y) || mobileAfter.camera.y < 1.45 || mobileAfter.camera.y > 1.85) {
     throw new Error("Mobile: player camera left its grounded height while moving: " + JSON.stringify(mobileAfter.camera));
   }
+  const mobileRecord = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
+  if (!mobileRecord) throw new Error("Mobile: reduced-motion record preview could not be opened.");
+  await mobilePage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
+  const reducedMotionRecordState = await snapshot(mobilePage);
+  if (reducedMotionRecordState.selectedTapeAnimating) {
+    throw new Error("Mobile: reduced-motion preference still triggered the 3D sleeve animation.");
+  }
+  await mobilePage.locator("#closeTapeBottom").click();
+  await mobilePage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#touchRare").click();
   await mobilePage.waitForFunction(() => !document.querySelector("#anomalyCounter").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#touchRare").click();
@@ -236,8 +283,31 @@ try {
   await mobilePage.waitForFunction(() => document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
   await mobileContext.close();
 
+  const degradedContext = await browser.newContext({
+    viewport: { width: 1024, height: 768 },
+    deviceScaleFactor: 1
+  });
+  const degradedPage = await degradedContext.newPage();
+  const degradedErrors = [];
+  degradedPage.on("pageerror", error => degradedErrors.push(error.message));
+  await degradedPage.route("https://dl.polyhaven.org/**", route => route.abort());
+  await degradedPage.route("https://fonts.googleapis.com/**", route => route.abort());
+  await degradedPage.route("https://fonts.gstatic.com/**", route => route.abort());
+  await degradedPage.route("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/fonts/helvetiker_bold.typeface.json", route => route.abort());
+  await degradedPage.goto(baseUrl + "?e2e=1", { waitUntil: "domcontentloaded", timeout: 45000 });
+  const degradedInitial = await waitForReady(degradedPage, "Degraded external assets");
+  if (!degradedInitial.ready || degradedInitial.drawCalls <= 0 || degradedInitial.lastError) {
+    throw new Error("Store startup failed when optional textures/fonts were unavailable: " + JSON.stringify(degradedInitial));
+  }
+  await degradedPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
+  await degradedPage.waitForTimeout(300);
+  if (degradedErrors.length) {
+    throw new Error("Optional asset failures caused browser runtime errors: " + degradedErrors.join(" | "));
+  }
+  await degradedContext.close();
+
   if (failures.length) throw new Error(failures.join("\n"));
-  process.stdout.write("PASS: desktop render, visibility lifecycle, collision volumes, grounded jump/landing, moving shadow rig, keyboard browse filters, record detail, cover flip, repeated texture cleanup and mobile multi-touch/blur/rare-find/pause-resume controls.\n");
+  process.stdout.write("PASS: desktop render, accessible focus-managed dialogs, reduced motion, visibility lifecycle, collision and jump physics, moving shadows, keyboard selectors, repeated texture cleanup, mobile multi-touch and startup with optional external assets blocked.\n");
 } catch (error) {
   if (desktopPage) {
     await fs.mkdir("test-results", { recursive: true });

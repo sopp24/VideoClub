@@ -1510,3 +1510,25 @@ html,body,#experience{background:#263e50}
   .touch-actions button{min-width:78px;min-height:36px;padding:0 6px;font-size:7px}
   .touch-inspect{width:68px;min-width:68px;height:46px;min-height:46px;font-size:7px}
 }
+
+
+/* Keyboard and screen-reader access for the immersive canvas experience. */
+.visually-hidden{
+  position:absolute!important;
+  width:1px!important;height:1px!important;
+  padding:0!important;margin:-1px!important;
+  overflow:hidden!important;clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;border:0!important;
+}
+button:focus-visible,.touch-controls button:focus-visible{
+  outline:2px solid #f3d9a1;
+  outline-offset:3px;
+  box-shadow:0 0 0 2px rgba(5,8,8,.92),0 0 12px rgba(243,217,161,.28);
+}
+#world:focus-visible{
+  outline:2px solid rgba(243,217,161,.8);
+  outline-offset:-4px;
+}
+.tape-modal[role="dialog"]:focus,.info-modal[role="dialog"]:focus,.pause-layer[role="dialog"]:focus{
+  outline:none;
+}

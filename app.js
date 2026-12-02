@@ -67,6 +67,8 @@ function getRuntimeSnapshot() {
     }, 0),
     selectedTapeVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
     selectedTapeIsFlipped: selectedTapeIsFlipped,
+    selectedTapeAnimating: Boolean(selectedTapeAnimation),
+    reducedMotion: prefersReducedMotion,
     averageFrameMs: runtimeDiagnostics.averageFrameMs,
     fps: runtimeDiagnostics.fps,
     qualityScale: Number(renderQualityScale.toFixed(2)),
@@ -461,6 +463,9 @@ const keys = Object.create(null);
 const activeTouchPointers = new Map();
 const activeTouchKeyCounts = new Map();
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+const prefersReducedMotion = Boolean(
+  window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+);
 
 function releaseTouchKeyPointer(event) {
   const pointerId = Number.isFinite(event.pointerId) ? event.pointerId : -1;
@@ -667,6 +672,9 @@ let sessionTimerPaused = true;
 let lastTimerDisplaySecond = -1;
 let lastStreamingSection = null;
 let activeInfo = false;
+let tapeReturnFocus = null;
+let informationReturnFocus = null;
+let pauseReturnFocus = null;
 
 function seeded(index, salt) {
   const x = Math.sin((index + 1) * 127.1 + (salt || 0) * 311.7) * 43758.5453;
@@ -1655,16 +1663,24 @@ function presentTapeInWorld(record) {
   selectedTapeDisplay.quaternion.copy(startQuaternion);
   selectedTapeDisplay.scale.setScalar(.22);
   selectedTapeIsFlipped = false;
-  selectedTapeAnimation = {
-    startTime: performance.now(),
-    duration: 720,
-    startPosition: startPosition.clone(),
-    targetPosition: targetPosition,
-    startQuaternion: startQuaternion.clone(),
-    targetQuaternion: targetQuaternion,
-    startScale: .22,
-    targetScale: isSmallViewport ? .68 : 1.05
-  };
+  const targetScale = isSmallViewport ? .68 : 1.05;
+  if (prefersReducedMotion) {
+    selectedTapeDisplay.position.copy(targetPosition);
+    selectedTapeDisplay.quaternion.copy(targetQuaternion);
+    selectedTapeDisplay.scale.setScalar(targetScale);
+    selectedTapeAnimation = null;
+  } else {
+    selectedTapeAnimation = {
+      startTime: performance.now(),
+      duration: 720,
+      startPosition: startPosition.clone(),
+      targetPosition: targetPosition,
+      startQuaternion: startQuaternion.clone(),
+      targetQuaternion: targetQuaternion,
+      startScale: .22,
+      targetScale: targetScale
+    };
+  }
 }
 
 function updateSelectedTapeAnimation() {
@@ -1690,16 +1706,21 @@ function toggleCoverSide() {
     selectedTapeIsFlipped ? Math.PI : -Math.PI
   );
   const targetQuaternion = currentQuaternion.clone().multiply(spin);
-  selectedTapeAnimation = {
-    startTime: performance.now(),
-    duration: 560,
-    startPosition: currentPosition.clone(),
-    targetPosition: currentPosition.clone(),
-    startQuaternion: currentQuaternion,
-    targetQuaternion: targetQuaternion,
-    startScale: selectedTapeDisplay.scale.x,
-    targetScale: selectedTapeDisplay.scale.x
-  };
+  if (prefersReducedMotion) {
+    selectedTapeDisplay.quaternion.copy(targetQuaternion);
+    selectedTapeAnimation = null;
+  } else {
+    selectedTapeAnimation = {
+      startTime: performance.now(),
+      duration: 560,
+      startPosition: currentPosition.clone(),
+      targetPosition: currentPosition.clone(),
+      startQuaternion: currentQuaternion,
+      targetQuaternion: targetQuaternion,
+      startScale: selectedTapeDisplay.scale.x,
+      targetScale: selectedTapeDisplay.scale.x
+    };
+  }
   button.setAttribute("aria-pressed", String(selectedTapeIsFlipped));
   button.innerHTML = selectedTapeIsFlipped ? "VIEW A-SIDE <b>↻</b>" : "FLIP RECORD <b>↻</b>";
   document.getElementById("detailCoverFrame").classList.toggle("is-flipped", selectedTapeIsFlipped);
@@ -1707,9 +1728,11 @@ function toggleCoverSide() {
 
 function openTape(tape) {
   if (!tape || !tape.movie) return;
+  if (tapeModal.hidden) tapeReturnFocus = document.activeElement;
   const record=tape.movie;
   const cover=document.getElementById("detailCover");
   cover.src=record.coverUrl||tape.canvas.toDataURL("image/png");
+  cover.alt = record.title + " album sleeve by " + record.artist;
   cover.style.objectPosition=record.coverPosition||"center center";
   cover.onerror=function(){this.onerror=null;this.src=tape.canvas.toDataURL("image/png");this.style.objectPosition="center center";};
 
@@ -1749,6 +1772,7 @@ function openTape(tape) {
   tapeModal.classList.remove("is-opening");
   void tapeModal.offsetWidth;
   tapeModal.classList.add("is-opening");
+  focusDialog(tapeModal);
   focusPrompt.hidden=true;
   if(document.pointerLockElement)document.exitPointerLock();
   if(tape.anomaly&&survivalMode)collectAnomaly(tape.anomalyIndex);
@@ -1834,17 +1858,66 @@ function requestGamePointerLock() {
 }
 
 function pauseExperience() {
-  if (!gameStarted) return;
+  if (!gameStarted || !pauseLayer.hidden) return;
+  pauseReturnFocus = document.activeElement;
   pauseSessionTimer();
   if (document.pointerLockElement) document.exitPointerLock();
+  clearTouchKeyPointers();
   Object.keys(keys).forEach(function (code) { keys[code] = false; });
   jumpRequested = false;
   touchLook = null;
   focusPrompt.hidden = true;
   pauseLayer.hidden = false;
+  restoreDialogFocus(resumeBtn);
+}
+
+function getDialogFocusableElements(dialog) {
+  return Array.from(dialog.querySelectorAll(
+    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter(function (element) {
+    return element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility !== "hidden";
+  });
+}
+
+function focusDialog(dialog) {
+  const focusable = getDialogFocusableElements(dialog);
+  const target = focusable[0] || dialog;
+  try { target.focus({ preventScroll: true }); } catch (error) { target.focus(); }
+}
+
+function trapDialogFocus(event) {
+  if (event.key !== "Tab") return;
+  const dialog = !tapeModal.hidden ? tapeModal :
+    (activeInfo ? document.getElementById("informationModal") :
+      (!pauseLayer.hidden ? pauseLayer : null));
+  if (!dialog) return;
+  const focusable = getDialogFocusableElements(dialog);
+  if (!focusable.length) {
+    event.preventDefault();
+    try { dialog.focus({ preventScroll: true }); } catch (error) { dialog.focus(); }
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function restoreDialogFocus(target) {
+  const focusTarget = target && target.isConnected ? target : canvas;
+  if (!focusTarget || typeof focusTarget.focus !== "function") return;
+  try { focusTarget.focus({ preventScroll: true }); } catch (error) { focusTarget.focus(); }
 }
 
 function closeTapePanel() {
+  const focusTarget = tapeReturnFocus;
+  tapeReturnFocus = null;
   tapeModal.hidden = true;
   tapeModal.classList.remove("is-opening");
   if (selectedTapeDisplay) selectedTapeDisplay.visible = false;
@@ -1857,23 +1930,30 @@ function closeTapePanel() {
   document.getElementById("detailCoverFrame").classList.remove("is-flipped");
   focusPrompt.hidden = true;
   tapeFocus = null;
+  restoreDialogFocus(focusTarget);
   if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
   interactionHint.textContent = "BROWSE THE CRATES. FIND YOUR NEXT RECORD.";
 }
 
 function openInformation() {
   if (activeInfo) return;
+  informationReturnFocus = document.activeElement;
   activeInfo = true;
-  document.getElementById("informationModal").hidden = false;
+  const dialog = document.getElementById("informationModal");
+  dialog.hidden = false;
+  focusDialog(dialog);
   focusPrompt.hidden = true;
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
 function closeInformation() {
+  const focusTarget = informationReturnFocus;
+  informationReturnFocus = null;
   activeInfo = false;
   document.getElementById("informationModal").hidden = true;
   focusPrompt.hidden = true;
   tapeFocus = null;
+  restoreDialogFocus(focusTarget);
   if (gameStarted && !isTouchDevice && tapeModal.hidden && !e2eMode) requestGamePointerLock();
 }
 
@@ -1960,6 +2040,8 @@ function updateTimers() {
 function setSurvivalMode(next) {
   survivalMode = next;
   survivalToggle.setAttribute("aria-pressed", String(survivalMode));
+  const touchRareButton = document.getElementById("touchRare");
+  if (touchRareButton) touchRareButton.setAttribute("aria-pressed", String(survivalMode));
   survivalToggle.querySelector("b").textContent = survivalMode ? "ON" : "OFF";
   anomalyCounter.hidden = !survivalMode;
   anomalyMeshes.forEach(function (mesh, index) {
@@ -2011,7 +2093,8 @@ function buildTitleLogo() {
     const underline = new THREE.Mesh(getBoxGeometry(4.0, .035, .045), new THREE.MeshBasicMaterial({ color: 0xb9c9cd }));
     underline.position.set(0, -.92, .18);
     titleLogo.add(underline);
-  }, undefined, function () {
+  }, undefined, function (error) {
+    console.info("Midnight Records: 3D title font unavailable; using the lightweight world-sign fallback.", error);
     addWorldSign(titleLogo, "MIDNIGHT RECORDS", [0, 0, 0], 0, 4.2, .76, "#468fa8");
   });
 }
@@ -2490,11 +2573,15 @@ function setup() {
 
   document.getElementById("stopButton").addEventListener("click", beginExperience);
   resumeBtn.addEventListener("click", function () {
+    const focusTarget = pauseReturnFocus;
+    pauseReturnFocus = null;
+    pauseLayer.hidden = true;
+    restoreDialogFocus(focusTarget);
     if (isTouchDevice) {
-      pauseLayer.hidden = true;
       resumeSessionTimer();
       return;
     }
+    if (canvas) canvas.focus();
     requestGamePointerLock();
   });
   closeTape.addEventListener("click", closeTapePanel);
@@ -2504,7 +2591,10 @@ function setup() {
   document.getElementById("hudInfoButton").addEventListener("click", openInformation);
   document.getElementById("closeInfo").addEventListener("click", closeInformation);
   survivalToggle.addEventListener("click", function () { setSurvivalMode(!survivalMode); });
-  document.getElementById("touchRare").addEventListener("click", function () { setSurvivalMode(!survivalMode); });
+  document.getElementById("touchRare").addEventListener("click", function () {
+    setSurvivalMode(!survivalMode);
+    this.setAttribute("aria-pressed", String(survivalMode));
+  });
   document.getElementById("touchPause").addEventListener("click", pauseExperience);
   document.getElementById("flipCover").addEventListener("click", toggleCoverSide);
   document.getElementById("genreFilter").addEventListener("click", cycleBrowseGenre);
@@ -2514,9 +2604,13 @@ function setup() {
   document.getElementById("vrButton").addEventListener("click", enterVR);
 
   document.addEventListener("keydown", function (event) {
+    if (event.key === "Tab" && (!tapeModal.hidden || activeInfo || !pauseLayer.hidden)) {
+      trapDialogFocus(event);
+      return;
+    }
     if (event.code === "Escape" && activeInfo) { closeInformation(); return; }
     if (event.code === "Escape" && !tapeModal.hidden) { closeTapePanel(); return; }
-    if (event.code === "Space" && gameStarted) {
+    if (event.code === "Space" && gameStarted && tapeModal.hidden && !activeInfo && pauseLayer.hidden) {
       if (!event.repeat) jumpRequested = true;
       event.preventDefault();
     }
