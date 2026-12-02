@@ -1948,7 +1948,7 @@ function updateFirstPersonHands(delta) {
     handFocusWorld.set(
       tapeFocus.localX + normalX * (.004 + (tapeFocus.focusPull || 0)),
       tapeFocus.localY,
-      tapeFocus.segment.position.z + tapeFocus.localZ + (tapeFocus.browseShift || 0)
+      tapeFocus.localZ + (tapeFocus.browseShift || 0)
     );
     tapeFocus.segment.localToWorld(handFocusWorld);
     handFocusLocal.copy(camera.worldToLocal(handFocusWorld.clone()));
@@ -2243,6 +2243,7 @@ function buildSegment(index, plasterTexture) {
       const item={
         movie:record,canvas:posterCanvases[movieIndex],movieIndex:movieIndex,isFrontCover:true,side:0,
         localX:-.35+n*.35,localY:.72,localZ:-1.84,frontRotationY:0,segment:group,
+        rackId:"new-arrivals",rackLabel:"NEW ARRIVALS",rackSide:0,slotIndex:n,stockCopyIndex:0,
         anomaly:false,anomalyIndex:-1,markerMesh:null,frontMesh:null,frontInstanceId:-1,bodyInstanceId:-1,
         focusPull:0,browseShift:0,browseYaw:0,isHeld:false
       };
@@ -2605,7 +2606,7 @@ function buildSelectedTapeDisplay() {
       roughness: .22, metalness: .16, clearcoat: .72, clearcoatRoughness: .16
     })
   );
-  selectedTapeDisc.position.set(.153, -.012, .006);
+  selectedTapeDisc.position.set(.08, -.012, .006);
   selectedTapeDisc.renderOrder = 22;
   selectedTapeDisplay.add(selectedTapeDisc);
   camera.add(selectedTapeDisplay);
