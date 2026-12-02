@@ -271,10 +271,24 @@ try {
         Number.isInteger(rack.lastReturnedRecord?.slotIndex);
     }, expectedTitle, { timeout: 3000 });
   } catch (error) {
-    const returnDiagnostic = await desktopPage.evaluate(() => ({
-      rack: window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.() || null,
-      snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
-    }));
+    const returnDiagnostic = await desktopPage.evaluate((expected) => {
+      const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.() || null;
+      const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null;
+      const returned = rack && rack.lastReturnedRecord;
+      const normalized = value => String(value || "").trim().normalize("NFC").toLocaleUpperCase("en");
+      return {
+        expectedTitle: expected,
+        actualTitle: returned?.title || null,
+        titleMatches: Boolean(returned && normalized(returned.title) === normalized(expected)),
+        restored: returned?.restored === true,
+        validSlot: Number.isInteger(returned?.slotIndex),
+        holding: rack?.holding ?? null,
+        returnAnimating: rack?.returnAnimating ?? null,
+        displayVisible: rack?.displayVisible ?? null,
+        snapshotSelectedVisible: snapshot?.selectedTapeVisible ?? null,
+        rack
+      };
+    }, expectedTitle);
     throw new Error("Desktop: record did not return to its original rack slot: " + JSON.stringify(returnDiagnostic) + " | " + error.message);
   }
   if(!(await desktopPage.locator("#discoverPanel").isHidden()))throw new Error("Desktop: catalogue panel remained open.");
