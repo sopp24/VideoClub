@@ -171,14 +171,16 @@ try {
   const desktopEntry = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!desktopEntry?.gameStarted) throw new Error("Desktop: the experience did not enter gameplay state");
   const entryFrameCount = desktopEntry.frameCount || 0;
-  try {
-    await desktopPage.waitForFunction((previousFrames) => {
-      const api = window.__MIDNIGHT_DEBUG__;
-      if (!api || typeof api.getSnapshot !== "function") return false;
-      const snapshot = api.getSnapshot();
-      return Number.isFinite(snapshot.frameCount) && snapshot.frameCount > previousFrames;
-    }, entryFrameCount, { timeout: 8000, polling: 250 });
-  } catch (error) {
+  // Do not poll this assertion with page-side RAF: headless Chromium can throttle
+  // polling frames while WebGL's own loop is still rendering. Sample over wall time
+  // instead, then allow one longer grace interval before reporting a real stall.
+  await desktopPage.waitForTimeout(1200);
+  let entryRenderSnapshot = await snapshot(desktopPage);
+  if (!Number.isFinite(entryRenderSnapshot?.frameCount) || entryRenderSnapshot.frameCount <= entryFrameCount) {
+    await desktopPage.waitForTimeout(1800);
+    entryRenderSnapshot = await snapshot(desktopPage);
+  }
+  if (!Number.isFinite(entryRenderSnapshot?.frameCount) || entryRenderSnapshot.frameCount <= entryFrameCount) {
     const diagnostic = await desktopPage.evaluate(() => ({
       apiType: typeof window.__MIDNIGHT_DEBUG__,
       focusState: { visibilityState: document.visibilityState, hasFocus: document.hasFocus() },
@@ -186,7 +188,7 @@ try {
       hands: window.__MIDNIGHT_DEBUG__?.getHandsState?.() || null,
       snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
     }));
-    throw new Error("Desktop: gameplay render loop did not advance after entry: " + JSON.stringify(diagnostic) + " | " + error.message);
+    throw new Error("Desktop: gameplay render loop did not advance after entry: " + JSON.stringify(diagnostic));
   }
   const handState=await desktopPage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
   if(!handState.available||!handState.visible||handState.parts<40)throw new Error("Desktop: first-person hands were not rendered: "+JSON.stringify(handState));
