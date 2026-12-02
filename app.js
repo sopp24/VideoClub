@@ -814,6 +814,7 @@ let selectedTapeIsFlipped = false;
 let firstPersonHands = null, leftHandRig = null, rightHandRig = null;
 let leftHandData = null, rightHandData = null, handGripProgress = 0;
 let lastRackReturn = null;
+let returnWatchdogTimer = null;
 const handFocusWorld = new THREE.Vector3();
 const handFocusLocal = new THREE.Vector3();
 const rackMotionRecords = new Set();
@@ -2685,6 +2686,10 @@ function presentTapeInWorld(record) {
 }
 
 function finishTapeReturn(record) {
+  if (returnWatchdogTimer !== null) {
+    window.clearTimeout(returnWatchdogTimer);
+    returnWatchdogTimer = null;
+  }
   if (selectedTapeDisplay) selectedTapeDisplay.visible = false;
   if (record) {
     record.isHeld = false;
@@ -2738,6 +2743,19 @@ function beginTapeReturnAnimation() {
     returning: true,
     record: record
   };
+  const returnAnimation = selectedTapeAnimation;
+  if (returnWatchdogTimer !== null) window.clearTimeout(returnWatchdogTimer);
+  // If the browser temporarily throttles or suspends the render loop, do not
+  // leave the sleeve permanently floating in the player's hand.
+  returnWatchdogTimer = window.setTimeout(function () {
+    if (selectedTapeAnimation !== returnAnimation || !returnAnimation.returning) return;
+    if (selectedTapeDisplay && selectedTapeDisplay.visible) {
+      selectedTapeDisplay.position.copy(returnAnimation.targetPosition);
+      selectedTapeDisplay.quaternion.copy(returnAnimation.targetQuaternion);
+      selectedTapeDisplay.scale.setScalar(returnAnimation.targetScale);
+    }
+    finishTapeReturn(record);
+  }, returnAnimation.duration + 900);
   showToast("RETURNING TO ORIGINAL CRATE · " + record.movie.title);
 }
 
