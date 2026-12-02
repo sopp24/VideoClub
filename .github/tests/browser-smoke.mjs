@@ -163,14 +163,25 @@ try {
   }
 
   await desktopPage.locator("#world").focus();
-  const previewTarget = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget());
+  // Probe and read the prompt in the same page task. The live render loop can
+  // legitimately clear a synthetic target on the next frame, so two separate
+  // evaluate calls made this regression intermittently timing-dependent.
+  const targetProbe = await desktopPage.evaluate(() => {
+    const target = window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget();
+    const element = document.querySelector("#focusPrompt");
+    return {
+      target,
+      prompt: {
+        visible: !element.hidden,
+        title: element.querySelector("#focusRecordTitle")?.textContent,
+        artist: element.querySelector("#focusRecordArtist")?.textContent,
+        action: element.querySelector("#focusPromptAction")?.textContent
+      }
+    };
+  });
+  const previewTarget = targetProbe.target;
+  const visibleTargetPrompt = targetProbe.prompt;
   if (!previewTarget) throw new Error("Desktop: no record was available to preview under the browse filters.");
-  const visibleTargetPrompt = await desktopPage.locator("#focusPrompt").evaluate(element => ({
-    visible: !element.hidden,
-    title: element.querySelector("#focusRecordTitle")?.textContent,
-    artist: element.querySelector("#focusRecordArtist")?.textContent,
-    action: element.querySelector("#focusPromptAction")?.textContent
-  }));
   if (!visibleTargetPrompt.visible || visibleTargetPrompt.title !== previewTarget.title ||
       visibleTargetPrompt.artist !== previewTarget.artist ||
       visibleTargetPrompt.action !== "CLICK / E TO INSPECT") {

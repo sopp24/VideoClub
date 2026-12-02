@@ -55,3 +55,8 @@ The scene is custom-built in Three.js using the supplied record-shop photographs
 The 48 album entries are a curated sample catalogue, not a live stock database. The square album sleeves are generated visual interpretations rather than official jacket scans. The store architecture and props remain a lightweight custom WebGL reconstruction, not a production AAA asset pack. The experience does not include licensed audio playback, pricing, checkout or real inventory data.
 
 - **Ambient atmosphere:** a sparse field of soft procedural dust motes adds subtle motion to the aisle in one WebGL points batch. The field is lighter on touch devices, follows the streamed aisle, uses no external asset, and is omitted entirely when `prefers-reduced-motion` is active. Browser smoke tests verify the desktop animation and reduced-motion opt-out.
+
+
+## Real vinyl catalogue foundation
+
+The catalogue migration is staged: the current 48-record scene remains intact while a MusicBrainz/Cover Art Archive data model and rack taxonomy are established. See [`data/README.md`](data/README.md), [`data/catalog.schema.json`](data/catalog.schema.json), and [`data/genre-racks.json`](data/genre-racks.json). The browser regression now reads the contextual prompt in the same browser task as its synthetic target, avoiding a frame-timing race.

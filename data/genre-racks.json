@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "description": "Display taxonomy for physical browsing. MusicBrainz genre/tag strings are normalized to one primary rack while the original genre list remains searchable.",
+  "racks": [
+    {
+      "id": "rock-indie",
+      "label": "ROCK / INDIE / PUNK",
+      "shortLabel": "ROCK",
+      "order": 1,
+      "match": [
+        "rock",
+        "alternative rock",
+        "indie rock",
+        "punk rock",
+        "post-punk",
+        "shoegaze",
+        "grunge"
+      ]
+    },
+    {
+      "id": "hip-hop-rap",
+      "label": "HIP-HOP / RAP",
+      "shortLabel": "HIP-HOP",
+      "order": 2,
+      "match": [
+        "hip hop",
+        "hip-hop",
+        "rap",
+        "boom bap",
+        "trap",
+        "drill",
+        "instrumental hip hop"
+      ]
+    },
+    {
+      "id": "rnb-soul",
+      "label": "R&B / SOUL",
+      "shortLabel": "R&B / SOUL",
+      "order": 3,
+      "match": [
+        "r&b",
+        "rnb",
+        "soul",
+        "neo soul",
+        "funk",
+        "quiet storm",
+        "contemporary r&b"
+      ]
+    },
+    {
+      "id": "jazz-blues",
+      "label": "JAZZ / BLUES",
+      "shortLabel": "JAZZ",
+      "order": 4,
+      "match": [
+        "jazz",
+        "bebop",
+        "hard bop",
+        "modal jazz",
+        "fusion",
+        "blues"
+      ]
+    },
+    {
+      "id": "electronic-dance",
+      "label": "ELECTRONIC / HOUSE / TECHNO",
+      "shortLabel": "ELECTRONIC",
+      "order": 5,
+      "match": [
+        "electronic",
+        "electronica",
+        "house",
+        "deep house",
+        "techno",
+        "ambient",
+        "trip hop",
+        "breakbeat",
+        "disco"
+      ]
+    },
+    {
+      "id": "pop-new-wave",
+      "label": "POP / NEW WAVE",
+      "shortLabel": "POP",
+      "order": 6,
+      "match": [
+        "pop",
+        "art pop",
+        "synth-pop",
+        "new wave",
+        "dance-pop",
+        "indie pop"
+      ]
+    },
+    {
+      "id": "reggae-dub",
+      "label": "REGGAE / DUB",
+      "shortLabel": "REGGAE",
+      "order": 7,
+      "match": [
+        "reggae",
+        "dub",
+        "dancehall",
+        "ska",
+        "rocksteady"
+      ]
+    },
+    {
+      "id": "soundtracks-experimental",
+      "label": "SOUNDTRACKS / EXPERIMENTAL",
+      "shortLabel": "SOUNDTRACKS",
+      "order": 8,
+      "match": [
+        "soundtrack",
+        "score",
+        "experimental",
+        "avant-garde",
+        "spoken word",
+        "library music"
+      ]
+    }
+  ]
+}
