@@ -37,6 +37,8 @@ const runtimeDiagnostics = {
   firstPersonHandsParts: 0,
   firstPersonHandsVisible: false,
   handBrowseCount: 0,
+  handBrowseProgress: 0,
+  handBrowseGesture: "rest",
   discoveryResults: 0
 };
 const e2eMode = new URLSearchParams(window.location.search).has("e2e");
@@ -212,6 +214,8 @@ if (e2eMode) {
       holding: Boolean(selectedTapeRecord && selectedTapeRecord.isHeld),
       heldTitle: selectedTapeRecord && selectedTapeRecord.movie ? selectedTapeRecord.movie.title : null,
       browseCount: runtimeDiagnostics.handBrowseCount,
+      browseProgress: runtimeDiagnostics.handBrowseProgress,
+      browseGesture: runtimeDiagnostics.handBrowseGesture,
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
     };
   };
@@ -1899,19 +1903,24 @@ function updateHandFingerInstances(hand) {
   hand.knuckleMesh.instanceMatrix.needsUpdate = true;
 }
 
-function poseHandRig(hand, closure, swipe) {
+function poseHandRig(hand, closure, swipe, precisionPinch) {
   if (!hand) return;
   const grip = THREE.MathUtils.clamp(closure, 0, 1);
+  const pinch = THREE.MathUtils.clamp(precisionPinch || 0, 0, 1);
   hand.fingers.forEach(function (finger, index) {
     const curl = grip * (finger.lengthBias || 1);
-    finger.root.rotation.x = .035 + curl * .47;
-    finger.middle.rotation.x = curl * .68;
-    finger.distal.rotation.x = curl * .48;
-    finger.root.rotation.z = (index - 1.5) * .018 * (1 - grip) + swipe * (index < 2 ? .035 : -.025);
+    // The index finger and thumb meet first; the remaining fingers curl softly
+    // to support the jacket without turning the whole hand into a closed fist.
+    const fingertipControl = pinch * (index === 1 ? 1 : (index === 2 ? .34 : .18));
+    finger.root.rotation.x = .035 + curl * .47 + fingertipControl * .24;
+    finger.middle.rotation.x = curl * .68 + fingertipControl * .42;
+    finger.distal.rotation.x = curl * .48 + fingertipControl * .32;
+    finger.root.rotation.z = (index - 1.5) * .018 * (1 - grip) +
+      swipe * (index < 2 ? .035 : -.025) + fingertipControl * (index === 1 ? .035 : -.012);
   });
-  hand.thumb.root.rotation.x = -.30 + grip * .54;
-  hand.thumb.middle.rotation.x = grip * .60;
-  hand.thumb.distal.rotation.x = grip * .42;
+  hand.thumb.root.rotation.x = -.30 + grip * .54 + pinch * .42;
+  hand.thumb.middle.rotation.x = grip * .60 + pinch * .34;
+  hand.thumb.distal.rotation.x = grip * .42 + pinch * .22;
   updateHandFingerInstances(hand);
 }
 
@@ -1954,7 +1963,11 @@ function updateFirstPersonHands(delta) {
     !(renderer && renderer.xr && renderer.xr.isPresenting);
   firstPersonHands.visible = visible;
   runtimeDiagnostics.firstPersonHandsVisible = visible;
-  if (!visible) return;
+  if (!visible) {
+    runtimeDiagnostics.handBrowseProgress = 0;
+    runtimeDiagnostics.handBrowseGesture = "rest";
+    return;
+  }
   const desiredReach = tapeFocus && !isHolding ? 1 : 0;
   if (prefersReducedMotion) handTargetProgress = desiredReach;
   else handTargetProgress += (desiredReach - handTargetProgress) * (1 - Math.exp(-Math.max(0, delta) * 11));
@@ -1972,8 +1985,12 @@ function updateFirstPersonHands(delta) {
   const grip = THREE.MathUtils.clamp(handGripProgress, 0, 1);
   const now = performance.now();
   const elapsed = now - handSwipeStartedAt;
-  const swipe = !prefersReducedMotion && elapsed >= 0 && elapsed < 360 ?
-    Math.sin(elapsed / 360 * Math.PI) * handSwipeDirection : 0;
+  const browseProgress = !prefersReducedMotion && elapsed >= 0 && elapsed < 360 ?
+    Math.sin(elapsed / 360 * Math.PI) : 0;
+  const swipe = browseProgress * handSwipeDirection;
+  runtimeDiagnostics.handBrowseProgress = Number(browseProgress.toFixed(3));
+  runtimeDiagnostics.handBrowseGesture = isHolding || isReturning ? "grip" :
+    (browseProgress > .015 ? "pinch-flick" : (reach > .05 ? "ready" : "rest"));
   const speed = playerVelocity ? Math.min(1, playerVelocity.length() / 4.5) : 0;
   const step = prefersReducedMotion ? 0 : Math.sin(now * .009) * speed * .018;
   const restY = -.64 + step, restZ = -.91;
@@ -2009,10 +2026,18 @@ function updateFirstPersonHands(delta) {
     THREE.MathUtils.lerp(restY + reach * .18, targetY, follow),
     THREE.MathUtils.lerp(restZ - reach * .12, targetZ, follow)
   );
-  leftHandRig.rotation.set(-.03 + reach * .08 + grip * .10, 0, .08 - reach * .18 + swipe * .16 - grip * .08);
-  rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16, 0, -.08 + reach * .25 - swipe * .24 + grip * .12);
-  poseHandRig(leftHandData, grip * .68 + reach * .10, swipe * .35);
-  poseHandRig(rightHandData, grip * .96 + reach * .14, swipe);
+  // The left hand steadies the row while the right hand performs the short,
+  // lateral pinch-and-flick that separates one paper sleeve from the next.
+  leftHandRig.position.z += browseProgress * .008;
+  rightHandRig.position.x += swipe * .028;
+  rightHandRig.position.z -= browseProgress * .018;
+  leftHandRig.rotation.set(-.03 + reach * .08 + grip * .10, 0,
+    .08 - reach * .18 - browseProgress * .035 - grip * .08);
+  rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16, 0,
+    -.08 + reach * .25 - swipe * .32 + grip * .12);
+  poseHandRig(leftHandData, grip * .68 + reach * .10, swipe * .08, reach * .10 + browseProgress * .18);
+  poseHandRig(rightHandData, grip * .96 + reach * .14, swipe,
+    reach * .18 + browseProgress * .82);
 }
 function browseAdjacentRecord(direction) {
   if (!tapeFocus || !tapeFocus.segment || !tapeFocus.rackId) {
