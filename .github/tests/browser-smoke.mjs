@@ -71,7 +71,10 @@ try {
   if (physicalRackLayout.definitions.length !== 8 || firstEightRacks.length !== 8 ||
       firstEightRacks.some((rack, index) =>
         rack.rackId !== expectedPhysicalRackOrder[index] ||
-        rack.albumCount !== 6 || new Set(rack.albumIds).size !== 6 || !rack.hasHeaderSign)) {
+        rack.albumCount !== 6 || new Set(rack.albumIds).size !== 6 || !rack.hasHeaderSign ||
+        rack.dividerLetters?.length !== 5 ||
+        rack.dividerLetters.some((letter, dividerIndex) =>
+          letter !== rack.albumTitles[dividerIndex + 1]?.trim().charAt(0).toUpperCase()))) {
     throw new Error("Desktop: the physical aisle does not expose eight correctly stocked, signed six-album racks: " +
       JSON.stringify({ definitions: physicalRackLayout.definitions, firstEightRacks: firstEightRacks }));
   }
@@ -233,6 +236,11 @@ try {
   if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
   await desktopPage.locator("#closeTapeBottom").evaluate(button => button.click());
   await desktopPage.waitForFunction(()=>document.querySelector("#tapeModal").hidden,null,{timeout:3000});
+  await desktopPage.waitForFunction(() => {
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
+    return rack && !rack.holding && !rack.returnAnimating && snapshot && !snapshot.selectedTapeVisible;
+  }, null, { timeout: 3000 });
   if(!(await desktopPage.locator("#discoverPanel").isHidden()))throw new Error("Desktop: catalogue panel remained open.");
 
   const genreBefore = await desktopPage.locator("#genreFilter").textContent();
@@ -273,7 +281,7 @@ try {
   if (!previewTarget) throw new Error("Desktop: no record was available to preview under the browse filters.");
   if (!visibleTargetPrompt.visible || visibleTargetPrompt.title !== previewTarget.title ||
       visibleTargetPrompt.artist !== previewTarget.artist ||
-      visibleTargetPrompt.action !== "CLICK / E TO INSPECT") {
+      visibleTargetPrompt.action !== "SCROLL TO THUMB THROUGH BIN · CLICK / E TO PICK UP") {
     throw new Error("Desktop: contextual reticle did not identify the targeted album: " + JSON.stringify(visibleTargetPrompt));
   }
   // Opening the album and reading its dialog state happen in one page task. The
@@ -292,6 +300,20 @@ try {
   });
   if (!openProbe.opened || openProbe.modalHidden !== false) {
     throw new Error("Desktop: record detail panel did not open synchronously: " + JSON.stringify(openProbe));
+  }
+  await desktopPage.waitForFunction(() => {
+    const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return hands && hands.visible && hands.holding && hands.parts >= 40 &&
+      rack && rack.holding && rack.sourceSlotHidden;
+  }, null, { timeout: 3000 });
+  const pickupState = await desktopPage.evaluate(() => ({
+    hands: window.__MIDNIGHT_DEBUG__.getHandsState(),
+    rack: window.__MIDNIGHT_DEBUG__.getRackInteractionState()
+  }));
+  if (pickupState.hands.heldTitle !== openProbe.title ||
+      pickupState.rack.heldTitle !== openProbe.title) {
+    throw new Error("Desktop: the physical sleeve held by the hands does not match the selected album: " + JSON.stringify(pickupState));
   }
   if (openProbe.title !== openProbe.opened ||
       !openProbe.coverUrl?.includes("coverartarchive.org/") || !openProbe.sourcedArt) {
@@ -492,7 +514,7 @@ try {
   const mobileTarget = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.previewFirstRecordTarget());
   if (!mobileTarget) throw new Error("Mobile: no record was available to preview under the browse filters.");
   const mobilePromptAction = await mobilePage.locator("#focusPromptAction").textContent();
-  if(mobilePromptAction!=="USE FLIP ARROWS · TAP BROWSE")throw new Error("Mobile: touch browsing hint missing: "+mobilePromptAction);
+  if(mobilePromptAction!=="USE ARROWS TO THUMB · TAP PICK UP")throw new Error("Mobile: touch browsing hint missing: "+mobilePromptAction);
   if(await mobilePage.locator("#touchBrowsePrevious").isHidden()||await mobilePage.locator("#touchBrowseNext").isHidden())throw new Error("Mobile: flip arrows were not exposed.");
   await mobilePage.locator("#touchBrowseNext").click();
   const mobileBrowseState=await mobilePage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
@@ -500,6 +522,11 @@ try {
   const mobileRecord = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.openFirstRecord());
   if (!mobileRecord) throw new Error("Mobile: reduced-motion record preview could not be opened.");
   await mobilePage.waitForFunction(() => !document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
+  await mobilePage.waitForFunction(() => {
+    const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
+    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+    return hands && hands.visible && hands.holding && hands.parts >= 40 && rack && rack.sourceSlotHidden;
+  }, null, { timeout: 3000 });
   const reducedMotionRecordState = await snapshot(mobilePage);
   if (reducedMotionRecordState.selectedTapeAnimating) {
     throw new Error("Mobile: reduced-motion preference still triggered the 3D sleeve animation.");
@@ -511,6 +538,10 @@ try {
   }
   await mobilePage.locator("#closeTapeBottom").evaluate(button => button.click());
   await mobilePage.waitForFunction(() => document.querySelector("#tapeModal").hidden, null, { timeout: 3000 });
+  const mobileReturnedRack = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getRackInteractionState());
+  if (mobileReturnedRack.holding || mobileReturnedRack.returnAnimating) {
+    throw new Error("Mobile: reduced-motion RETURN TO BIN did not restore the original copy: " + JSON.stringify(mobileReturnedRack));
+  }
   await mobilePage.locator("#discoverButton").click();
   await mobilePage.waitForFunction(() => !document.querySelector("#discoverPanel").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#discoverSearch").fill("John Carpenter");

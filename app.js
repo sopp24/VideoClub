@@ -164,6 +164,7 @@ if (e2eMode) {
               albumCount: rack.albumCount,
               albumIds: rack.albumIds.slice(),
               albumTitles: rack.albumTitles.slice(),
+              dividerLetters: (rack.dividerLetters || []).slice(),
               hasHeaderSign: Boolean(rack.hasHeaderSign)
             };
           })
@@ -2484,8 +2485,12 @@ function updateSelectedTapeAnimation() {
   const scale = THREE.MathUtils.lerp(animation.startScale, animation.targetScale, eased);
   selectedTapeDisplay.scale.setScalar(scale);
   if (progress >= 1) {
-    if (animation.returning) finishTapeReturn(animation.record);
-    else selectedTapeAnimation = null;
+    if (animation.returning) {
+      finishTapeReturn(animation.record);
+      if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
+    } else {
+      selectedTapeAnimation = null;
+    }
   }
 }
 
@@ -2843,7 +2848,8 @@ function closeTapePanel() {
   setTapeFocus(null);
   updateFocusPrompt(null);
   restoreDialogFocus(focusTarget);
-  if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
+  if (gameStarted && !isTouchDevice && !e2eMode &&
+      !(selectedTapeAnimation && selectedTapeAnimation.returning)) requestGamePointerLock();
   interactionHint.textContent = "BROWSE THE CRATES. FIND YOUR NEXT RECORD.";
 }
 

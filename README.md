@@ -84,3 +84,12 @@ While walking, a pair of first-person hands remains low in view. Aim at a jacket
 The desktop renderer now starts at a more measured pixel ratio and raises detail only when measured frame time permits. Its adaptive ceiling is slightly lower to avoid spending GPU budget before the scene has stabilised. PBR and album-cover anisotropy are capped at 8x / 4x on desktop and 2x on touch hardware; this keeps angled textures readable without forcing the highest filtering level on every device.
 
 Catalogue result cards no longer translate on hover, so their hit areas remain stationary during pointer targeting. Related albums are real buttons with native keyboard behaviour rather than links with a simulated button role. Browser coverage enforces a GPU-resource envelope, checks the desktop selection path and verifies catalogue search and dismissal on touch devices.
+
+
+## Physical browsing and hand-held record interaction
+
+The eight genre families now have distinct R&B / Soul and Jazz / Blues controls. Each six-record crate uses five alphabetical divider tabs generated from the actual title order in that crate, rather than generic letter ranges.
+
+The first-person hands are articulated with separate finger joints, thumb joints, fingernails, wrist cuffs and palms. Aiming at a sleeve eases it forward slightly; scrolling/thumb arrows physically nudge the current and adjacent sleeves in the rack. Picking a title hides that exact instanced copy from its original slot while a full-size held sleeve moves into the player's hands. The hands close around the jacket during inspection. Returning the record animates it to its original rack position before restoring the original instanced copy. Reduced-motion mode skips the movement while preserving the same slot/held state transitions.
+
+The catalogue remains a curated sample of 48 sourced release groups across eight genre families. The repeating physical displays represent repeated browse copies in the store, not 186 unique album releases or live inventory.
