@@ -23,7 +23,7 @@ Serve the repository as a static site (for example with the VS Code Live Server 
 | Rare pressing hunt | V or Information panel | RARE FINDS | V / Information panel |
 | Pause | Esc | PAUSE | End the VR session |
 
-On desktop, the pointer is captured so the mouse can look around. Press Esc to release it and pause; select Back Inside to resume. The LP timer starts when the shop is entered and pauses while the pause screen is active. A small crosshair stays fixed at the centre of the screen while browsing; it expands and changes to a warm gold tone when a record is targeted.
+On desktop, the pointer is captured so the mouse can look around. Press Esc to release it and pause; select Back Inside to resume. The LP timer starts when the shop is entered and pauses while the pause screen is active. A small crosshair stays fixed at the centre of the screen while browsing; it expands and changes to a warm gold tone when a record is targeted. On touch devices, the movement pad uses captured pointer holds, releases safely even when a finger lifts outside a control, and keeps its buttons clear of the device safe area.
 
 ## Recreated systems
 

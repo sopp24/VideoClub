@@ -152,17 +152,44 @@ try {
   if (!mobileEntry?.gameStarted) throw new Error("Mobile: the experience did not enter gameplay state");
   await mobilePage.waitForFunction(() => !document.querySelector("#touchControls").hidden, null, { timeout: 5000 });
   const mobileBefore = await snapshot(mobilePage);
+  const touchButtons = await mobilePage.locator("#touchControls [data-key], #touchControls #touchRare, #touchControls #touchPause, #touchControls #touchInspect").evaluateAll(buttons =>
+    buttons.map(button => ({
+      id: button.id || button.dataset.key,
+      pointerEvents: getComputedStyle(button).pointerEvents,
+      width: button.getBoundingClientRect().width,
+      height: button.getBoundingClientRect().height
+    }))
+  );
+  if (touchButtons.some(button => button.pointerEvents !== "auto" || button.width < 40 || button.height < 35)) {
+    throw new Error("Mobile: a touch control is not reliably tappable: " + JSON.stringify(touchButtons));
+  }
   const forwardButton = mobilePage.locator('#touchControls [data-key="KeyW"]');
   await forwardButton.dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0, buttons: 1 });
+  const touchDown = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getInputState());
+  if (!touchDown?.isTouchDevice || !touchDown.pressed.KeyW || touchDown.activeTouchPointers !== 1) {
+    throw new Error("Mobile: forward pointerdown was not captured: " + JSON.stringify(touchDown));
+  }
   await mobilePage.waitForTimeout(550);
-  await forwardButton.dispatchEvent("pointerup", { pointerId: 7, pointerType: "touch", button: 0, buttons: 0 });
+  await mobilePage.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", {
+    pointerId: 7, pointerType: "touch", button: 0, buttons: 0, bubbles: true
+  })));
+  const touchUp = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getInputState());
   const mobileAfter = await snapshot(mobilePage);
+  if (touchUp.pressed.KeyW || touchUp.activeTouchPointers !== 0) {
+    throw new Error("Mobile: released pointer left forward movement stuck: " + JSON.stringify(touchUp));
+  }
   if (!(mobileAfter.camera.z < mobileBefore.camera.z - 0.12)) {
-    throw new Error("Mobile: touch forward control did not move the player");
+    throw new Error("Mobile: touch forward control did not move the player: " + JSON.stringify({
+      before: mobileBefore, after: mobileAfter, touchDown: touchDown, touchUp: touchUp
+    }));
   }
   if (!Number.isFinite(mobileAfter.camera.y) || mobileAfter.camera.y < 1.45 || mobileAfter.camera.y > 1.85) {
     throw new Error("Mobile: player camera left its grounded height while moving: " + JSON.stringify(mobileAfter.camera));
   }
+  await mobilePage.locator("#touchRare").click();
+  await mobilePage.waitForFunction(() => !document.querySelector("#anomalyCounter").hidden, null, { timeout: 3000 });
+  await mobilePage.locator("#touchRare").click();
+  await mobilePage.waitForFunction(() => document.querySelector("#anomalyCounter").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#touchPause").click();
   await mobilePage.waitForFunction(() => !document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#resumeBtn").click({ noWaitAfter: true });
@@ -170,7 +197,7 @@ try {
   await mobileContext.close();
 
   if (failures.length) throw new Error(failures.join("\n"));
-  process.stdout.write("PASS: desktop render, collision volumes, grounded jump/landing, moving shadow rig, pointer-lock movement, record detail, cover flip and mobile touch/pause flow.\n");
+  process.stdout.write("PASS: desktop render, collision volumes, grounded jump/landing, moving shadow rig, pointer-lock movement, record detail, cover flip and mobile held-touch, rare-find, pause/resume controls.\n");
 } catch (error) {
   if (desktopPage) {
     await fs.mkdir("test-results", { recursive: true });

@@ -1452,3 +1452,61 @@ html,body,#experience{background:#263e50}
 @media(max-width:760px){
   #tapeModal .detail-copy{max-height:70vh;padding-bottom:14px}
 }
+
+
+/* Touch controls: dependable press/hold behaviour, visible feedback and safe-area spacing. */
+.touch-controls{
+  bottom:calc(20px + env(safe-area-inset-bottom));
+  right:clamp(12px,3vw,24px);
+  left:clamp(12px,3vw,24px);
+  gap:12px;
+}
+.touch-dpad,.touch-actions,.touch-inspect{pointer-events:auto}
+.touch-dpad{gap:6px;touch-action:none}
+.touch-dpad>button,.touch-dpad div button{
+  width:50px;height:50px;min-width:50px;
+  border-radius:4px;
+  background:linear-gradient(180deg,rgba(37,49,51,.88),rgba(7,11,12,.9));
+  box-shadow:0 5px 14px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08);
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+.touch-dpad div{gap:6px}
+.touch-dpad button:active,.touch-dpad button[aria-pressed="true"]{
+  color:#fff1cf;border-color:rgba(224,190,126,.86);
+  background:rgba(137,82,48,.82);
+  box-shadow:0 0 14px rgba(214,157,91,.2),inset 0 0 9px rgba(255,220,170,.11);
+}
+.touch-actions{
+  display:flex;flex-direction:column;align-items:stretch;gap:7px;
+  min-width:92px;
+}
+.touch-actions button{
+  min-width:92px;min-height:39px;padding:0 10px;
+  color:#ddd6c5;border:1px solid rgba(220,207,174,.34);
+  border-radius:3px;background:rgba(5,8,8,.78);
+  box-shadow:0 4px 12px rgba(0,0,0,.25);
+  font:500 8px var(--mono);letter-spacing:.1em;
+  cursor:pointer;pointer-events:auto;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.touch-actions button:active{
+  color:#fff;border-color:rgba(224,190,126,.82);
+  background:rgba(111,70,44,.78);
+}
+.touch-inspect{
+  width:82px;min-width:82px;height:50px;min-height:50px;
+  border-radius:3px;background:rgba(105,54,39,.84);
+  box-shadow:0 5px 14px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.1);
+  font:600 8px var(--mono);letter-spacing:.12em;
+  -webkit-tap-highlight-color:transparent;
+}
+.touch-inspect:active{background:rgba(151,74,51,.94);border-color:#e7c89b}
+@media(max-width:390px){
+  .touch-controls{bottom:calc(14px + env(safe-area-inset-bottom));right:10px;left:10px;gap:7px}
+  .touch-dpad>button,.touch-dpad div button{width:46px;height:46px;min-width:46px}
+  .touch-dpad div{gap:4px}
+  .touch-actions{min-width:78px;gap:6px}
+  .touch-actions button{min-width:78px;min-height:36px;padding:0 6px;font-size:7px}
+  .touch-inspect{width:68px;min-width:68px;height:46px;min-height:46px;font-size:7px}
+}

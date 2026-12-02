@@ -146,6 +146,26 @@ if (e2eMode) {
   debugApi.testCollision = function (x, z) {
     return playerCollides(Number(x), Number(z));
   };
+  debugApi.getInputState = function () {
+    return {
+      isTouchDevice: isTouchDevice,
+      pressed: {
+        KeyW: Boolean(keys.KeyW),
+        KeyA: Boolean(keys.KeyA),
+        KeyS: Boolean(keys.KeyS),
+        KeyD: Boolean(keys.KeyD),
+        ShiftLeft: Boolean(keys.ShiftLeft)
+      },
+      activeTouchPointers: activeTouchPointers.size,
+      camera: camera ? {
+        x: Number(camera.position.x.toFixed(3)),
+        y: Number(camera.position.y.toFixed(3)),
+        z: Number(camera.position.z.toFixed(3))
+      } : null,
+      gameStarted: gameStarted,
+      pauseHidden: pauseLayer.hidden
+    };
+  };
   debugApi.testShadowFollow = function () {
     if (!gameStarted || !camera || !storeKeyLight) {
       return { executed: false, reason: "shadow-rig-not-ready" };
@@ -416,7 +436,36 @@ const vrJumpStates = new WeakMap();
 
 
 const keys = Object.create(null);
+const activeTouchPointers = new Map();
+const activeTouchKeyCounts = new Map();
 const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+
+function releaseTouchKeyPointer(event) {
+  const pointerId = Number.isFinite(event.pointerId) ? event.pointerId : -1;
+  if (pointerId < 0 || !activeTouchPointers.has(pointerId)) return;
+  const code = activeTouchPointers.get(pointerId);
+  activeTouchPointers.delete(pointerId);
+  const remaining = Math.max(0, (activeTouchKeyCounts.get(code) || 1) - 1);
+  if (remaining > 0) activeTouchKeyCounts.set(code, remaining);
+  else {
+    activeTouchKeyCounts.delete(code);
+    keys[code] = false;
+    document.querySelectorAll('[data-key="' + code + '"]').forEach(function (button) {
+      button.setAttribute("aria-pressed", "false");
+    });
+    if (code === "Space") jumpRequested = false;
+  }
+}
+
+function clearTouchKeyPointers() {
+  activeTouchPointers.clear();
+  activeTouchKeyCounts.forEach(function (count, code) { keys[code] = false; });
+  activeTouchKeyCounts.clear();
+  document.querySelectorAll("#touchControls [data-key]").forEach(function (button) {
+    button.setAttribute("aria-pressed", "false");
+  });
+  jumpRequested = false;
+}
 let renderer;
 let pbrSurfaces = null;
 let environmentRenderTarget = null;
@@ -2398,10 +2447,11 @@ function setup() {
     if (event.code === "KeyR" && !tapeModal.hidden) toggleCoverSide();
   });
   document.addEventListener("keyup", function (event) {
-    keys[event.code] = false;
-    if (event.code === "Space") jumpRequested = false;
+    keys[event.code] = (activeTouchKeyCounts.get(event.code) || 0) > 0;
+    if (event.code === "Space" && !keys.Space) jumpRequested = false;
   });
   const clearHeldControls = function () {
+    clearTouchKeyPointers();
     Object.keys(keys).forEach(function (code) { keys[code] = false; });
     playerVelocity.set(0, 0, 0);
     jumpRequested = false;
@@ -2454,11 +2504,31 @@ function setup() {
   });
   canvas.addEventListener("pointerup", function () { touchLook = null; });
   canvas.addEventListener("pointercancel", function () { touchLook = null; });
-  document.querySelectorAll("[data-key]").forEach(function (button) {
+  document.querySelectorAll("#touchControls [data-key]").forEach(function (button) {
     const code = button.dataset.key;
-    button.addEventListener("pointerdown", function (event) { event.preventDefault(); keys[code] = true; if (code === "Space") jumpRequested = true; });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(function (name) { button.addEventListener(name, function () { keys[code] = false; }); });
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("pointerdown", function (event) {
+      if (!isTouchDevice || !code) return;
+      event.preventDefault();
+      if (event.pointerId !== undefined && activeTouchPointers.has(event.pointerId)) return;
+      if (event.pointerId !== undefined) {
+        activeTouchPointers.set(event.pointerId, code);
+        activeTouchKeyCounts.set(code, (activeTouchKeyCounts.get(code) || 0) + 1);
+      }
+      keys[code] = true;
+      button.setAttribute("aria-pressed", "true");
+      if (code === "Space") jumpRequested = true;
+      if (event.pointerId !== undefined && typeof button.setPointerCapture === "function") {
+        try { button.setPointerCapture(event.pointerId); } catch (error) {}
+      }
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
+      button.addEventListener(name, releaseTouchKeyPointer);
+    });
   });
+  // Release held controls even when a finger ends outside its original button.
+  window.addEventListener("pointerup", releaseTouchKeyPointer, true);
+  window.addEventListener("pointercancel", releaseTouchKeyPointer, true);
   document.addEventListener("contextmenu", function (event) { if (isTouchDevice) event.preventDefault(); });
 
   window.addEventListener("resize", onResize);
