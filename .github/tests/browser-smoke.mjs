@@ -267,8 +267,8 @@ try {
   await desktopPage.waitForFunction(() => {
     const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
     const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
-    return rack && rack.discExtracted && rack.discExtractionProgress > .35 &&
-      hands && hands.discGripProgress > .35;
+    return rack && rack.discExtracted && rack.discExtractionProgress >= .99 &&
+      hands && hands.discGripProgress >= .99;
   }, null, { timeout: 3000 });
   const extractedVinyl = await desktopPage.evaluate(() => ({
     rack: window.__MIDNIGHT_DEBUG__.getRackInteractionState(),
