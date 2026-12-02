@@ -228,6 +228,9 @@ if (e2eMode) {
       sourceSlotHidden: Boolean(record && record.isHeld),
       returnAnimating: Boolean(selectedTapeAnimation && selectedTapeAnimation.returning),
       anyAnimation: Boolean(selectedTapeAnimation),
+      handlingPhase: selectedTapeAnimation ? (selectedTapeAnimation.returning ? "returning" :
+        (selectedTapeAnimation.arcHeight ? "lifting" : "turning")) : (record && record.isHeld ? "held" : "rest"),
+      handlingLift: selectedTapeAnimation ? Number((selectedTapeAnimation.currentLiftOffset || 0).toFixed(3)) : 0,
       displayVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null,
       motionRecords: rackMotionRecords.size,
@@ -2743,7 +2746,10 @@ function presentTapeInWorld(record) {
       startQuaternion: startQuaternion.clone(),
       targetQuaternion: targetQuaternion,
       startScale: 1,
-      targetScale: targetScale
+      targetScale: targetScale,
+      arcHeight: .068,
+      arcLateral: -.018,
+      currentLiftOffset: 0
     };
   }
 }
@@ -2804,7 +2810,10 @@ function beginTapeReturnAnimation() {
     startScale: selectedTapeDisplay.scale.x,
     targetScale: 1,
     returning: true,
-    record: record
+    record: record,
+    arcHeight: .034,
+    arcLateral: .012,
+    currentLiftOffset: 0
   };
   const returnAnimation = selectedTapeAnimation;
   if (returnWatchdogTimer !== null) window.clearTimeout(returnWatchdogTimer);
@@ -2828,6 +2837,14 @@ function updateSelectedTapeAnimation() {
   const progress = THREE.MathUtils.clamp((performance.now() - animation.startTime) / animation.duration, 0, 1);
   const eased = 1 - Math.pow(1 - progress, 3);
   selectedTapeDisplay.position.lerpVectors(animation.startPosition, animation.targetPosition, eased);
+  // A real sleeve clears the tops of neighbouring jackets before it turns into
+  // the inspection position. The return path uses a smaller arc to lower it
+  // back into its exact slot instead of travelling through the crate wall.
+  const handlingLift = Math.sin(Math.PI * eased) * (animation.arcHeight || 0);
+  const handlingLateral = Math.sin(Math.PI * eased) * (animation.arcLateral || 0);
+  animation.currentLiftOffset = handlingLift;
+  selectedTapeDisplay.position.y += handlingLift;
+  selectedTapeDisplay.position.x += handlingLateral;
   selectedTapeDisplay.quaternion.slerpQuaternions(animation.startQuaternion, animation.targetQuaternion, eased);
   const scale = THREE.MathUtils.lerp(animation.startScale, animation.targetScale, eased);
   selectedTapeDisplay.scale.setScalar(scale);
