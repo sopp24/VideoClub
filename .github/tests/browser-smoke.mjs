@@ -279,8 +279,15 @@ try {
   await mobilePage.waitForFunction(() => document.querySelector("#anomalyCounter").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#touchPause").click();
   await mobilePage.waitForFunction(() => !document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
+  let pauseFocus = await mobilePage.evaluate(() => document.activeElement?.id);
+  if (pauseFocus !== "resumeBtn") throw new Error("Mobile: pause screen did not move focus to BACK INSIDE: " + pauseFocus);
+  await mobilePage.keyboard.press("Tab");
+  pauseFocus = await mobilePage.evaluate(() => document.activeElement?.id);
+  if (pauseFocus !== "resumeBtn") throw new Error("Mobile: pause dialog allowed keyboard focus to escape: " + pauseFocus);
   await mobilePage.locator("#resumeBtn").click({ noWaitAfter: true });
   await mobilePage.waitForFunction(() => document.querySelector("#pauseLayer").hidden, null, { timeout: 3000 });
+  const resumedFocus = await mobilePage.evaluate(() => document.activeElement?.id);
+  if (resumedFocus !== "touchPause") throw new Error("Mobile: resuming did not restore focus to the pause control: " + resumedFocus);
   await mobileContext.close();
 
   const degradedContext = await browser.newContext({

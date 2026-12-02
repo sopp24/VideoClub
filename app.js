@@ -1839,7 +1839,9 @@ function requestGamePointerLock() {
     console.warn("Midnight Records: pointer lock could not be acquired.", error);
     pauseSessionTimer();
     if (tapeModal.hidden && !activeInfo) {
+      pauseReturnFocus = canvas;
       pauseLayer.hidden = false;
+      restoreDialogFocus(resumeBtn);
       showToast("MOUSE CONTROL WAS BLOCKED · CLICK BACK INSIDE TO RETRY.");
     }
   };
@@ -2638,7 +2640,9 @@ function setup() {
   document.addEventListener("pointerlockerror", function () {
     if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo) return;
     pauseSessionTimer();
+    pauseReturnFocus = canvas;
     pauseLayer.hidden = false;
+    restoreDialogFocus(resumeBtn);
     showToast("MOUSE CAPTURE BLOCKED · USE BACK INSIDE TO RETRY.");
   });
   document.addEventListener("pointerlockchange", function () {
@@ -2649,8 +2653,16 @@ function setup() {
       jumpRequested = false;
     }
     if (!gameStarted || isTouchDevice || !tapeModal.hidden || activeInfo) return;
-    pauseLayer.hidden = pointerLocked;
-    if (pointerLocked) resumeSessionTimer(); else pauseSessionTimer();
+    if (pointerLocked) {
+      pauseLayer.hidden = true;
+      pauseReturnFocus = canvas;
+      resumeSessionTimer();
+    } else {
+      pauseSessionTimer();
+      pauseReturnFocus = canvas;
+      pauseLayer.hidden = false;
+      restoreDialogFocus(resumeBtn);
+    }
   });
   document.addEventListener("mousemove", function (event) {
     if (!pointerLocked || !gameStarted) return;
