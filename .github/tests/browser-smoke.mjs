@@ -222,8 +222,11 @@ try {
   }
   const expectedTitle=(await card.locator("strong").textContent()).toUpperCase();
   if(!expectedTitle)throw new Error("Desktop: John Carpenter search returned an empty title.");
-  await card.scrollIntoViewIfNeeded();
-  await card.click({timeout:10000});
+  const cardBox=await card.boundingBox();
+  if(!cardBox||cardBox.width<100||cardBox.height<70) {
+    throw new Error("Desktop: the first search result does not have a visible pointer target: "+JSON.stringify(cardBox));
+  }
+  await desktopPage.mouse.click(cardBox.x+cardBox.width/2,cardBox.y+cardBox.height/2);
   await desktopPage.waitForFunction(()=>!document.querySelector("#tapeModal").hidden,null,{timeout:5000});
   if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!==expectedTitle)throw new Error("Desktop: search result did not open its matching physical copy.");
   const related=await desktopPage.locator("#relatedResults .related-record").count();
