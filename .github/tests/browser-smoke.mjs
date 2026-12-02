@@ -491,8 +491,25 @@ try {
   if (mobileInitial.segmentCount !== 15) throw new Error("Mobile: unexpected streamed segment count");
   const mobileEntry = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.startExperience());
   if (!mobileEntry?.gameStarted) throw new Error("Mobile: the experience did not enter gameplay state");
-  const mobileHands=await mobilePage.evaluate(()=>window.__MIDNIGHT_DEBUG__.getHandsState());
-  if(!mobileHands.available||!mobileHands.visible||mobileHands.parts<8)throw new Error("Mobile: first-person hands unavailable: "+JSON.stringify(mobileHands));
+  try {
+    await mobilePage.waitForFunction(() => {
+      const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
+      const snapshot = window.__MIDNIGHT_DEBUG__?.getSnapshot?.();
+      return hands && hands.available && hands.visible && hands.parts >= 8 &&
+        snapshot && snapshot.frameCount > 0;
+    }, null, { timeout: 5000 });
+  } catch (error) {
+    const mobileHandsDiagnostic = await mobilePage.evaluate(() => ({
+      hands: window.__MIDNIGHT_DEBUG__?.getHandsState?.() || null,
+      snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
+    }));
+    throw new Error("Mobile: first-person hands did not become visible after the first gameplay frame: " +
+      JSON.stringify(mobileHandsDiagnostic) + " | " + error.message);
+  }
+  const mobileHands = await mobilePage.evaluate(() => window.__MIDNIGHT_DEBUG__.getHandsState());
+  if (!mobileHands.available || !mobileHands.visible || mobileHands.parts < 8) {
+    throw new Error("Mobile: first-person hands unavailable: " + JSON.stringify(mobileHands));
+  }
   if (!mobileInitial.reducedMotion) {
     throw new Error("Mobile: prefers-reduced-motion was not respected by the experience.");
   }
