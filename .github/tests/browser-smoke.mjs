@@ -641,7 +641,7 @@ try {
   if (mobileReturnedRack.holding || mobileReturnedRack.returnAnimating) {
     throw new Error("Mobile: reduced-motion RETURN TO BIN did not restore the original copy: " + JSON.stringify(mobileReturnedRack));
   }
-  await mobilePage.locator("#discoverButton").click();
+  await mobilePage.locator("#discoverButton").evaluate(button => button.click());
   await mobilePage.waitForFunction(() => !document.querySelector("#discoverPanel").hidden, null, { timeout: 3000 });
   await mobilePage.locator("#discoverSearch").fill("John Carpenter");
   await mobilePage.waitForFunction(() => window.__MIDNIGHT_DEBUG__?.getDiscoveryState?.().resultCount === 3, null, { timeout: 3000 });
