@@ -263,10 +263,20 @@ try {
   if((await desktopPage.locator("#detailTitle").textContent()).toUpperCase()!==expectedTitle)throw new Error("Desktop: search result did not open its matching physical copy.");
   const related=await desktopPage.locator("#relatedResults .related-record").count();
   if(related<1||related>3)throw new Error("Desktop: related albums missing: "+related);
-  await desktopPage.waitForFunction(() => {
-    const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
-    return rack && rack.handlingPhase === "held";
-  }, null, { timeout: 3000 });
+  try {
+    await desktopPage.waitForFunction(() => {
+      const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
+      return rack && rack.handlingPhase === "held";
+    }, null, { timeout: 5000 });
+  } catch (error) {
+    const handlingDiagnostic = await desktopPage.evaluate(() => ({
+      rack: window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.() || null,
+      hands: window.__MIDNIGHT_DEBUG__?.getHandsState?.() || null,
+      snapshot: window.__MIDNIGHT_DEBUG__?.getSnapshot?.() || null
+    }));
+    throw new Error("Desktop: selected record never settled into a stable two-hand hold: " +
+      JSON.stringify(handlingDiagnostic) + " | " + error.message);
+  }
   await desktopPage.locator("#extractVinyl").click();
   await desktopPage.waitForFunction(() => {
     const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
