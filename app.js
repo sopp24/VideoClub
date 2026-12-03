@@ -2751,7 +2751,7 @@ function updateVinylHandlingControls() {
     extractButton.setAttribute("aria-pressed", String(selectedTapeDiscExtracted));
     extractButton.innerHTML = selectedTapeDiscExtracted ? "RETURN VINYL <b>↩</b>" : "REMOVE VINYL <b>↗</b>";
   }
-  if (flipButton) flipButton.disabled = selectedTapeDiscExtracted || discAnimating;
+  if (flipButton) flipButton.disabled = selectedTapeDiscExtracted || discAnimating || sleeveMoving;
 }
 
 function resetSelectedTapeDisc() {
@@ -3064,6 +3064,10 @@ function updateSelectedTapeAnimation() {
 
 function toggleCoverSide() {
   if (!selectedTapeDisplay || !selectedTapeDisplay.visible) return;
+  if (selectedTapeAnimation) {
+    showToast("LET THE SLEEVE SETTLE BEFORE TURNING IT OVER.");
+    return;
+  }
   if (selectedTapeDiscExtracted || selectedTapeDiscAnimation) {
     showToast("RETURN THE VINYL TO ITS SLEEVE BEFORE FLIPPING SIDES.");
     return;
@@ -3095,6 +3099,7 @@ function toggleCoverSide() {
   }
   button.setAttribute("aria-pressed", String(selectedTapeIsFlipped));
   button.innerHTML = selectedTapeIsFlipped ? "VIEW A-SIDE <b>↻</b>" : "FLIP RECORD <b>↻</b>";
+  updateVinylHandlingControls();
   document.getElementById("detailCoverFrame").classList.toggle("is-flipped", selectedTapeIsFlipped);
 }
 
