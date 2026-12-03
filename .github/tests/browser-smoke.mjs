@@ -302,6 +302,21 @@ try {
   if (await desktopPage.locator("#flipCover").isDisabled()) {
     throw new Error("Desktop: returning the vinyl did not re-enable the sleeve flip.");
   }
+  await desktopPage.locator("#flipCover").click();
+  const turningState = await desktopPage.evaluate(() => ({
+    flipped: window.__MIDNIGHT_DEBUG__.getSnapshot().selectedTapeIsFlipped,
+    flipDisabled: document.querySelector("#flipCover").disabled
+  }));
+  if (!turningState.flipped || !turningState.flipDisabled) {
+    throw new Error("Desktop: sleeve turning did not lock repeat input during its animation: " +
+      JSON.stringify(turningState));
+  }
+  await desktopPage.keyboard.press("r");
+  const repeatFlipState = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.getSnapshot());
+  if (!repeatFlipState.selectedTapeIsFlipped) {
+    throw new Error("Desktop: a second keyboard command interrupted the in-progress sleeve turn.");
+  }
+  await desktopPage.waitForFunction(() => !document.querySelector("#flipCover").disabled, null, { timeout: 3500 });
   await desktopPage.locator("#closeTapeBottom").evaluate(button => button.click());
   await desktopPage.waitForFunction(()=>document.querySelector("#tapeModal").hidden,null,{timeout:3000});
   await desktopPage.waitForFunction(() => {
