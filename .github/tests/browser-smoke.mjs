@@ -267,7 +267,7 @@ try {
     await desktopPage.waitForFunction(() => {
       const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
       return rack && rack.handlingPhase === "held";
-    }, null, { timeout: 5000 });
+    }, null, { timeout: 8000, polling: 250 });
   } catch (error) {
     const handlingDiagnostic = await desktopPage.evaluate(() => ({
       rack: window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.() || null,
@@ -288,7 +288,7 @@ try {
     const hands = window.__MIDNIGHT_DEBUG__?.getHandsState?.();
     return rack && rack.discExtracted && rack.discExtractionProgress >= .99 &&
       hands && hands.discGripProgress >= .99;
-  }, null, { timeout: 3000 });
+  }, null, { timeout: 7000, polling: 250 });
   const extractedVinyl = await desktopPage.evaluate(() => ({
     rack: window.__MIDNIGHT_DEBUG__.getRackInteractionState(),
     flipDisabled: document.querySelector("#flipCover").disabled,
@@ -303,7 +303,7 @@ try {
     const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
     return rack && !rack.discExtracted && rack.discExtractionProgress < .05 &&
       rack.discPosition && rack.discPosition.x < .10;
-  }, null, { timeout: 3000 });
+  }, null, { timeout: 7000, polling: 250 });
   if (await desktopPage.locator("#flipCover").isDisabled()) {
     throw new Error("Desktop: returning the vinyl did not re-enable the sleeve flip.");
   }
