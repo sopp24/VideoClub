@@ -277,6 +277,11 @@ try {
     throw new Error("Desktop: selected record never settled into a stable two-hand hold: " +
       JSON.stringify(handlingDiagnostic) + " | " + error.message);
   }
+  const carryProbe = await desktopPage.evaluate(() => window.__MIDNIGHT_DEBUG__.testCarryMotion());
+  if (!carryProbe?.passed) {
+    throw new Error("Desktop: the held record did not show damped movement lag and wrist tilt: " +
+      JSON.stringify(carryProbe));
+  }
   await desktopPage.locator("#extractVinyl").click();
   await desktopPage.waitForFunction(() => {
     const rack = window.__MIDNIGHT_DEBUG__?.getRackInteractionState?.();
