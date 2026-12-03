@@ -856,6 +856,8 @@ let firstPersonHands = null, leftHandRig = null, rightHandRig = null;
 let leftHandData = null, rightHandData = null, handGripProgress = 0;
 let lastRackReturn = null;
 let returnWatchdogTimer = null;
+let selectedTapePoseWatchdogTimer = null;
+let selectedTapeDiscWatchdogTimer = null;
 const handFocusWorld = new THREE.Vector3();
 const handFocusLocal = new THREE.Vector3();
 const rackMotionRecords = new Set();
@@ -2083,13 +2085,16 @@ function updateFirstPersonHands(delta) {
   rightHandRig.position.x += swipe * .028;
   rightHandRig.position.z -= browseProgress * .018;
   leftHandRig.rotation.set(-.03 + reach * .08 + grip * .10 + (handlingRecord ? .10 : 0), 0,
-    .08 - reach * .18 - browseProgress * .035 - grip * .08);
+    .08 - reach * .18 - browseProgress * .035 - grip * .08 + discGrip * .11);
   rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16 - (handlingRecord ? .025 : 0), 0,
-    -.08 + reach * .25 - swipe * .32 + grip * .12);
+    -.08 + reach * .25 - swipe * .32 + grip * .12 - discGrip * .11);
+  // Both hands pinch the rim once the disc clears the jacket: the left hand
+  // remains the lower support, the right hand steadies the opposite edge.
   poseHandRig(leftHandData, grip * .78 + reach * .10, swipe * .08,
-    reach * .10 + browseProgress * .18, handlingRecord ? grip : 0);
+    reach * .10 + browseProgress * .18 + discGrip * .24,
+    handlingRecord ? grip : 0);
   poseHandRig(rightHandData, grip * .82 + reach * .14, swipe,
-    reach * .18 + browseProgress * .82 + grip * .22 + discGrip * .18);
+    reach * .18 + browseProgress * .82 + grip * .22 + discGrip * .42);
 }
 function browseAdjacentRecord(direction) {
   if (!tapeFocus || !tapeFocus.segment || !tapeFocus.rackId) {
@@ -2677,6 +2682,13 @@ function makeVinylTexture(record,index){
   ctx.fillStyle="#efe7d5";ctx.textAlign="center";ctx.font="700 17px monospace";ctx.fillText("MIDNIGHT",256,239);
   ctx.font="900 14px Arial";ctx.fillText(String(record.artist||"").slice(0,23),256,264,115);
   ctx.font="600 12px monospace";ctx.fillText("33⅓ RPM",256,286);
+  // A true spindle aperture: the alpha cut-out lets the sleeve behind the
+  // record show through, rather than painting a flat black dot on the label.
+  ctx.strokeStyle="rgba(255,255,255,.32)";ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.arc(256,256,9.5,0,Math.PI*2);ctx.stroke();
+  ctx.globalCompositeOperation="destination-out";
+  ctx.beginPath();ctx.arc(256,256,6.2,0,Math.PI*2);ctx.fill();
+  ctx.globalCompositeOperation="source-over";
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(isTouchDevice?2:4,renderer.capabilities.getMaxAnisotropy());return texture;
 }
 
@@ -2743,6 +2755,7 @@ function updateVinylHandlingControls() {
 }
 
 function resetSelectedTapeDisc() {
+  clearSelectedTapeDiscWatchdog();
   selectedTapeDiscAnimation = null;
   selectedTapeDiscExtracted = false;
   selectedTapeDiscProgress = 0;
@@ -2783,6 +2796,7 @@ function toggleVinylExtraction() {
       targetProgress: extracting ? 1 : 0,
       extracting: extracting
     };
+    armSelectedTapeDiscWatchdog(selectedTapeDiscAnimation);
     selectedTapeDiscExtracted = extracting;
     updateVinylHandlingControls();
   }
@@ -2809,8 +2823,54 @@ function updateSelectedTapeDiscAnimation() {
   if (progress >= 1) {
     selectedTapeDiscProgress = animation.targetProgress;
     selectedTapeDiscAnimation = null;
+    clearSelectedTapeDiscWatchdog();
     updateVinylHandlingControls();
   }
+}
+
+function clearSelectedTapePoseWatchdog() {
+  if (selectedTapePoseWatchdogTimer !== null) {
+    window.clearTimeout(selectedTapePoseWatchdogTimer);
+    selectedTapePoseWatchdogTimer = null;
+  }
+}
+
+function armSelectedTapePoseWatchdog(animation) {
+  clearSelectedTapePoseWatchdog();
+  if (prefersReducedMotion || !animation || animation.returning) return;
+  selectedTapePoseWatchdogTimer = window.setTimeout(function () {
+    if (selectedTapeAnimation !== animation) return;
+    if (selectedTapeDisplay && selectedTapeDisplay.visible) {
+      selectedTapeDisplay.position.copy(animation.targetPosition);
+      selectedTapeDisplay.quaternion.copy(animation.targetQuaternion);
+      selectedTapeDisplay.scale.setScalar(animation.targetScale);
+    }
+    selectedTapeAnimation = null;
+    selectedTapePoseWatchdogTimer = null;
+    updateVinylHandlingControls();
+  }, animation.duration + 850);
+}
+
+function clearSelectedTapeDiscWatchdog() {
+  if (selectedTapeDiscWatchdogTimer !== null) {
+    window.clearTimeout(selectedTapeDiscWatchdogTimer);
+    selectedTapeDiscWatchdogTimer = null;
+  }
+}
+
+function armSelectedTapeDiscWatchdog(animation) {
+  clearSelectedTapeDiscWatchdog();
+  if (prefersReducedMotion || !animation) return;
+  selectedTapeDiscWatchdogTimer = window.setTimeout(function () {
+    if (selectedTapeDiscAnimation !== animation) return;
+    selectedTapeDisc.position.copy(animation.targetPosition);
+    selectedTapeDisc.rotation.copy(animation.targetRotation);
+    selectedTapeDiscProgress = animation.targetProgress;
+    runtimeDiagnostics.discExtractionProgress = Number(selectedTapeDiscProgress.toFixed(3));
+    selectedTapeDiscAnimation = null;
+    selectedTapeDiscWatchdogTimer = null;
+    updateVinylHandlingControls();
+  }, animation.duration + 850);
 }
 
 function presentTapeInWorld(record) {
@@ -2886,11 +2946,13 @@ function presentTapeInWorld(record) {
       arcLateral: -.018,
       currentLiftOffset: 0
     };
+    armSelectedTapePoseWatchdog(selectedTapeAnimation);
   }
   updateVinylHandlingControls();
 }
 
 function finishTapeReturn(record) {
+  clearSelectedTapePoseWatchdog();
   if (returnWatchdogTimer !== null) {
     window.clearTimeout(returnWatchdogTimer);
     returnWatchdogTimer = null;
@@ -2914,6 +2976,7 @@ function finishTapeReturn(record) {
 }
 
 function beginTapeReturnAnimation() {
+  clearSelectedTapePoseWatchdog();
   const record = selectedTapeRecord;
   if (!record || !selectedTapeDisplay || !selectedTapeDisplay.visible || prefersReducedMotion) {
     finishTapeReturn(record);
@@ -2993,6 +3056,7 @@ function updateSelectedTapeAnimation() {
       if (gameStarted && !isTouchDevice && !e2eMode) requestGamePointerLock();
     } else {
       selectedTapeAnimation = null;
+      clearSelectedTapePoseWatchdog();
       updateVinylHandlingControls();
     }
   }
@@ -3027,6 +3091,7 @@ function toggleCoverSide() {
       startScale: selectedTapeDisplay.scale.x,
       targetScale: selectedTapeDisplay.scale.x
     };
+    armSelectedTapePoseWatchdog(selectedTapeAnimation);
   }
   button.setAttribute("aria-pressed", String(selectedTapeIsFlipped));
   button.innerHTML = selectedTapeIsFlipped ? "VIEW A-SIDE <b>↻</b>" : "FLIP RECORD <b>↻</b>";
