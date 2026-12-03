@@ -41,6 +41,11 @@ const runtimeDiagnostics = {
   handBrowseGesture: "rest",
   handSupportGrip: 0,
   handGripAdjustment: 0,
+  handWalkSway: 0,
+  tapeCarryOffsetX: 0,
+  tapeCarryOffsetY: 0,
+  tapeCarryOffsetZ: 0,
+  tapeCarryTilt: 0,
   discExtractionProgress: 0,
   discoveryResults: 0
 };
@@ -222,6 +227,12 @@ if (e2eMode) {
       supportGrip: runtimeDiagnostics.handSupportGrip,
       gripAdjustment: runtimeDiagnostics.handGripAdjustment,
       discGripProgress: Number(selectedTapeDiscProgress.toFixed(3)),
+      walkSway: runtimeDiagnostics.handWalkSway,
+      carryOffset: {
+        x: runtimeDiagnostics.tapeCarryOffsetX,
+        y: runtimeDiagnostics.tapeCarryOffsetY,
+        z: runtimeDiagnostics.tapeCarryOffsetZ
+      },
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null
     };
   };
@@ -246,10 +257,63 @@ if (e2eMode) {
         y: Number(selectedTapeDisc.position.y.toFixed(3)),
         z: Number(selectedTapeDisc.position.z.toFixed(3))
       } : null,
+      carryOffset: {
+        x: runtimeDiagnostics.tapeCarryOffsetX,
+        y: runtimeDiagnostics.tapeCarryOffsetY,
+        z: runtimeDiagnostics.tapeCarryOffsetZ
+      },
+      carryTilt: runtimeDiagnostics.tapeCarryTilt,
       displayVisible: Boolean(selectedTapeDisplay && selectedTapeDisplay.visible),
       focusedTitle: tapeFocus && tapeFocus.movie ? tapeFocus.movie.title : null,
       motionRecords: rackMotionRecords.size,
       lastReturnedRecord: lastRackReturn ? Object.assign({}, lastRackReturn) : null
+    };
+  };
+  debugApi.testCarryMotion = function () {
+    if (!selectedTapeRecord || !selectedTapeRecord.isHeld || !selectedTapeDisplay ||
+        !selectedTapeDisplay.visible || selectedTapeAnimation) {
+      return { executed: false, reason: "record-not-stably-held", passed: false };
+    }
+    const savedPosition = selectedTapeDisplay.position.clone();
+    const savedQuaternion = selectedTapeDisplay.quaternion.clone();
+    const savedVelocity = playerVelocity.clone();
+    const savedOffset = selectedTapeCarryOffset.clone();
+    const savedAppliedOffset = selectedTapeCarryAppliedOffset.clone();
+    const savedRotation = selectedTapeCarryRotation.clone();
+    const savedAppliedRotation = selectedTapeCarryAppliedRotation.clone();
+    const savedPreviousYaw = selectedTapeCarryPreviousYaw;
+    const savedPreviousPitch = selectedTapeCarryPreviousPitch;
+
+    clearSelectedTapeCarryMotion();
+    selectedTapeCarryOffset.set(0, 0, 0);
+    selectedTapeCarryRotation.identity();
+    selectedTapeCarryPreviousYaw = yaw;
+    selectedTapeCarryPreviousPitch = pitch;
+    playerVelocity.set(2.2, 0, -1.7);
+    updateSelectedTapeCarryMotion(.04);
+
+    const offset = selectedTapeCarryOffset.clone();
+    const tilt = selectedTapeCarryRotation.angleTo(selectedTapeCarryIdentityRotation);
+    const moved = selectedTapeDisplay.position.distanceTo(savedPosition) > .001;
+    const passed = Math.abs(offset.x) > .001 && Math.abs(offset.z) > .001 && tilt > .001;
+
+    clearSelectedTapeCarryMotion();
+    selectedTapeDisplay.position.copy(savedPosition);
+    selectedTapeDisplay.quaternion.copy(savedQuaternion);
+    selectedTapeCarryOffset.copy(savedOffset);
+    selectedTapeCarryAppliedOffset.copy(savedAppliedOffset);
+    selectedTapeCarryRotation.copy(savedRotation);
+    selectedTapeCarryAppliedRotation.copy(savedAppliedRotation);
+    selectedTapeCarryPreviousYaw = savedPreviousYaw;
+    selectedTapeCarryPreviousPitch = savedPreviousPitch;
+    playerVelocity.copy(savedVelocity);
+
+    return {
+      executed: true,
+      offset: { x: Number(offset.x.toFixed(4)), y: Number(offset.y.toFixed(4)), z: Number(offset.z.toFixed(4)) },
+      tilt: Number(tilt.toFixed(4)),
+      displayMoved: moved,
+      passed: passed
     };
   };
   debugApi.getDiscoveryState = function () {
@@ -858,6 +922,19 @@ let lastRackReturn = null;
 let returnWatchdogTimer = null;
 let selectedTapePoseWatchdogTimer = null;
 let selectedTapeDiscWatchdogTimer = null;
+const selectedTapeCarryOffset = new THREE.Vector3();
+const selectedTapeCarryAppliedOffset = new THREE.Vector3();
+const selectedTapeCarryTargetOffset = new THREE.Vector3();
+const selectedTapeCarryLocalVelocity = new THREE.Vector3();
+const selectedTapeCarryInverseCamera = new THREE.Quaternion();
+const selectedTapeCarryRotation = new THREE.Quaternion();
+const selectedTapeCarryAppliedRotation = new THREE.Quaternion();
+const selectedTapeCarryInverseAppliedRotation = new THREE.Quaternion();
+const selectedTapeCarryTargetRotation = new THREE.Quaternion();
+const selectedTapeCarryIdentityRotation = new THREE.Quaternion();
+const selectedTapeCarryTargetEuler = new THREE.Euler();
+let selectedTapeCarryPreviousYaw = null;
+let selectedTapeCarryPreviousPitch = null;
 const handFocusWorld = new THREE.Vector3();
 const handFocusLocal = new THREE.Vector3();
 const rackMotionRecords = new Set();
@@ -2007,6 +2084,7 @@ function updateFirstPersonHands(delta) {
     runtimeDiagnostics.handBrowseGesture = "rest";
     runtimeDiagnostics.handSupportGrip = 0;
     runtimeDiagnostics.handGripAdjustment = 0;
+    runtimeDiagnostics.handWalkSway = 0;
     return;
   }
   const desiredReach = tapeFocus && !isHolding ? 1 : 0;
@@ -2020,7 +2098,7 @@ function updateFirstPersonHands(delta) {
     const progress = THREE.MathUtils.clamp((performance.now() - selectedTapeAnimation.startTime) / selectedTapeAnimation.duration, 0, 1);
     desiredGrip = 1 - THREE.MathUtils.smoothstep(progress, .52, 1);
   }
-  if (prefersReducedMotion) handGripProgress = desiredGrip;
+  if (prefersReducedMotion || (isHolding && !selectedTapeAnimation)) handGripProgress = desiredGrip;
   else handGripProgress += (desiredGrip - handGripProgress) * (1 - Math.exp(-Math.max(0, delta) * 15));
   const reach = THREE.MathUtils.clamp(handTargetProgress, 0, 1);
   const grip = THREE.MathUtils.clamp(handGripProgress, 0, 1);
@@ -2042,6 +2120,8 @@ function updateFirstPersonHands(delta) {
   runtimeDiagnostics.handGripAdjustment = Number(gripAdjustment.toFixed(4));
   const speed = playerVelocity ? Math.min(1, playerVelocity.length() / 4.5) : 0;
   const step = prefersReducedMotion ? 0 : Math.sin(now * .009) * speed * .018;
+  const armSwing = prefersReducedMotion ? 0 : Math.sin(now * .0072) * speed * .024;
+  runtimeDiagnostics.handWalkSway = Number((armSwing * 1000).toFixed(2));
   const restY = -.64 + step, restZ = -.91;
   let anchor = null;
   if ((isHolding || isReturning) && selectedTapeDisplay && selectedTapeDisplay.visible) {
@@ -2079,6 +2159,9 @@ function updateFirstPersonHands(delta) {
     THREE.MathUtils.lerp(restY + reach * .18, targetRightY, follow),
     THREE.MathUtils.lerp(restZ - reach * .12, targetRightZ, follow)
   );
+  const freeArmSwing = armSwing * (handlingRecord ? .18 : 1);
+  leftHandRig.position.x += freeArmSwing;
+  rightHandRig.position.x -= freeArmSwing;
   // The left hand steadies the row while the right hand performs the short,
   // lateral pinch-and-flick that separates one paper sleeve from the next.
   leftHandRig.position.z += browseProgress * .008;
@@ -2088,6 +2171,8 @@ function updateFirstPersonHands(delta) {
     .08 - reach * .18 - browseProgress * .035 - grip * .08 + discGrip * .11);
   rightHandRig.rotation.set(-.04 + reach * .12 + grip * .16 - (handlingRecord ? .025 : 0), 0,
     -.08 + reach * .25 - swipe * .32 + grip * .12 - discGrip * .11);
+  leftHandRig.rotation.z += freeArmSwing * .42;
+  rightHandRig.rotation.z -= freeArmSwing * .42;
   // Both hands pinch the rim once the disc clears the jacket: the left hand
   // remains the lower support, the right hand steadies the opposite edge.
   poseHandRig(leftHandData, grip * .78 + reach * .10, swipe * .08,
@@ -2873,7 +2958,88 @@ function armSelectedTapeDiscWatchdog(animation) {
   }, animation.duration + 850);
 }
 
+function clearSelectedTapeCarryMotion() {
+  if (!selectedTapeDisplay) return;
+  selectedTapeDisplay.position.sub(selectedTapeCarryAppliedOffset);
+  selectedTapeCarryInverseAppliedRotation.copy(selectedTapeCarryAppliedRotation).invert();
+  selectedTapeDisplay.quaternion.multiply(selectedTapeCarryInverseAppliedRotation);
+  selectedTapeCarryAppliedOffset.set(0, 0, 0);
+  selectedTapeCarryAppliedRotation.identity();
+}
+
+function resetSelectedTapeCarryMotion() {
+  selectedTapeCarryOffset.set(0, 0, 0);
+  selectedTapeCarryAppliedOffset.set(0, 0, 0);
+  selectedTapeCarryRotation.identity();
+  selectedTapeCarryAppliedRotation.identity();
+  selectedTapeCarryTargetOffset.set(0, 0, 0);
+  selectedTapeCarryTargetRotation.identity();
+  selectedTapeCarryPreviousYaw = yaw;
+  selectedTapeCarryPreviousPitch = pitch;
+  runtimeDiagnostics.tapeCarryOffsetX = 0;
+  runtimeDiagnostics.tapeCarryOffsetY = 0;
+  runtimeDiagnostics.tapeCarryOffsetZ = 0;
+  runtimeDiagnostics.tapeCarryTilt = 0;
+}
+
+function updateSelectedTapeCarryMotion(delta) {
+  if (!selectedTapeDisplay || !camera) return;
+  clearSelectedTapeCarryMotion();
+  const dt = THREE.MathUtils.clamp(Number(delta) || 0, 0, .04);
+  const heldAndStable = Boolean(selectedTapeRecord && selectedTapeRecord.isHeld &&
+    selectedTapeDisplay.visible && !selectedTapeAnimation);
+  selectedTapeCarryTargetOffset.set(0, 0, 0);
+  selectedTapeCarryTargetRotation.identity();
+
+  let yawRate = 0;
+  if (selectedTapeCarryPreviousYaw !== null && dt > .0001) {
+    const yawDelta = Math.atan2(
+      Math.sin(yaw - selectedTapeCarryPreviousYaw),
+      Math.cos(yaw - selectedTapeCarryPreviousYaw)
+    );
+    yawRate = THREE.MathUtils.clamp(yawDelta / dt, -5.5, 5.5);
+  }
+  selectedTapeCarryPreviousYaw = yaw;
+  selectedTapeCarryPreviousPitch = pitch;
+
+  if (heldAndStable && !prefersReducedMotion && dt > 0) {
+    selectedTapeCarryInverseCamera.copy(camera.quaternion).invert();
+    selectedTapeCarryLocalVelocity.copy(playerVelocity).applyQuaternion(selectedTapeCarryInverseCamera);
+    const speed = Math.min(1, selectedTapeCarryLocalVelocity.length() / 4.5);
+    const now = performance.now();
+    // Millimetres of damped lag keep the prop attached to both hands while
+    // responding to acceleration, lateral steps and quick turns.
+    selectedTapeCarryTargetOffset.set(
+      THREE.MathUtils.clamp(-selectedTapeCarryLocalVelocity.x * .0042 - yawRate * .0011, -.032, .032),
+      Math.sin(now * .008) * speed * .0022,
+      THREE.MathUtils.clamp(-selectedTapeCarryLocalVelocity.z * .0046, -.026, .026)
+    );
+    selectedTapeCarryTargetEuler.set(
+      THREE.MathUtils.clamp(-selectedTapeCarryLocalVelocity.z * .0018, -.012, .012),
+      THREE.MathUtils.clamp(-yawRate * .00135, -.018, .018),
+      THREE.MathUtils.clamp(-selectedTapeCarryLocalVelocity.x * .0028 - yawRate * .00045, -.016, .016)
+    );
+    selectedTapeCarryTargetRotation.setFromEuler(selectedTapeCarryTargetEuler);
+  }
+
+  const follow = dt > 0 ? 1 - Math.exp(-11 * dt) : 0;
+  selectedTapeCarryOffset.lerp(selectedTapeCarryTargetOffset, follow);
+  selectedTapeCarryRotation.slerp(selectedTapeCarryTargetRotation, follow);
+  if (selectedTapeDisplay.visible) {
+    selectedTapeDisplay.position.add(selectedTapeCarryOffset);
+    selectedTapeDisplay.quaternion.multiply(selectedTapeCarryRotation);
+    selectedTapeCarryAppliedOffset.copy(selectedTapeCarryOffset);
+    selectedTapeCarryAppliedRotation.copy(selectedTapeCarryRotation);
+  }
+  runtimeDiagnostics.tapeCarryOffsetX = Number(selectedTapeCarryOffset.x.toFixed(4));
+  runtimeDiagnostics.tapeCarryOffsetY = Number(selectedTapeCarryOffset.y.toFixed(4));
+  runtimeDiagnostics.tapeCarryOffsetZ = Number(selectedTapeCarryOffset.z.toFixed(4));
+  runtimeDiagnostics.tapeCarryTilt = Number(selectedTapeCarryRotation.angleTo(selectedTapeCarryIdentityRotation).toFixed(4));
+}
+
 function presentTapeInWorld(record) {
+  clearSelectedTapeCarryMotion();
+  resetSelectedTapeCarryMotion();
   if (!selectedTapeDisplay || !record) return;
   if (selectedTapeRecord && selectedTapeRecord !== record) finishTapeReturn(selectedTapeRecord);
   selectedTapeRecord = record;
@@ -2952,6 +3118,8 @@ function presentTapeInWorld(record) {
 }
 
 function finishTapeReturn(record) {
+  clearSelectedTapeCarryMotion();
+  resetSelectedTapeCarryMotion();
   clearSelectedTapePoseWatchdog();
   if (returnWatchdogTimer !== null) {
     window.clearTimeout(returnWatchdogTimer);
@@ -2976,6 +3144,8 @@ function finishTapeReturn(record) {
 }
 
 function beginTapeReturnAnimation() {
+  clearSelectedTapeCarryMotion();
+  resetSelectedTapeCarryMotion();
   clearSelectedTapePoseWatchdog();
   const record = selectedTapeRecord;
   if (!record || !selectedTapeDisplay || !selectedTapeDisplay.visible || prefersReducedMotion) {
@@ -3032,6 +3202,7 @@ function beginTapeReturnAnimation() {
 }
 
 function updateSelectedTapeAnimation() {
+  clearSelectedTapeCarryMotion();
   if (!selectedTapeAnimation || !selectedTapeDisplay) return;
   const animation = selectedTapeAnimation;
   const progress = THREE.MathUtils.clamp((performance.now() - animation.startTime) / animation.duration, 0, 1);
@@ -3072,6 +3243,8 @@ function toggleCoverSide() {
     showToast("RETURN THE VINYL TO ITS SLEEVE BEFORE FLIPPING SIDES.");
     return;
   }
+  clearSelectedTapeCarryMotion();
+  resetSelectedTapeCarryMotion();
   const button = document.getElementById("flipCover");
   selectedTapeIsFlipped = !selectedTapeIsFlipped;
   const currentPosition = selectedTapeDisplay.position.clone();
@@ -4644,6 +4817,7 @@ function animate() {
     updatePlayer(delta);
     updateSelectedTapeAnimation();
     updateSelectedTapeDiscAnimation();
+    updateSelectedTapeCarryMotion(delta);
     updateRackBrowseMotion(delta);
     animationFrameCount++;
     if ((animationFrameCount & 1) === 0) updateAmbientDust(delta * 2);
